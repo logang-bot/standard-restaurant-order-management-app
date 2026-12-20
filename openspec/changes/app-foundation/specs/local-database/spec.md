@@ -1,0 +1,72 @@
+# Spec Delta
+
+## Purpose
+
+Where the restaurant's data lives on the laptop and how its structure is upgraded safely from one app version to the next, so no data is lost on crashes, updates or uninstalls.
+
+## ADDED Requirements
+
+### Requirement: Database in the app-data folder
+The backend SHALL keep the database as a single SQLite file inside the operating system's per-user application data folder (on Windows under `%APPDATA%`, on Linux under `$XDG_DATA_HOME` or `~/.local/share`), never inside the installation folder. It SHALL create the folder and the file on first launch.
+
+#### Scenario: First launch
+- **GIVEN** the app-data folder does not exist
+- **WHEN** the application starts
+- **THEN** the folder and the database file are created there and the app starts normally
+
+#### Scenario: Later launch
+- **GIVEN** a database file from an earlier launch exists
+- **WHEN** the application starts
+- **THEN** it opens that same file, and earlier data is still there
+
+#### Scenario: User folder with spaces or accents
+- **GIVEN** the user's home or profile folder name contains spaces or non-ASCII characters (for example `C:\Users\José Pérez`)
+- **WHEN** the application starts
+- **THEN** the database is created and opened in the app-data folder normally, on both Linux and Windows
+
+### Requirement: Crash-safe write mode
+The database SHALL run in write-ahead-log mode with durable commits, so that a crash or power cut never leaves a half-written transaction.
+
+#### Scenario: Power cut during a write
+- **GIVEN** a transaction is being written
+- **WHEN** the process is killed before the commit completes
+- **THEN** on the next launch the database opens without errors and contains either all of that transaction's changes or none of them
+
+### Requirement: Versioned migrations at startup
+The database structure SHALL be defined by numbered migrations shipped inside the app. At startup, the backend SHALL apply, in order, every migration newer than the database's current schema version, each in its own transaction, before serving any request. This change ships one baseline migration with no domain tables.
+
+#### Scenario: New database
+- **WHEN** the app starts with a new, empty database
+- **THEN** all shipped migrations are applied and the schema version equals the number of the latest migration
+
+#### Scenario: Up-to-date database
+- **WHEN** the app starts with a database already at the latest schema version
+- **THEN** no migration runs and the data is unchanged
+
+#### Scenario: Older database after an app update
+- **GIVEN** a database at schema version N and an app that ships migrations up to N+2
+- **WHEN** the app starts
+- **THEN** migrations N+1 and N+2 are applied in order and existing data is kept
+
+### Requirement: Failed migration leaves the database unchanged
+If a migration fails, the backend SHALL roll back that migration, SHALL leave the database at the last successfully applied version, and SHALL NOT serve requests. The app SHALL show a Spanish error message instead of starting.
+
+#### Scenario: Migration fails
+- **GIVEN** a database at version N and a migration N+1 that fails partway
+- **WHEN** the app starts
+- **THEN** the database is still at version N with none of migration N+1's changes, and the window shows the startup error message
+
+### Requirement: Newer databases are refused
+If the database's schema version is higher than the latest migration the app knows, the backend SHALL refuse to open it for use and SHALL NOT modify it. The app SHALL show a Spanish error message saying the data was created by a newer version of the app.
+
+#### Scenario: Older app opens a newer database
+- **GIVEN** a database at a schema version higher than the app's latest migration (for example, after downgrading the app)
+- **WHEN** the app starts
+- **THEN** the database file is not modified, no request is served, and the window shows the "newer version" error message
+
+### Requirement: Only the backend opens the database
+The backend SHALL be the only component that opens the database file. The UI SHALL NOT read or write it directly and SHALL reach data only through the HTTP API.
+
+#### Scenario: UI needs data
+- **WHEN** the UI needs any stored data
+- **THEN** it requests it from the HTTP API, and no UI code opens the database file or runs SQL

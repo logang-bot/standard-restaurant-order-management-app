@@ -1,0 +1,89 @@
+# Spec Delta
+
+## Purpose
+
+How the app speaks to its users: Spanish-only text kept in one reviewable place, and Bolivian (es-BO) formatting of money and dates that is identical on every platform.
+
+## ADDED Requirements
+
+### Requirement: Spanish text from a single strings file
+All text shown to users SHALL be in Spanish and SHALL come from one strings file in the frontend. UI components SHALL NOT contain user-visible text literals, and a check run with the frontend tests SHALL fail when one is added.
+
+#### Scenario: Shell text
+- **WHEN** the shell is displayed
+- **THEN** every visible word (app name, connection states, error messages) comes from the strings file
+
+#### Scenario: Hard-coded text added to a component
+- **WHEN** a developer adds a user-visible text literal directly in a UI component
+- **THEN** the frontend checks fail and name the offending file
+
+#### Scenario: Document language
+- **WHEN** the app window loads
+- **THEN** the document's language is declared as `es-BO`
+
+### Requirement: Money formatting
+Money SHALL be handled as an integer number of centavos and displayed as `Bs`, a non-breaking space, the amount with a dot as the thousands separator and a comma before exactly two decimal digits. The result SHALL be identical on Linux and Windows and SHALL NOT depend on the webview's locale data. Non-integer input SHALL be rejected as a programming error.
+
+#### Scenario: Typical amount
+- **WHEN** 123450 centavos are formatted
+- **THEN** the result is `Bs 1.234,50`
+
+#### Scenario: Zero
+- **WHEN** 0 centavos are formatted
+- **THEN** the result is `Bs 0,00`
+
+#### Scenario: Less than one boliviano
+- **WHEN** 5 centavos are formatted
+- **THEN** the result is `Bs 0,05`
+
+#### Scenario: Millions
+- **WHEN** 123456789 centavos are formatted
+- **THEN** the result is `Bs 1.234.567,89`
+
+#### Scenario: Negative amount
+- **WHEN** -500 centavos are formatted
+- **THEN** the result is `-Bs 5,00`
+
+#### Scenario: Non-integer input
+- **WHEN** a non-integer value such as 12.5 is passed as centavos
+- **THEN** formatting fails with an error instead of producing a rounded amount
+
+### Requirement: Date and time formatting
+Dates and times SHALL be shown in Spanish: a short date as day and lowercase abbreviated month (`20 dic`), with the year added only when it differs from the current year (`20 dic 2025`), and times in 24-hour format (`00:30`, `12:41`).
+
+#### Scenario: Date in the current year
+- **GIVEN** today is in 2026
+- **WHEN** 20 December 2026 is formatted as a short date
+- **THEN** the result is `20 dic`
+
+#### Scenario: Date in another year
+- **GIVEN** today is in 2026
+- **WHEN** 20 December 2025 is formatted as a short date
+- **THEN** the result is `20 dic 2025`
+
+#### Scenario: Time after midnight
+- **WHEN** 00:30 is formatted as a time
+- **THEN** the result is `00:30`
+
+### Requirement: Relative time formatting
+Recent moments SHALL be shown relative to now in Spanish: `hace un momento` under one minute, `hace N min` under one hour, `hace N h` under 24 hours, and the short date from 24 hours on. Times in the future, such as from a small clock difference, SHALL be shown as `hace un momento`.
+
+#### Scenario: Seconds ago
+- **WHEN** a moment 40 seconds ago is formatted
+- **THEN** the result is `hace un momento`
+
+#### Scenario: Minutes ago
+- **WHEN** a moment 3 minutes ago is formatted
+- **THEN** the result is `hace 3 min`
+
+#### Scenario: Hours ago
+- **WHEN** a moment 5 hours ago is formatted
+- **THEN** the result is `hace 5 h`
+
+#### Scenario: More than a day ago
+- **WHEN** a moment 30 hours ago is formatted
+- **THEN** the result is its short date, for example `19 dic`
+
+#### Scenario: Slightly in the future
+- **WHEN** a moment 2 seconds in the future is formatted
+- **THEN** the result is `hace un momento`

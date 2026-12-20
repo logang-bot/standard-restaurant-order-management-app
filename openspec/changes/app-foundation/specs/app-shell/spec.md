@@ -1,0 +1,75 @@
+# Spec Delta
+
+## Purpose
+
+The desktop application the restaurant runs on the reception laptop: one window on Linux or Windows, a backend that is ready before the UI, and a Spanish shell that always shows whether the UI is connected to the backend.
+
+## ADDED Requirements
+
+### Requirement: Supported platforms
+The application SHALL install and run on Linux and on Windows with the same behavior. No requirement in this or later changes may depend on features available on only one of the two, unless that change states a platform-specific alternative.
+
+#### Scenario: Launch on Linux
+- **WHEN** the application is launched on a supported Linux desktop
+- **THEN** its window opens and the header shows the connection state *Conectado*
+
+#### Scenario: Launch on Windows
+- **WHEN** the application is launched on a supported Windows desktop
+- **THEN** its window opens and the header shows the connection state *Conectado*
+
+### Requirement: Single application window
+The application SHALL open exactly one main window, with the application's own title and icon, and SHALL NOT require a separate browser.
+
+#### Scenario: Normal launch
+- **WHEN** the user starts the application
+- **THEN** one application window opens showing the shell
+
+### Requirement: Single running instance
+Only one instance of the application SHALL run at a time on the laptop. Launching it again while it is running SHALL bring the existing window to the front instead of starting a second instance.
+
+#### Scenario: Second launch while running
+- **GIVEN** the application is already running, possibly minimized
+- **WHEN** the user launches it again
+- **THEN** no second instance starts and the existing window is restored and focused
+
+#### Scenario: Launch after the previous instance exited
+- **GIVEN** the previous instance has exited, including after a crash
+- **WHEN** the user launches the application
+- **THEN** a new instance starts normally
+
+### Requirement: Backend ready before the UI
+The application SHALL start the backend and finish opening the database before the UI makes its first request. If the backend cannot start, the window SHALL show a Spanish error message explaining that the app could not start, instead of an empty or broken screen.
+
+#### Scenario: Backend starts normally
+- **WHEN** the application starts
+- **THEN** the UI's first request to the backend succeeds without retries
+
+#### Scenario: Backend fails to start
+- **GIVEN** the database cannot be opened (for example, it was created by a newer version of the app)
+- **WHEN** the application starts
+- **THEN** the window shows a Spanish error message saying the app could not start and why, and no order screen is shown
+
+### Requirement: Connection indicator in the header
+The shell SHALL show a header with the application name and a connection indicator. The indicator SHALL show *Conectado* while the live event channel is connected and *Sin conexión, reintentando…* while it is not.
+
+#### Scenario: Connected
+- **WHEN** the live event channel is open
+- **THEN** the header shows *Conectado*
+
+#### Scenario: Connection lost and recovered
+- **GIVEN** the header shows *Conectado*
+- **WHEN** the live event channel closes unexpectedly
+- **THEN** the header shows *Sin conexión, reintentando…* until the channel reconnects, and then shows *Conectado* again without the user doing anything
+
+### Requirement: Reduced motion
+When the operating system's "reduce motion" setting is on, the shell and every screen built on it SHALL show no non-essential animations or transitions.
+
+#### Scenario: Reduce motion on
+- **GIVEN** the operating system's reduce-motion setting is on
+- **WHEN** the shell changes state (for example, the connection indicator changes)
+- **THEN** the change appears immediately, with no animation
+
+#### Scenario: Reduce motion off
+- **GIVEN** the operating system's reduce-motion setting is off
+- **WHEN** the shell changes state
+- **THEN** short transitions may be shown, and none delays the user's next action
