@@ -14,6 +14,8 @@ The restaurant takes walk-in orders at the counter and has three recurring probl
 2. **Nobody is sure which order is next.** There is no shared, visible queue.
 3. **Mistakes while registering.** Wrong items, wrong quantities, forgotten items.
 
+The restaurant also named **managing "talonarios"** as a key requirement: pre-numbered tickets that will be **printed on a receipt printer**. The printer isn't available yet, so printing is a follow-up. See [§5.6](#56-talonarios-and-ticket-printing) and the details still open in [§10.1](#101-talonarios-details-to-confirm).
+
 **What success looks like**
 - Accidental duplicates are caught before they are saved.
 - Anyone can see what's in the queue and what's next at a glance.
@@ -29,11 +31,13 @@ The restaurant takes walk-in orders at the counter and has three recurring probl
 - Order statuses and the queue
 - Employees, a manager PIN, and optional PIN login for everyone
 - Local storage and backups
+- **Talonarios:** numbered tickets, a control screen, an on-screen ticket preview and an on-demand PDF (see §5.6)
 
 **Out of scope for now**
 - Accounting, payments, cash register, invoicing
 - Reports and statistics
-- Ticket/receipt printing
+- **Physical ticket printing:** a follow-up once the restaurant has the receipt printer. The design is ready in §5.6.
+- Fiscal invoicing (facturas for the tax authority, SIN). Printed tickets are **not** invoices, unless the restaurant says otherwise (see §10.1)
 - Phone, delivery or online orders (walk-in only)
 - More than one person using the app at the same time
 
@@ -92,6 +96,7 @@ Everything below is stored in the local SQLite database.
 | id | Internal |
 | idempotency key | UUID created when the order draft starts; UNIQUE in the DB, so a double-submit can never create two orders |
 | daily number | #1, #2… restarting every business day, easy to call out. See "Daily order numbers" below |
+| talonario number | Continuous ticket number (000001…), never reset or reused, assigned in the same transaction as the order. See §5.6 |
 | customer name | Required. It's how the customer is called when the order is ready |
 | lines | One or more order lines |
 | status | See the state machine below |
@@ -120,6 +125,9 @@ Rules:
 ### Status change (audit trail)
 Order, from status, to status, employee, timestamp. Every change is recorded, including creation, edits and cancellation.
 
+### Print record *(follow-up, with physical printing)*
+Order, talonario number, kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
+
 ### Employee
 Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow hash such as Argon2), active. Managers always have a PIN. Receptionists need one only when "Require PIN to use the app" is on.
 
@@ -129,7 +137,7 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required).
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 
@@ -206,7 +214,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
 ### 5.5 Manage area (items, categories, employees, backups, settings)
-- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It opens a separate area with its own navigation: **Items · Categories · Employees · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
+- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
 - **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out.
 - **Categories:** create, rename, recolor, reorder, hide. A category with active items can't be hidden until its items are moved or hidden.
 - **Employees:** add, rename, set role, set/reset PINs, deactivate.
@@ -216,7 +224,80 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - Duplicate-check window.
   - **Require PIN to use the app**, and the idle lock.
   - Number of backups to keep.
+  - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
 - **Exception:** "sold out today" is also reachable from the order screen (right-click / long-press on a tile, then confirm), without a PIN, because it changes during service. Sold-out flags reset automatically at the start of the next day.
+
+### 5.6 Talonarios and ticket printing
+
+The restaurant's "talonarios" are **pre-numbered tickets produced by a printer**. The app replaces the paper pad: each registered order gets a numbered ticket, and every number is accounted for.
+
+**The restaurant doesn't have the printer yet, so this comes in two phases:**
+
+| Phase | What's included |
+|---|---|
+| **Now** | Talonario numbering, the Talonarios control screen, the on-screen ticket preview, and "Generar PDF" on demand |
+| **Follow-up** (once the printer is available) | Automatic printing, reprint (COPIA), MODIFICADO/ANULADO tickets, the print queue and printer errors, printer settings, ESC/POS |
+
+**The ticket document.** The backend builds each ticket **once**, as a printer-neutral document: header, numbers, customer, lines, total, employee, footer. Every output uses that same document: the screen preview and PDF now, and the receipt printer later. Nothing built now is thrown away when the printer arrives.
+
+#### Now
+
+**Talonario numbering** *(to confirm, see §10.1)*
+- Proposed default: a **continuous talonario number** (000001, 000002…) that never resets, like a real pad, **plus** the short daily number (#12) for calling the customer out.
+- The talonario number is assigned when the order is registered, inside the same database transaction. A number is never reused or skipped. Cancelled and undone orders keep their number and show as *anulado*.
+
+**Ticket preview ("Ver ticket").**
+- Available from each order card's "⋯" menu, and from the Talonarios screen.
+- Shows the ticket exactly as the receipt printer will print it, at the configured paper width.
+- This lets the restaurant approve the ticket design before buying the printer.
+
+**"Generar PDF".**
+- A button in the ticket preview. It creates a PDF of that ticket **only when clicked**, and asks where to save it. PDFs are never generated automatically.
+- *(Builder call)* The PDF is generated by the backend from the same ticket document, at receipt size, so it looks like the future printed ticket.
+- Generating a PDF is recorded in the order's history (who and when), but it doesn't change the ticket's status.
+
+**Talonarios control screen** (Manage → Talonarios)
+- A list by talonario number and date, with status (*emitido* / *anulado*), filters by day, and a check that flags any gap in the sequence.
+- This replaces counting stubs by hand.
+
+**What a ticket shows** *(to confirm, see §10.1)*
+```
+      RESTAURANTE EJEMPLO
+   ─────────────────────────
+   Talonario N° 000123
+   Pedido #12      20/12 12:41
+   Cliente: Carla
+   ─────────────────────────
+   2  Hamburguesa clásica  Bs 36,00
+   1  Coca-Cola            Bs  8,00
+      sin cebolla
+   ─────────────────────────
+   TOTAL                   Bs 44,00
+   Atendido por: Ana
+   ─────────────────────────
+   (footer text, e.g. "Gracias")
+```
+The header and footer text are set in Settings.
+
+#### Follow-up: physical printing (designed, not built yet)
+
+**When printing happens**
+- **Automatically on Register.** It doesn't wait for the 8-second Undo window to end, so the customer isn't kept waiting.
+- **Copies:** 1 by default, configurable. For example, one for the customer and one for the kitchen until the kitchen screen exists.
+- **Reprint** from the order card. A reprint is marked **COPIA**, so a second original never exists.
+- **Undo or cancel after printing** *(Builder call)*: the order is cancelled as usual, and the app shows a reminder to throw away the printed ticket. Optionally, it prints a short **ANULADO #12** slip (setting, off by default).
+- **Edit while New after printing** *(Builder call)*: saving the changes prints an updated ticket marked **MODIFICADO**.
+- The Talonarios screen gains the statuses *impreso*, *reimpreso* and *falló la impresión*.
+
+**When the printer fails** (out of paper, off, unplugged)
+- **The order is always saved first.** A printer problem never blocks or loses an order.
+- A clear banner appears: *"No se pudo imprimir el pedido #12 · Reintentar"*. Failed tickets wait in a print queue and can be retried one by one or all at once.
+- The header shows the printer status (connected / problem) so issues are noticed before the rush.
+
+**How printing works technically** *(Builder call)*
+- The Rust backend prints directly to a thermal receipt printer using **ESC/POS**, over USB or the network (port 9100), depending on the printer. The OS printer queue is the fallback.
+- The browser print dialog (`window.print`) is not used: it's slow, shows a dialog every time, and its formatting on receipt paper is unreliable.
+- Settings: connection, paper width (58/80 mm), copies, auto-print on/off, and a "Print test ticket" button.
 
 ## 6. Data safety
 
@@ -248,6 +329,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 │   • the only thing that touches the database          │
 │        ▼                                              │
 │  SQLite file (WAL) in app-data folder ── backups ──►  USB / cloud folder
+│        └── ticket document ──► preview / PDF now, ESC/POS printer later
 └───────────────────────────────────────────────────────┘
 ```
 
@@ -255,6 +337,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - **One API from day one.** The Rust backend runs a small HTTP + WebSocket server (axum). The reception window talks to it the same way the future kitchen screen will, so adding the kitchen screen means adding a page, not rebuilding the backend. On day one it listens on localhost only; LAN access is turned on with the kitchen screen.
 - **The database belongs to the backend.** The UI never runs SQL. Business rules (status transitions, duplicate check, edit-only-when-New, price snapshots) live in Rust and are unit-tested there.
 - **Live updates.** The backend pushes change events (order created, updated, status changed, menu changed) over WebSocket. The UI subscribes instead of polling.
+- **Tickets:** the Rust backend builds the ticket document and renders it: on-screen preview and on-demand PDF now, ESC/POS printing later. Never the UI, so the future kitchen device can use the same API.
 - **Frontend:** React + TypeScript + Tailwind CSS + shadcn/ui.
 - **Database:** SQLite with versioned migrations. Money stored as integer centavos.
 - **Language and currency (decided):** the UI is **Spanish only**, and all prices are in **Bolivianos (BOB)**. Amounts are formatted for Bolivia (`es-BO`): the "Bs" symbol, a comma as the decimal separator and a dot for thousands, for example *Bs 1.234,50*. The exact output of `Intl.NumberFormat('es-BO', { currency: 'BOB' })` is to be verified in the target webview. No translation framework is needed, but all UI text should still live in one place (a single strings file) so wording is easy to review and change. Dates and times use Spanish formatting (for example *hace 3 min*, *20 dic*).
@@ -308,24 +391,40 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 
 ## 10. Open questions
 
+### 10.1 Talonarios: details to confirm
+
+**Confirmed:** talonarios are numbered tickets that work with a printer (§5.6). Printing is a follow-up until the printer is available. Still to confirm with the restaurant:
+1. **Numbering:** a continuous talonario number that never resets (the current proposal), or only the daily number? Does it have to start from a specific number, to continue their current paper pad?
+2. **Fiscal meaning:** is the ticket just internal control, or must it be a **factura** for the tax authority (SIN)? If it's a factura, it's a separate, regulated project and changes the scope a lot.
+3. **What's printed:** the layout in §5.6 is a proposal. Do they need the NIT, address, a logo, or a phone number?
+4. **Copies:** customer only, or customer + kitchen?
+5. **The printer (follow-up):** which model will they buy? Connection (USB, network, Bluetooth) and paper width (58/80 mm). Recommend an ESC/POS-compatible thermal printer. We'll need it physically for testing.
+
+### 10.2 Other questions
+
 To confirm with the restaurant:
 1. **Modifiers/extras** ("extra cheese +Bs 5", "no onions" as a choice rather than free text) and **allergens** on menu items.
 2. **Dine-in vs takeaway** flag on orders.
 3. **CSV/spreadsheet import** of the menu at setup.
 4. **The laptop's operating system** (Windows or Linux) and whether it has a **touchscreen**. This affects tile sizing, long-press vs right-click, and installer testing.
-5. **Ticket printing** for the customer or the kitchen (later).
-6. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).
+5. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).
 
 ## 11. Mapping to OpenSpec
 
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
 
 **Proposals, in order:**
+0. `app-foundation`: the skeleton with no features. Tauri 2 app with the embedded axum server, React + Tailwind + shadcn/ui, the WebSocket event channel, the migrations setup, the Spanish strings file, and the test setup.
 1. `persistence-and-backups`: database, migrations, app-data location, automatic backups, restore.
 2. `menu-catalog`: categories and items, the Manage area for them, first-time setup.
 3. `employees-and-access`: employees, current user, manager PIN, optional PIN login and idle lock, PIN recovery code.
 4. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
 5. `order-queue`: statuses, recent orders list, cancel, search.
 6. *(later)* `kitchen-display`.
+
+**Talonarios:**
+- The talonario number is assigned in `order-registration`, so §10.1 question 1 must be answered before that proposal.
+- `talonarios` comes after `order-queue`: the ticket document, "Ver ticket", "Generar PDF", and the Talonarios control screen.
+- `ticket-printing` is a **follow-up** once the printer is available: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS.
 
 The visual style step happens before the first UI-heavy proposal (`menu-catalog`).
