@@ -1,0 +1,36 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Source of truth for product decisions: docs/design.md. Read the sections
+  relevant to the change before writing artifacts; if a change departs from
+  it, say so explicitly in the proposal.
+  Write all OpenSpec artifacts in English. All user-facing UI text is Spanish
+  only (es-BO) and lives in a single strings file.
+  Money is Bolivianos (BOB), stored as integer centavos, never floating point;
+  displayed with es-BO formatting (e.g. "Bs 1.234,50").
+  Offline, single-laptop desktop app. The Rust backend (embedded HTTP +
+  WebSocket server) is the only component that touches the database; the UI
+  never runs SQL and only calls the HTTP API. Business rules live in Rust.
+  "Today" always means the business day (configurable start, default 04:00),
+  never the calendar day.
+  Nothing is ever hard-deleted (hide or cancel instead); order writes are
+  transactional and idempotent.
+  Out of scope unless a change says otherwise: accounting, payments,
+  invoicing (facturas), reports, physical ticket printing (follow-up).
+
+rules:
+  proposal:
+    - Cite the docs/design.md sections the change implements.
+    - State what is out of scope for this change.
+  specs:
+    - Every requirement has at least one scenario, including edge cases where
+      relevant (business-day boundary, duplicates, cancelled/undone orders).
+  tasks:
+    - Every backend business rule gets a Rust test task; every UI flow gets a
+      frontend test task.
+
+operations:
+  apply:
+    guidance:
+      - Run the Rust and frontend test suites before marking tasks complete.
