@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Order entry prototype</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1d2230; --muted: #8a8f99; --line: #e6e2da;
+    --accent: #e8643c; --accent-ink: #ffffff; --dark: #1d2230;
+    --new-bg: #fde5dc; --new-ink: #b3431f; --prep-bg: #fff1c9; --prep-ink: #8a6400; --done-bg: #d9f2e1; --done-ink: #1d7a42;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+  button { font: inherit; cursor: pointer; border: 0; }
+  input { font: inherit; }
+
+  .note { background: #2b3245; color: #dfe3ec; font-size: 12px; padding: 6px 16px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .note b { color: #fff; }
+
+  header { background: var(--dark); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; }
+  header .title { font-weight: 800; font-size: 16px; letter-spacing: .01em; }
+  header .who { font-size: 13px; opacity: .85; }
+
+  .app { flex: 1; display: flex; min-height: 0; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 14px 14px; gap: 10px; }
+
+  .pills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .pill { padding: 8px 14px; border-radius: 999px; background: #e7e3db; font-weight: 650; font-size: 14px; color: var(--ink); display: inline-flex; gap: 6px; align-items: center; transition: background .15s; }
+  .pill .count { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .pill .dot { width: 8px; height: 8px; border-radius: 999px; }
+  .pill.on { background: var(--dark); color: #fff; }
+  .pill.on .count { color: #aeb4c2; }
+  .search { margin-left: auto; position: relative; }
+  .search input { width: 220px; padding: 8px 14px 8px 32px; border-radius: 999px; border: 1px solid var(--line); background: #fff; outline: none; font-size: 14px; }
+  .search input:focus { border-color: var(--dark); }
+  .search::before { content: "⌕"; position: absolute; left: 12px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 16px; }
+
+  .gridwrap { flex: 1; min-height: 0; position: relative; }
+  .grid { position: absolute; inset: 0; display: grid; gap: 10px; align-content: start; padding: 2px; }
+  .tile { background: var(--panel); border-radius: 14px; box-shadow: 0 1px 3px rgba(20,25,40,.08); border-top: 6px solid var(--c); padding: 10px 12px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; position: relative; transition: transform .08s, box-shadow .15s; }
+  .tile:hover { box-shadow: 0 4px 14px rgba(20,25,40,.12); }
+  .tile:active { transform: scale(.97); }
+  .tile .name { font-weight: 750; font-size: var(--fs, 16px); line-height: 1.15; }
+  .tile .price { color: var(--muted); font-size: calc(var(--fs, 16px) * .72); font-weight: 600; }
+  .tile .qty { position: absolute; top: 8px; right: 8px; background: var(--accent); color: #fff; border-radius: 999px; font-weight: 800; font-size: 14px; min-width: 26px; height: 26px; display: grid; place-items: center; padding: 0 8px; }
+  .tile.in { box-shadow: 0 0 0 3px var(--accent); }
+  /* Entrance animation on category change: staggered rise + fade */
+  .grid.swap .tile { animation: tileIn .32s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 18ms); }
+  .grid.soft .tile { animation: tileFade .14s ease-out both; }
+  .grid.out { opacity: 0; transform: translateY(-4px); transition: opacity .09s ease-in, transform .09s ease-in; }
+  @keyframes tileIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes tileFade { from { opacity: .4; } to { opacity: 1; } }
+  .tile .qty.bump { animation: pop .18s ease-out; }
+  @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
+  .pill { transition: background .2s, color .2s, transform .1s; }
+  .pill:active { transform: scale(.96); }
+  @media (prefers-reduced-motion: reduce) { .grid.swap .tile, .grid.soft .tile, .tile .qty.bump { animation: none; } .grid.out { transition: none; } }
+  .tile .cat { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .sizeinfo { position: absolute; right: 6px; bottom: -2px; font-size: 11px; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; grid-column: 1 / -1; }
+
+  /* Highlighted order bar */
+  .orderbar { background: var(--dark); color: #fff; border-radius: 16px; padding: 12px; display: flex; gap: 12px; align-items: stretch; box-shadow: 0 8px 24px rgba(20,25,40,.25); }
+  .cust { display: flex; flex-direction: column; gap: 4px; width: 190px; flex-shrink: 0; }
+  .cust label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #aeb4c2; font-weight: 700; }
+  .cust input { padding: 10px 12px; border-radius: 10px; border: 2px solid transparent; background: #fff; color: var(--ink); outline: none; font-size: 15px; font-weight: 600; }
+  .cust input.missing { border-color: #ff8a65; animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px) } 75% { transform: translateX(4px) } }
+  .chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-content: center; min-width: 0; }
+  .chips .hint { color: #8f96a6; font-size: 14px; }
+  .chip { background: #2f3650; border-radius: 999px; display: inline-flex; align-items: center; gap: 2px; padding: 3px; font-weight: 650; font-size: 14px; }
+  .chip span { padding: 0 6px; }
+  .chip button { width: 26px; height: 26px; border-radius: 999px; background: #444c69; color: #fff; font-weight: 800; }
+  .chip button:hover { background: #59627f; }
+  .regbox { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 4px; flex-shrink: 0; }
+  .total { font-size: 12px; color: #aeb4c2; text-align: right; }
+  .reg { background: var(--accent); color: #fff; font-weight: 800; font-size: 16px; padding: 12px 22px; border-radius: 12px; }
+  .reg:disabled { background: #444c69; color: #8f96a6; cursor: not-allowed; }
+
+  /* Recent orders */
+  aside { width: 300px; flex-shrink: 0; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  aside h3 { margin: 0; padding: 14px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  aside .rs { padding: 0 14px 10px; }
+  aside .rs input { width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); outline: none; background: var(--bg); }
+  .recent { flex: 1; overflow-y: auto; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .ro { border: 1px solid var(--line); border-radius: 12px; padding: 10px; transition: box-shadow .3s, background .3s; }
+  .ro .hd { display: flex; justify-content: space-between; align-items: center; }
+  .ro b { font-size: 15px; }
+  .ro .meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .ro .items { font-size: 13px; margin-top: 4px; }
+  .st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .st.new { background: var(--new-bg); color: var(--new-ink); }
+  .st.prep { background: var(--prep-bg); color: var(--prep-ink); }
+  .st.done { background: var(--done-bg); color: var(--done-ink); }
+  .ro.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { background: #fff3d6; box-shadow: 0 0 0 3px var(--accent); } 100% { background: #fff; box-shadow: none; } }
+
+  /* Toast */
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(120px); background: #10141f; color: #fff; border-radius: 14px; padding: 12px 14px 12px 18px; display: flex; gap: 16px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.3); transition: transform .25s; font-size: 15px; z-index: 20; overflow: hidden; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast button { background: #fff; color: var(--ink); font-weight: 800; padding: 8px 14px; border-radius: 10px; }
+  .toast .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); width: 100%; }
+
+  /* Duplicate dialog */
+  .overlay { position: fixed; inset: 0; background: rgba(16,20,31,.55); display: none; place-items: center; z-index: 30; }
+  .overlay.show { display: grid; }
+  .dialog { background: #fff; border-radius: 18px; width: 460px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .dialog h2 { margin: 0 0 4px; font-size: 20px; }
+  .dialog p { margin: 0 0 14px; color: #555b68; }
+  .dialog .ro { margin-bottom: 18px; background: #fffaf2; border-color: #f3d9b8; }
+  .dialog .acts { display: flex; gap: 10px; justify-content: flex-end; }
+  .dialog .acts button { padding: 11px 16px; border-radius: 11px; font-weight: 750; }
+  .btn-primary { background: var(--dark); color: #fff; }
+  .btn-ghost { background: #eeebe5; color: var(--ink); }
+</style>
+</head>
+<body>
+  <div class="note">
+    <span><b>Prototype.</b> Try:</span>
+    <span>• Switch categories (tile size adapts: Salads 4 items vs Drinks 22)</span>
+    <span>• Type any letter to search</span>
+    <span>• Order 2× Classic + 1× Cola to trigger the duplicate warning</span>
+  </div>
+  <header><span class="title">New order</span><span class="who">Ana · Reception</span></header>
+
+  <div class="app">
+    <div class="main">
+      <div class="pills" id="pills"></div>
+      <div class="gridwrap"><div class="grid" id="grid"></div><div class="sizeinfo" id="sizeinfo"></div></div>
+      <div class="orderbar">
+        <div class="cust">
+          <label for="cust">Customer</label>
+          <input id="cust" placeholder="Name" autocomplete="off">
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="regbox">
+          <div class="total" id="total"></div>
+          <button class="reg" id="reg" disabled>Register order</button>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <h3>Recent orders</h3>
+      <div class="rs"><input id="rsearch" placeholder="Search name or #"></div>
+      <div class="recent" id="recent"></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastmsg"></span><button id="undo">Undo</button><div class="bar" id="toastbar"></div></div>
+
+  <div class="overlay" id="overlay">
+    <div class="dialog">
+      <h2>This may be a duplicate</h2>
+      <p id="dupwhy"></p>
+      <div id="dupcard"></div>
+      <div class="acts">
+        <button class="btn-ghost" id="dupanyway">Register anyway</button>
+        <button class="btn-primary" id="dupopen">Show existing order</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const CATS = [
+  { id: 'burgers', name: 'Burgers', color: '#e8643c', items: [
+    ['Classic Burger', 8], ['Cheeseburger', 9], ['Double Cheese', 11.5], ['Chicken Burger', 8.5], ['Crispy Chicken', 9], ['Veggie Burger', 8.5],
+    ['BBQ Bacon', 10.5], ['Mushroom Swiss', 10], ['Spicy Jalapeño', 9.5], ['Kids Burger', 6], ['Smash Burger', 10], ['Fish Burger', 9]] },
+  { id: 'tacos', name: 'Tacos', color: '#c9408a', items: [
+    ['Al Pastor', 3.5], ['Carnitas', 3.5], ['Barbacoa', 4], ['Chicken Tinga', 3.5], ['Carne Asada', 4], ['Fish Taco', 4], ['Shrimp Taco', 4.5], ['Chorizo', 3.5],
+    ['Veggie Taco', 3], ['Birria', 4.5], ['Cochinita', 4], ['Lengua', 4.5], ['Suadero', 4], ['Campechano', 4], ['Nopales', 3], ['Mushroom Taco', 3]] },
+  { id: 'drinks', name: 'Drinks', color: '#3b8fd9', items: [
+    ['Cola', 2.5], ['Diet Cola', 2.5], ['Lemon Soda', 2.5], ['Orange Soda', 2.5], ['Lemonade', 3], ['Pink Lemonade', 3], ['Iced Tea', 3], ['Horchata', 3],
+    ['Jamaica', 3], ['Tamarind', 3], ['Mineral Water', 2], ['Still Water', 1.5], ['Orange Juice', 3.5], ['Apple Juice', 3.5], ['Coffee', 2], ['Espresso', 2.5],
+    ['Cappuccino', 3.5], ['Hot Chocolate', 3], ['Vanilla Shake', 4.5], ['Choco Shake', 4.5], ['Strawberry Shake', 4.5], ['Beer', 4]] },
+  { id: 'sides', name: 'Sides', color: '#d9a43b', items: [
+    ['Fries', 3.5], ['Sweet Potato Fries', 4], ['Onion Rings', 4], ['Nachos', 5], ['Guac & Chips', 5.5], ['Side Salad', 3.5], ['Mozzarella Sticks', 5]] },
+  { id: 'salads', name: 'Salads', color: '#4aa66a', items: [
+    ['Caesar Salad', 8], ['Greek Salad', 8], ['Chicken Salad', 9.5], ['House Salad', 7]] },
+  { id: 'desserts', name: 'Desserts', color: '#8a63d2', items: [
+    ['Brownie', 4], ['Cheesecake', 5], ['Flan', 4], ['Churros', 4.5], ['Ice Cream', 3.5], ['Apple Pie', 4.5], ['Tres Leches', 5], ['Cookie', 2], ['Sundae', 5]] },
+];
+const ITEMS = {};
+CATS.forEach(c => c.items = c.items.map(([name, price], i) => {
+  const it = { id: c.id + i, name, price, cat: c };
+  ITEMS[it.id] = it; return it;
+}));
+const POPULAR = ['burgers0', 'burgers1', 'tacos0', 'drinks0', 'sides0', 'drinks4', 'burgers3', 'desserts3'].map(id => ITEMS[id]);
+const TABS = [{ id: 'popular', name: '★ Popular', color: null, items: POPULAR }, ...CATS];
+
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const money = n => '$' + n.toFixed(2);
+const $ = id => document.getElementById(id);
+
+let tab = 'popular', query = '';
+let order = new Map(); // id -> qty
+let nextNum = 44;
+const now = Date.now();
+let recent = [
+  { num: 43, name: 'Carla', items: { burgers0: 2, drinks0: 1 }, at: now - 2 * 60e3, st: 'new' },
+  { num: 42, name: 'Luis', items: { salads0: 1, drinks10: 1 }, at: now - 6 * 60e3, st: 'prep' },
+  { num: 41, name: 'Mia', items: { tacos0: 3, drinks7: 2 }, at: now - 11 * 60e3, st: 'done' },
+  { num: 40, name: 'Jon', items: { burgers5: 1, sides0: 1 }, at: now - 14 * 60e3, st: 'done' },
+  { num: 39, name: 'Eva', items: { sides0: 2, desserts3: 1 }, at: now - 19 * 60e3, st: 'done' },
+];
+
+/* ---------- Category pills ---------- */
+function renderPills() {
+  $('pills').innerHTML = TABS.map(t => `
+    <button class="pill ${t.id === tab && !query ? 'on' : ''}" data-tab="${t.id}">
+      ${t.color ? `<span class="dot" style="background:${t.color}"></span>` : ''}${t.name}<span class="count">${t.items.length}</span>
+    </button>`).join('') +
+    `<div class="search"><input id="q" placeholder="Type to find an item…" value="${query}" autocomplete="off"></div>`;
+  $('pills').querySelectorAll('.pill').forEach(b => b.onclick = () => { if (b.dataset.tab === tab && !query) return; tab = b.dataset.tab; query = ''; renderPills(); switchGrid('swap'); });
+  const q = $('q');
+  q.oninput = () => { query = q.value; renderGrid('soft'); $('pills').querySelectorAll('.pill').forEach(p => p.classList.toggle('on', !query && p.dataset.tab === tab)); };
+  q.onkeydown = e => { if (e.key === 'Escape') { query = ''; q.value = ''; q.blur(); renderPills(); switchGrid('swap'); } };
+}
+
+/* ---------- Adaptive tile grid ---------- */
+function fit(n, W, H) {
+  const g = 10; let best = null;
+  for (let c = 1; c <= 8; c++) {
+    const w = (W - (c - 1) * g) / c;
+    if (w < 118) break;
+    const rows = Math.ceil(n / c);
+    let h = (H - (rows - 1) * g) / rows;
+    h = Math.min(h, 170, w * 0.8);
+    if (h >= 76) {
+      const score = h * Math.min(w, h * 1.9);
+      if (!best || score > best.score) best = { c, h, score, scroll: false };
+    }
+  }
+  if (!best) {
+    const c = Math.max(2, Math.floor((W + g) / (150 + g)));
+    best = { c, h: 84, scroll: true };
+  }
+  return best;
+}
+
+function currentItems() {
+  if (query.trim()) {
+    const q = norm(query.trim());
+    return CATS.flatMap(c => c.items).filter(it => norm(it.name).includes(q));
+  }
+  return TABS.find(t => t.id === tab).items;
+}
+
+// anim: 'swap' = category change (fade old out, stagger new in), 'soft' = search typing, undefined = no animation (e.g. tapping an item)
+let swapTimer;
+function switchGrid(anim) {
+  const grid = $('grid');
+  if (anim !== 'swap' || matchMedia('(prefers-reduced-motion: reduce)').matches) return renderGrid(anim);
+  clearTimeout(swapTimer);
+  grid.classList.add('out');
+  swapTimer = setTimeout(() => { grid.classList.remove('out'); renderGrid('swap'); }, 90);
+}
+function renderGrid(anim) {
+  const grid = $('grid');
+  grid.classList.remove('swap', 'soft');
+  if (anim) { void grid.offsetWidth; grid.classList.add(anim); }
+  const items = currentItems();
+  if (!items.length) {
+    grid.style.gridTemplateColumns = '1fr';
+    grid.innerHTML = `<div class="empty">No items match “${query}”. Press Esc to clear.</div>`;
+    $('sizeinfo').textContent = '';
+    return;
+  }
+  const W = grid.clientWidth - 4, H = grid.clientHeight - 4;
+  const f = fit(items.length, W, H);
+  grid.style.gridTemplateColumns = `repeat(${f.c}, 1fr)`;
+  grid.style.gridAutoRows = f.h + 'px';
+  grid.style.overflowY = f.scroll ? 'auto' : 'hidden';
+  grid.style.setProperty('--fs', Math.max(13, Math.min(24, f.h * 0.16)) + 'px');
+  const showCat = tab === 'popular' || query;
+  grid.innerHTML = items.map((it, i) => {
+    const q = order.get(it.id) || 0;
+    return `<button class="tile ${q ? 'in' : ''}" style="--c:${it.cat.color};--i:${Math.min(i, 14)}" data-id="${it.id}">
+      ${q ? `<span class="qty ${it.id === lastAdded ? 'bump' : ''}">${q}</span>` : ''}
+      <span>${showCat ? `<div class="cat">${it.cat.name}</div>` : ''}<span class="name">${it.name}</span></span>
+      <span class="price">${money(it.price)}</span>
+    </button>`;
+  }).join('');
+  grid.querySelectorAll('.tile').forEach(b => b.onclick = () => add(b.dataset.id, 1));
+  $('sizeinfo').textContent = `${items.length} items · ${f.c} columns${f.scroll ? ' · scroll' : ''}`;
+}
+
+/* ---------- Order bar ---------- */
+let lastAdded = null;
+function add(id, d) {
+  lastAdded = d > 0 ? id : null;
+  const q = (order.get(id) || 0) + d;
+  if (q <= 0) order.delete(id); else order.set(id, q);
+  renderGrid(); renderBar();
+}
+function renderBar() {
+  const chips = $('chips');
+  if (!order.size) chips.innerHTML = `<span class="hint">Tap items to add them to the order</span>`;
+  else chips.innerHTML = [...order].map(([id, q]) => `
+    <span class="chip"><button data-id="${id}" data-d="-1" title="Remove one">−</button><span>${q}× ${ITEMS[id].name}</span><button data-id="${id}" data-d="1" title="Add one">+</button></span>`).join('');
+  chips.querySelectorAll('button').forEach(b => b.onclick = () => add(b.dataset.id, +b.dataset.d));
+  const count = [...order.values()].reduce((a, b) => a + b, 0);
+  const total = [...order].reduce((s, [id, q]) => s + ITEMS[id].price * q, 0);
+  $('total').textContent = count ? `${count} item${count > 1 ? 's' : ''} · ${money(total)}` : '';
+  $('reg').disabled = !count;
+  $('reg').textContent = count ? `Register · ${money(total)}` : 'Register order';
+}
+
+/* ---------- Recent orders ---------- */
+const stLabel = { new: 'new', prep: 'preparing', done: 'ready' };
+function itemsText(items) { return Object.entries(items).map(([id, q]) => `${q}× ${ITEMS[id].name}`).join(', '); }
+function ago(t) { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : `${m} min ago`; }
+function roHtml(o) {
+  return `<div class="ro" data-num="${o.num}">
+    <div class="hd"><b>#${o.num} · ${o.name}</b><span class="st ${o.st}">${stLabel[o.st]}</span></div>
+    <div class="items">${itemsText(o.items)}</div>
+    <div class="meta">${ago(o.at)} · by ${o.by || (o.num === 43 ? 'Manager' : 'Ana')}</div>
+  </div>`;
+}
+function renderRecent() {
+  const q = norm($('rsearch').value.trim());
+  const list = recent.filter(o => !q || norm(o.name).includes(q) || String(o.num).includes(q.replace('#', '')));
+  $('recent').innerHTML = list.map(roHtml).join('') || `<div class="meta" style="padding:10px;color:var(--muted)">No orders match.</div>`;
+}
+function flashOrder(num) {
+  const el = $('recent').querySelector(`[data-num="${num}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+/* ---------- Register, duplicate check, undo ---------- */
+const sig = items => Object.entries(items).sort().map(([k, v]) => k + ':' + v).join('|');
+function findDuplicate(items, name) {
+  const s = sig(items), n = norm(name);
+  return recent.find(o => Date.now() - o.at < 15 * 60e3 && (sig(o.items) === s || (n && norm(o.name) === n)));
+}
+function tryRegister() {
+  if (!order.size) return;
+  const name = $('cust').value.trim();
+  if (!name) {
+    const c = $('cust'); c.classList.remove('missing'); void c.offsetWidth; c.classList.add('missing'); c.focus();
+    c.placeholder = 'Name needed';
+    return;
+  }
+  const items = Object.fromEntries(order);
+  const dup = findDuplicate(items, name);
+  if (dup) {
+    const sameItems = sig(dup.items) === sig(items);
+    $('dupwhy').textContent = sameItems
+      ? `Order #${dup.num} has exactly the same items and was registered ${ago(dup.at)}.`
+      : `There's already an order for “${dup.name}” from ${ago(dup.at)}.`;
+    $('dupcard').innerHTML = roHtml(dup);
+    $('overlay').classList.add('show');
+    $('dupopen').onclick = () => { $('overlay').classList.remove('show'); $('rsearch').value = ''; renderRecent(); flashOrder(dup.num); };
+    $('dupanyway').onclick = () => { $('overlay').classList.remove('show'); commit(items, name); };
+    return;
+  }
+  commit(items, name);
+}
+let toastTimer, lastCommitted;
+function commit(items, name) {
+  const o = { num: nextNum++, name, items, at: Date.now(), st: 'new', by: 'Ana' };
+  recent.unshift(o); lastCommitted = o;
+  order.clear(); $('cust').value = ''; $('cust').placeholder = 'Name';
+  query = ''; renderPills(); switchGrid('swap'); renderBar(); $('rsearch').value = ''; renderRecent(); flashOrder(o.num);
+  showToast(`Order #${o.num} for ${name} sent to the queue`);
+}
+function showToast(msg) {
+  $('toastmsg').textContent = msg;
+  const t = $('toast'), bar = $('toastbar');
+  t.classList.add('show');
+  bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
+  bar.style.transition = 'width 8s linear'; bar.style.width = '0%';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 8000);
+}
+$('undo').onclick = () => {
+  if (!lastCommitted) return;
+  recent = recent.filter(o => o !== lastCommitted);
+  order = new Map(Object.entries(lastCommitted.items));
+  $('cust').value = lastCommitted.name;
+  lastCommitted = null;
+  $('toast').classList.remove('show');
+  renderGrid(); renderBar(); renderRecent();
+};
+
+/* ---------- Wiring ---------- */
+$('reg').onclick = tryRegister;
+$('cust').onkeydown = e => { if (e.key === 'Enter') tryRegister(); };
+$('cust').oninput = () => $('cust').classList.remove('missing');
+$('rsearch').oninput = renderRecent;
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { $('overlay').classList.remove('show'); return; }
+  if (e.key.length === 1 && /\S/.test(e.key)) { const q = $('q'); q.focus(); q.value += e.key; query = q.value; renderGrid('soft'); e.preventDefault();
+    $('pills').querySelectorAll('.pill').forEach(p => p.classList.remove('on')); }
+});
+new ResizeObserver(() => renderGrid()).observe($('grid').parentElement);
+setInterval(renderRecent, 30e3);
+
+renderPills(); renderGrid(); renderBar(); renderRecent();
+</script>
+</body>
+</html>
