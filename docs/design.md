@@ -37,7 +37,6 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - Accounting, payments, cash register, invoicing
 - Reports and statistics
 - **Physical ticket printing:** a follow-up once the restaurant has the receipt printer. The design is ready in §5.6.
-- Fiscal invoicing (facturas for the tax authority, SIN). Printed tickets are **not** invoices, unless the restaurant says otherwise (see §10.1)
 - Phone, delivery or online orders (walk-in only)
 - More than one person using the app at the same time
 
@@ -95,8 +94,7 @@ Everything below is stored in the local SQLite database.
 |---|---|
 | id | Internal |
 | idempotency key | UUID created when the order draft starts; UNIQUE in the DB, so a double-submit can never create two orders |
-| daily number | #1, #2… restarting every business day, easy to call out. See "Daily order numbers" below |
-| talonario number | Continuous ticket number (000001…), never reset or reused, assigned in the same transaction as the order. See §5.6 |
+| daily number | #1, #2… restarting every business day, easy to call out. It is also the **talonario number** printed on the ticket. See "Daily order numbers" below |
 | customer name | Required. It's how the customer is called when the order is ready |
 | lines | One or more order lines |
 | status | See the state machine below |
@@ -112,6 +110,7 @@ Rules:
 - Numbers are given out in registration order and never reused within the day. An order that is undone or cancelled keeps its number, and the next order gets the next one.
 - The same number exists on different days, so anywhere outside "today" (search results, history) the number is always shown with its date, for example *#12 · 20 dic*.
 - Searching "12" or "#12" finds today's #12 first. Older orders with that number appear below, labelled with their dates.
+- **The daily number is the talonario number.** Talonarios don't have a numbering of their own: the ticket shows the order's daily number and date, and a ticket is identified by both (for example *20/12 · N° 12*). See §5.6.
 - The future kitchen screen uses the same numbers.
 
 ### Order line
@@ -126,7 +125,7 @@ Rules:
 Order, from status, to status, employee, timestamp. Every change is recorded, including creation, edits and cancellation.
 
 ### Print record *(follow-up, with physical printing)*
-Order, talonario number, kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
+Order (daily number + date), kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
 
 ### Employee
 Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow hash such as Argon2), active. Managers always have a PIN. Receptionists need one only when "Require PIN to use the app" is on.
@@ -140,6 +139,8 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
+
+**Changing the business day start (decided).** A change to the start time takes effect from the **next** business day, never in the middle of the current one. Otherwise numbering could restart mid-day and repeat numbers already used. Settings shows the pending change, for example *"Nueva hora de inicio 02:00, se aplica a partir de mañana"*.
 
 ### Order status state machine
 
@@ -242,9 +243,11 @@ The restaurant's "talonarios" are **pre-numbered tickets produced by a printer**
 
 #### Now
 
-**Talonario numbering** *(to confirm, see §10.1)*
-- Proposed default: a **continuous talonario number** (000001, 000002…) that never resets, like a real pad, **plus** the short daily number (#12) for calling the customer out.
-- The talonario number is assigned when the order is registered, inside the same database transaction. A number is never reused or skipped. Cancelled and undone orders keep their number and show as *anulado*.
+**Talonario numbering (decided).** The talonario uses the **daily order number** (see "Daily order numbers" in §4). It has no numbering of its own; the talonario is just the ticket that results from each order.
+- The number restarts at 1 every business day. A ticket is identified by date + number, for example *20/12 · N° 12*. The ticket always prints both.
+- **The ticket shows the business date**, not the calendar date. An order registered at 00:30 on the 21st, with the business day starting at 04:00, prints `20/12 00:30`: the date of the business day it belongs to, plus the actual time. That way the date on the paper always matches where the Talonarios screen and search file it.
+- It's assigned when the order is registered, inside the same database transaction, so it's never reused or skipped within the day.
+- Cancelled and undone orders keep their number and show as *anulado*.
 
 **Ticket preview ("Ver ticket").**
 - Available from each order card's "⋯" menu, and from the Talonarios screen.
@@ -257,15 +260,14 @@ The restaurant's "talonarios" are **pre-numbered tickets produced by a printer**
 - Generating a PDF is recorded in the order's history (who and when), but it doesn't change the ticket's status.
 
 **Talonarios control screen** (Manage → Talonarios)
-- A list by talonario number and date, with status (*emitido* / *anulado*), filters by day, and a check that flags any gap in the sequence.
+- One business day at a time (today by default, with a date picker), listed by daily number, with status (*emitido* / *anulado*), and a check that flags any gap in that day's sequence.
 - This replaces counting stubs by hand.
 
 **What a ticket shows** *(to confirm, see §10.1)*
 ```
       RESTAURANTE EJEMPLO
    ─────────────────────────
-   Talonario N° 000123
-   Pedido #12      20/12 12:41
+   Talonario N° 12     20/12 12:41
    Cliente: Carla
    ─────────────────────────
    2  Hamburguesa clásica  Bs 36,00
@@ -393,12 +395,15 @@ The header and footer text are set in Settings.
 
 ### 10.1 Talonarios: details to confirm
 
-**Confirmed:** talonarios are numbered tickets that work with a printer (§5.6). Printing is a follow-up until the printer is available. Still to confirm with the restaurant:
-1. **Numbering:** a continuous talonario number that never resets (the current proposal), or only the daily number? Does it have to start from a specific number, to continue their current paper pad?
-2. **Fiscal meaning:** is the ticket just internal control, or must it be a **factura** for the tax authority (SIN)? If it's a factura, it's a separate, regulated project and changes the scope a lot.
-3. **What's printed:** the layout in §5.6 is a proposal. Do they need the NIT, address, a logo, or a phone number?
-4. **Copies:** customer only, or customer + kitchen?
-5. **The printer (follow-up):** which model will they buy? Connection (USB, network, Bluetooth) and paper width (58/80 mm). Recommend an ESC/POS-compatible thermal printer. We'll need it physically for testing.
+**Confirmed:**
+- Talonarios are numbered tickets that work with a printer (§5.6).
+- Their number is the daily order number.
+- Printing is a follow-up until the printer is available.
+
+Still to confirm with the restaurant:
+1. **What's printed:** the layout in §5.6 is a proposal. Do they need an address, a logo, or a phone number?
+2. **Copies:** customer only, or customer + kitchen?
+3. **The printer (follow-up):** which model will they buy? Connection (USB, network, Bluetooth) and paper width (58/80 mm). Recommend an ESC/POS-compatible thermal printer. We'll need it physically for testing.
 
 ### 10.2 Other questions
 
@@ -423,7 +428,7 @@ To confirm with the restaurant:
 6. *(later)* `kitchen-display`.
 
 **Talonarios:**
-- The talonario number is assigned in `order-registration`, so §10.1 question 1 must be answered before that proposal.
+- The daily number (which is also the talonario number) is assigned in `order-registration`.
 - `talonarios` comes after `order-queue`: the ticket document, "Ver ticket", "Generar PDF", and the Talonarios control screen.
 - `ticket-printing` is a **follow-up** once the printer is available: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS.
 
