@@ -30,7 +30,7 @@
     D = window.DEMO_DATA.seed(Date.now())
     ui = freshUi()
     delete $('manageView').dataset.tab
-    closeLayer(); hideToast(); hidePrintToast()
+    closeLayer({ instant: true }); hideToast(); hidePrintToast()
     $('cust').value = ''; $('qsearch').value = ''; const ql = $('qlist'); ql.style.scrollBehavior = 'auto'; ql.scrollTop = 0; ql.style.scrollBehavior = ''
     if (params.get('preset') === 'compare') applyComparePreset()
     renderAll()
@@ -663,58 +663,72 @@
   }
 
   // ---------------------------------------------------------------- manage
-  // Wrong PIN: the card shakes and stays red this long. Right PIN: green check this
-  // long before Administrar opens.
+  // Wrong PIN: the card shakes and stays red this long, then fades back.
+  // Right PIN: the success view shows this long before Administrar opens.
   const PIN_BAD_MS = 1200
-  const PIN_OK_MS = 1800
+  const PIN_OK_MS = 2000
+  // Lucide's circle-check, inline so the circle and the tick can draw themselves.
+  const OK_CHECK = '<svg class="ok-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" transform="rotate(-90 12 12)"/><path d="m9 12 2 2 4-4"/></svg>'
   function openPin() {
     let pin = ''
     let done = false
     let badTimer = 0
     const dlg = openDialog(`
       <div class="pin">
-        <div class="lock" id="pinLock">${ic('lock', 'lg')}</div>
-        <h2>${ES.manage.pinTitle}</h2>
-        <p>${ES.manage.pinBody}</p>
-        <div class="dots" id="dots">${'<span></span>'.repeat(4)}</div>
-        <div class="msg" id="pinMsg" role="status" aria-live="polite"></div>
-        <div class="keys">
-          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="key" data-k="${n}" type="button">${n}</button>`).join('')}
-          <button class="key blank" type="button" tabindex="-1" aria-hidden="true"></button>
-          <button class="key" data-k="0" type="button">0</button>
-          <button class="key" data-k="del" type="button" aria-label="${ES.manage.pinDelete}">${ic('delete', 'lg')}</button>
+        <div class="pin-pad">
+          <div class="lock">${ic('lock', 'lg')}</div>
+          <h2>${ES.manage.pinTitle}</h2>
+          <p>${ES.manage.pinBody}</p>
+          <div class="dots" id="dots">${'<span></span>'.repeat(4)}</div>
+          <div class="msg" id="pinMsg" role="status" aria-live="polite"></div>
+          <div class="keys">
+            ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="key" data-k="${n}" type="button">${n}</button>`).join('')}
+            <button class="key blank" type="button" tabindex="-1" aria-hidden="true"></button>
+            <button class="key" data-k="0" type="button">0</button>
+            <button class="key" data-k="del" type="button" aria-label="${ES.manage.pinDelete}">${ic('delete', 'lg')}</button>
+          </div>
+          <button class="btn ghost" data-act="cancel" type="button">${ES.manage.cancel}</button>
         </div>
-        <button class="btn ghost" data-act="cancel" type="button">${ES.manage.cancel}</button>
+        <div class="pin-ok-view" id="pinOk" role="status" hidden>
+          <div class="ok-badge">${OK_CHECK}</div>
+          <h2>${ES.manage.pinOkTitle}</h2>
+          <p>${ES.manage.pinOkBody}</p>
+        </div>
       </div>`, { narrow: true, onKey: (e) => {
         if (/^\d$/.test(e.key)) press(e.key)
         else if (e.key === 'Backspace') press('del')
       } })
     const dots = dlg.querySelector('#dots')
     const msg = dlg.querySelector('#pinMsg')
+    const motion = () => !reduceMotion() && typeof dlg.animate === 'function'
     const paint = () => dots.querySelectorAll('span').forEach((s, i) => s.classList.toggle('on', i < pin.length))
     function clearBad() { clearTimeout(badTimer); dlg.classList.remove('pin-bad') }
     function wrong() {
       pin = ''; paint()
       msg.textContent = ES.manage.pinWrong
-      clearBad(); void dlg.offsetWidth // restart the shake on a second wrong PIN
+      clearBad()
       dlg.classList.add('pin-bad')
-      badTimer = setTimeout(() => dlg.classList.remove('pin-bad'), PIN_BAD_MS)
+      badTimer = setTimeout(() => dlg.classList.remove('pin-bad'), PIN_BAD_MS) // the red then fades out (CSS)
+      // The shake runs here, not as a CSS animation on the card, so it never restarts the card's opening animation.
+      if (motion()) {
+        dlg.animate([{ transform: 'none' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(9px)' },
+          { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' })
+      }
     }
     function right() {
       done = true
       clearBad()
-      dlg.querySelectorAll('.key').forEach((b) => (b.disabled = true))
-      dlg.classList.add('pin-ok')
-      const lock = dlg.querySelector('#pinLock')
-      lock.innerHTML = ic('circle-check', 'lg')
-      msg.textContent = ES.manage.pinOk
-      // Cancel or a click outside during the pause closes the pad; then nothing opens.
+      dlg.querySelectorAll('.pin-pad button').forEach((b) => (b.disabled = true))
+      dlg.classList.add('pin-ok') // the card turns green; the pad swipes out to the left (CSS)
+      const view = dlg.querySelector('#pinOk')
+      view.hidden = false
+      // Cancel was swiped away, but a click outside still closes the card; then nothing opens.
       const go = () => { if (dlg.isConnected) { closeLayer(); ui.view = 'manage'; renderHeader(); renderManage() } }
-      if (typeof lock.animate !== 'function') return go() // self-test: no pause
+      if (typeof view.animate !== 'function') return go() // self-test: no pause
       if (reduceMotion()) return void setTimeout(go, PIN_OK_MS) // same pause, no motion
-      // The check pops in, then holds; Administrar opens when the animation ends.
-      lock.animate([{ transform: 'scale(.55)' }, { transform: 'scale(1.12)', offset: 0.1 }, { transform: 'scale(1)', offset: 0.18 }, { transform: 'scale(1)' }],
-        { duration: PIN_OK_MS, easing: 'ease-out' }).finished.then(go, () => {})
+      // The success view slides in from the right and holds; Administrar opens when it ends.
+      view.animate([{ opacity: 0, transform: 'translateX(3rem)' }, { opacity: 1, transform: 'none', offset: 0.16 }, { opacity: 1, transform: 'none' }],
+        { duration: PIN_OK_MS, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(go, () => {})
     }
     function press(k) {
       if (done) return
@@ -730,7 +744,7 @@
       }
     }
     dlg.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => press(b.dataset.k)))
-    dlg.querySelector('[data-act="cancel"]').onclick = closeLayer
+    dlg.querySelector('[data-act="cancel"]').onclick = () => closeLayer()
   }
 
   const NAV = [
@@ -1021,16 +1035,57 @@
 
   // ---------------------------------------------------------------- layer: dialogs, popovers, toast
   let layerKey = null
-  function closeLayer() { $('layer').innerHTML = ''; layerKey = null }
   const layerOpen = () => !!$('layer').firstElementChild
 
+  // Dialogs zoom out of the control that opened them and shrink back into it when they
+  // close, like a macOS window opening from the Dock. The last press is remembered here,
+  // because the control (a popover item, say) is often gone by the time the dialog opens.
+  let lastPress = null
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest && e.target.closest('button, .tile, a, [role="button"]')
+    if (el) lastPress = { rect: el.getBoundingClientRect(), t: performance.now() }
+  }, true)
+  const canZoom = (el) => !reduceMotion() && typeof el.animate === 'function'
+  // Keyframes from the origin rectangle (or a small centred card when there is none) to the dialog's place.
+  function zoomFrames(dlg, from) {
+    const r = dlg.getBoundingClientRect()
+    let start = 'scale(.86)'
+    if (from && from.width && r.width) {
+      const dx = from.left + from.width / 2 - (r.left + r.width / 2)
+      const dy = from.top + from.height / 2 - (r.top + r.height / 2)
+      start = `translate(${dx}px, ${dy}px) scale(${Math.max(from.width / r.width, 0.05)}, ${Math.max(from.height / r.height, 0.05)})`
+    }
+    return [{ transform: start, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }]
+  }
+
+  function closeLayer(opts = {}) {
+    const layer = $('layer'), scrim = layer.firstElementChild
+    const dlg = scrim && scrim.classList.contains('scrim') ? scrim.firstElementChild : null
+    layerKey = null
+    if (!dlg || opts.instant || !canZoom(dlg)) { layer.innerHTML = ''; return }
+    // The app sees the layer closed at once: the dialog moves out of #layer, loses its ids
+    // and clicks, and stays on screen only for the closing zoom.
+    scrim.remove(); layer.innerHTML = ''
+    scrim.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
+    scrim.inert = true; scrim.classList.add('leaving')
+    document.body.appendChild(scrim)
+    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' })
+    dlg.animate(zoomFrames(dlg, dlg.zoomFrom).reverse(), { duration: 240, easing: 'cubic-bezier(.5,0,.75,.2)', fill: 'forwards' })
+      .finished.then(() => scrim.remove(), () => scrim.remove())
+  }
+
   function openDialog(inner, opts = {}) {
-    closeLayer()
+    closeLayer({ instant: true })
     $('layer').innerHTML = `<div class="scrim"><div class="dialog ${opts.wide ? 'wide' : ''} ${opts.narrow ? 'narrow' : ''} ${opts.form ? 'formdlg' : ''}" role="dialog" aria-modal="true">${inner}</div></div>`
     const scrim = $('layer').firstElementChild
     scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) closeLayer() })
     layerKey = opts.onKey || null
-    return scrim.firstElementChild
+    const dlg = scrim.firstElementChild
+    if (canZoom(dlg)) {
+      dlg.zoomFrom = lastPress && performance.now() - lastPress.t < 1500 ? lastPress.rect : null
+      dlg.animate(zoomFrames(dlg, dlg.zoomFrom), { duration: 360, easing: 'cubic-bezier(.16,1,.3,1)' })
+    }
+    return dlg
   }
 
   function openPopover(anchor, inner, opts = {}) {

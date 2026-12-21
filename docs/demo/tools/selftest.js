@@ -47,7 +47,10 @@
       results.push(['FAIL', name, 'covered by ' + (hit ? `${hit.tagName.toLowerCase()}.${hit.className}` : 'nothing')])
       return
     }
-    hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+    // Live mode presses like a mouse first, so dialogs zoom out of the button that opened them.
+    const ev = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+    if (live) hit.dispatchEvent(new PointerEvent('pointerdown', { ...ev, pointerType: 'mouse' }))
+    hit.dispatchEvent(new MouseEvent('click', ev))
     results.push(['ok', name])
   }
   function type(sel, text) { const i = $(sel); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })) }
@@ -143,7 +146,7 @@
     at('pinwrong')
     await pause(1400)
     for (const k of ['1', '2', '3', '4']) await click(`.key[data-k="${k}"]`, 'PIN ' + k)
-    await pause(2200) // live mode: the green check holds ~1.8 s before Administrar opens
+    await pause(2600) // live mode: the success view holds ~2 s before Administrar opens
     expect(!$('#manageView').hidden, 'manage open')
     at('items')
     await click('[data-act="new"]', 'Nuevo plato')

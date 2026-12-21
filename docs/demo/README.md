@@ -209,9 +209,9 @@ The orders you register from then on say «por Marcelo». Reset (Alt+Shift+R) br
 ### 3.11 Administrar: PIN and dishes (Platos)
 
 1. Tap **Administrar**. The PIN pad appears.
-   - Try a wrong PIN, for example **1 2 3 5**: the PIN card shakes, glows red for a moment and says «PIN incorrecto».
+   - Try a wrong PIN, for example **1 2 3 5**: the PIN card shakes, turns red for a moment and says «PIN incorrecto».
    - Enter **1234** with the keypad or the keyboard. **Borrar** (⌫) deletes a digit.
-   - With the right PIN the card glows green, shows a check and «PIN correcto. Abriendo Administrar…», and Administrar opens about 2 seconds later.
+   - With the right PIN the card turns green, the keypad slides away, a check draws itself in the middle with «PIN correcto», and Administrar opens about 2 seconds later.
 2. **Platos** shows every dish:
    - its colour dot and description
    - its category and price

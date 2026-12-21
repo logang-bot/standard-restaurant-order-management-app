@@ -175,7 +175,7 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 
 **Do:**
 1. Tap **Administrar** in the header. The PIN pad appears.
-2. Tap **1**, **2**, **3**, **5** first: the PIN card shakes and glows red for a moment. Then tap **1 2 3 4**: it turns green with a check and «PIN correcto», and Administrar opens about 2 seconds later.
+2. Tap **1**, **2**, **3**, **5** first: the PIN card shakes and turns red for a moment. Then tap **1 2 3 4**: the card turns green, the keypad slides away, a check draws itself with «PIN correcto», and Administrar opens about 2 seconds later.
 3. On the **Platos** list, point at:
    - the description under each name
    - the ★ Popular column
@@ -193,7 +193,8 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 > La parte de administración está protegida con el PIN del encargado. Aquí se maneja el menú: cada plato tiene su precio, su descripción, si aparece en Populares y si está disponible hoy. Cambiar un precio es así de simple. Y para agregar un plato nuevo, le pongo nombre, categoría, precio y una descripción.
 
 **Se ve:**
-- Wrong PIN: the card shakes, glows red and says «PIN incorrecto». Right PIN: green glow, a check and «PIN correcto. Abriendo Administrar…».
+- Wrong PIN: the card shakes, turns red and says «PIN incorrecto». Right PIN: the card turns green and a check draws itself with «PIN correcto · Abriendo Administrar…».
+- Every dialog (the PIN, Nuevo plato…) grows out of the button that opened it and shrinks back into it when it closes.
 - The row flashes after each save.
 - The toast «"Salteña de queso" agregado al menú» appears.
 - The list shows 36 dishes.

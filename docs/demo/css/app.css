@@ -312,9 +312,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); out
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--scrim);
   animation: fadeIn .16s ease-out;
 }
+.scrim.leaving { animation: none; pointer-events: none; }
 .dialog {
   width: min(32rem, 92vw); background: var(--dialog-bg); color: var(--ink); border-radius: var(--r-lg);
-  box-shadow: var(--sh-lg); padding: 1.5rem; animation: dialogIn .2s cubic-bezier(.2,.8,.2,1);
+  box-shadow: var(--sh-lg); padding: 1.5rem; /* opens and closes with a zoom from its button (app.js openDialog) */
 }
 .dialog.wide { width: min(46rem, 94vw); }
 .dialog h2 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.75rem; }
@@ -421,22 +422,33 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); out
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- PIN pad ---------- */
-.dialog.narrow { width: auto; transition: box-shadow .3s, background-color .3s; }
-/* Wrong PIN: the card shakes and glows red for a moment. Right PIN: it glows green. */
-.dialog.pin-bad {
-  animation: pinShake .4s; background: color-mix(in srgb, var(--danger) 6%, var(--dialog-bg));
-  box-shadow: var(--sh-lg), 0 0 0 3px var(--danger), 0 0 0 10px color-mix(in srgb, var(--danger) 18%, transparent);
-}
-.dialog.pin-ok {
-  background: color-mix(in srgb, var(--ok) 7%, var(--dialog-bg));
-  box-shadow: var(--sh-lg), 0 0 0 3px var(--ok), 0 0 0 10px color-mix(in srgb, var(--ok) 20%, transparent);
-}
-@keyframes pinShake { 15%, 55% { transform: translateX(-8px); } 35%, 75% { transform: translateX(8px); } 90% { transform: translateX(-3px); } }
+.dialog.narrow { width: auto; transition: background-color .6s ease-out; }
+/* Wrong PIN: the card's background turns red at once, then fades back. Right PIN: it turns green.
+   The shake runs in app.js, so it never restarts the card's opening animation. */
+.dialog.pin-bad, .dialog.pin-ok { transition-duration: .15s; }
+.dialog.pin-bad { background: color-mix(in srgb, var(--danger) 14%, var(--dialog-bg)); }
+.dialog.pin-ok { background: color-mix(in srgb, var(--ok) 14%, var(--dialog-bg)); }
 .pin-bad .dots span { border-color: var(--danger); }
-.dialog.pin-ok .lock { background: var(--ok-soft); color: var(--ok-text); }
-.pin-ok .dots span.on { background: var(--ok); border-color: var(--ok); }
-.dialog.pin-ok .msg { color: var(--ok-text); }
-.pin { width: 20rem; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: stretch; }
+.pin { position: relative; }
+.pin-pad { display: flex; flex-direction: column; align-items: stretch; transition: opacity .22s ease-in, transform .28s cubic-bezier(.5,0,.75,0), visibility 0s .28s; }
+/* Right PIN: the pad swipes out to the left and keeps its space, so the card keeps its size. */
+.pin-ok .pin-pad { opacity: 0; transform: translateX(-3rem); visibility: hidden; }
+.pin-ok-view { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; }
+.pin-ok-view[hidden] { display: none; }
+.pin-ok-view h2 { margin: 1rem 0 0; color: var(--ok-text); animation: okText .3s .7s ease-out both; }
+.pin .pin-ok-view p { margin: 0; animation: okText .3s .8s ease-out both; }
+.ok-badge {
+  width: 6rem; height: 6rem; border-radius: 50%; display: grid; place-items: center; background: var(--ok);
+  box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ok) 18%, transparent); animation: pop .4s .15s cubic-bezier(.2,1.4,.4,1) both;
+}
+.ok-check { width: 4rem; height: 4rem; fill: none; stroke: var(--dialog-bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The circle draws itself, then the tick. Without motion both are simply there. */
+.ok-check circle { stroke-dasharray: 63; stroke-dashoffset: 0; animation: okDraw63 .45s .3s ease-in-out both; }
+.ok-check path { stroke-dasharray: 9; stroke-dashoffset: 0; animation: okDraw9 .25s .7s ease-out both; }
+@keyframes okDraw63 { from { stroke-dashoffset: 63; } }
+@keyframes okDraw9 { from { stroke-dashoffset: 9; } }
+@keyframes okText { from { opacity: 0; transform: translateY(6px); } }
+.pin { width: 20rem; margin: 0 auto; text-align: center; }
 .pin .lock { width: 3.5rem; height: 3.5rem; margin: 0 auto 0.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); }
 .pin h2 { justify-content: center; }
 .pin p { margin-bottom: 1rem; }
