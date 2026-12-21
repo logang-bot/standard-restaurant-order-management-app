@@ -1,0 +1,77 @@
+/* Style option 3 · "Nocturno" (night) — dark, bold, striking on video. Manrope, slate + saffron, category-tinted tiles. */
+:root {
+  color-scheme: dark;
+  --font: 'Manrope', system-ui, sans-serif;
+
+  --bg: #0e131a;
+  --surface: #161d26;
+  --ink: #eef2f6;
+  --ink-2: #a0adba;
+  --ink-3: #66737f;
+  --line: #263140;
+  --line-soft: #1d2630;
+  --focus: #f5b52e;
+
+  --primary: #f5b52e;
+  --primary-hover: #ffc54f;
+  --primary-ink: #1c1405;
+  --primary-soft: rgba(245, 181, 46, .14);
+  --primary-text: #f7c45e;
+  --primary-ring: rgba(245, 181, 46, .3);
+
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, .25);
+  --sh-md: 0 6px 18px rgba(0, 0, 0, .25);
+  --sh-lg: 0 20px 50px rgba(0, 0, 0, .25);
+
+  --header-bg: #0b1016; --header-ink: var(--ink); --header-muted: #8e9baa;
+  --header-border: 1px solid #1b2430;
+  --header-btn-bg: #18202a; --header-btn-hover: #222c38;
+  --logo-bg: var(--primary); --logo-ink: #1c1405;
+  --avatar-bg: #2d3b4c; --avatar-ink: #cfe0f3; --avatar-mgr-bg: #f5b52e; --avatar-mgr-ink: #1c1405;
+
+  --pill-radius: var(--r-pill);
+  --pill-bg: #18202a; --pill-ink: var(--ink); --pill-border: 1px solid #263140; --pill-hover: #212a36;
+  --pill-count: #7d8a99; --pill-on-bg: var(--primary); --pill-on-ink: #1c1405; --pill-on-count: rgba(28, 20, 5, .6);
+
+  --tile-gap: 12px; --tile-radius: var(--r-lg); --tile-ink: #f3f6f9;
+  --tile-shadow: none; --tile-shadow-hover: var(--sh-md); --tile-price: #b6c1cc;
+  --tile-in-shadow: 0 0 0 2px var(--primary), 0 0 28px rgba(245, 181, 46, .28); --tile-in-border: var(--primary);
+  --soldout-bg: #131920; --soldout-tag-bg: #232c37; --soldout-tag-ink: #a0adba;
+
+  --bar-radius: var(--r-lg); --bar-bg: #1c2530; --bar-ink: var(--ink); --bar-muted: #9aa7b5;
+  --bar-border: 1px solid #2c3847; --bar-shadow: var(--sh-lg);
+  --bar-input-bg: #0e131a; --bar-input-ink: var(--ink); --bar-input-border: #2c3847;
+  --chip-radius: var(--r-pill); --chip-bg: #273240; --chip-border: 0; --chip-note: #f7c45e;
+  --chip-btn-radius: var(--r-pill); --chip-btn-bg: #354457; --chip-btn-ink: #fff; --chip-btn-hover: #42536a;
+  --reg-shadow: 0 0 24px rgba(245, 181, 46, .3); --reg-off-bg: #273240; --reg-off-ink: #a0adba;
+
+  --queue-bg: #121820; --queue-border: 1px solid #1d2630; --q-search-bg: #0e131a;
+  --card-radius: var(--r-md); --card-bg: #18202a; --card-border: 1px solid #232d3a; --card-shadow: none;
+  --card-fin-bg: #141a21;
+  --next-card-border: 1px solid rgba(245, 181, 46, .55); --next-card-shadow: 0 0 24px rgba(245, 181, 46, .12);
+  --next-bg: #222c38; --next-ink: var(--ink); --next-border: 1px solid transparent; --next-hover: #2b3746; --more-bg: #222c38;
+  --note-bg: rgba(245, 181, 46, .14); --note-ink: #f7c45e;
+  --flash-bg: #2a2a1c;
+
+  --st-new-bg: rgba(245, 181, 46, .16); --st-new-ink: #f7c45e; --st-new-dot: #f5b52e;
+  --st-prep-bg: rgba(96, 165, 250, .16); --st-prep-ink: #9cc8fb; --st-prep-dot: #60a5fa;
+  --st-ready-bg: rgba(74, 222, 128, .15); --st-ready-ink: #8ce9ae; --st-ready-dot: #4ade80;
+  --st-done-bg: rgba(148, 163, 184, .14); --st-done-ink: #aab6c3; --st-done-dot: #7d8a99;
+  --st-void-bg: rgba(248, 113, 113, .14); --st-void-ink: #fca5a5; --st-void-dot: #f87171;
+
+  --danger: #c93339; --danger-hover: #d9434a; --danger-ink: #fff; --danger-text: #ff9090; --warn: #f5b52e;
+  --ok: #2fae62; --ok-text: #8ce9ae; --ok-soft: rgba(74, 222, 128, .14); --star: #f5b52e; --switch-off: #3a4757;
+  --toast-bg: #eef2f6; --toast-ink: #0e131a; --toast-icon: #1f9d57; --toast-btn-bg: #0e131a; --toast-btn-ink: #ffffff;
+  --scrim: rgba(0, 0, 0, .6); --dialog-bg: #18202a;
+  --ghost-bg: #222c38; --ghost-hover: #2b3746; --paper-desk: #0e131a; --table-head: #141a21;
+}
+.tile::before { left: 1rem; top: 0; width: 2rem; height: 4px; border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.tile.out { background: var(--soldout-bg); border-color: #1d2630; }
+.screen { font-weight: 800; }
+/* Category tint is resolved per tile, where --c is defined. */
+.tile {
+  --tile-bg: color-mix(in srgb, var(--c) 15%, #161d26);
+  --tile-border: 1px solid color-mix(in srgb, var(--c) 32%, #161d26);
+  --tile-cat: color-mix(in srgb, var(--c) 45%, #e8edf2);
+}

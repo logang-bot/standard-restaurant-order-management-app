@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es-BO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estilos visuales · comparación</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: #1b1f24; color: #eef1f4; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: #111418; border-bottom: 1px solid #2a3038; }
+  h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  .hint { color: #9aa5b1; font-size: 14px; }
+  .seg { margin-left: auto; display: flex; gap: 4px; background: #22272e; padding: 4px; border-radius: 12px; }
+  .seg button { font: inherit; font-size: 14px; font-weight: 600; color: #c9d1d9; background: none; border: 0; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+  .seg button:hover { background: #2d333b; }
+  .seg button.on { background: #eef1f4; color: #111418; }
+  main { flex: 1; min-height: 0; position: relative; }
+  .grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 24px; align-content: center; }
+  .opt { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .opt h2 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
+  .opt h2 span { font-size: 14px; color: #9aa5b1; font-weight: 500; }
+  .frame { position: relative; width: 100%; aspect-ratio: 1366 / 768; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.25); cursor: zoom-in; background: #000; }
+  .frame iframe { position: absolute; left: 0; top: 0; width: 1366px; height: 768px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .frame button { position: absolute; inset: 0; background: transparent; border: 0; cursor: zoom-in; }
+  .frame button:focus-visible { outline: 3px solid #f5b52e; outline-offset: -3px; }
+  .opt p { margin: 0; color: #b4bec8; font-size: 16px; line-height: 1.5; }
+  .single { position: absolute; inset: 0; }
+  .single iframe { width: 100%; height: 100%; border: 0; display: block; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Estilo visual: tres opciones</h1>
+    <span class="hint">Mismo pedido y misma cola en las tres. Haga clic en una para verla a tamaño real e interactuar.</span>
+    <nav class="seg" id="seg">
+      <button data-v="all" class="on">Las tres</button>
+      <button data-v="warm">Cálido</button>
+      <button data-v="crisp">Nítido</button>
+      <button data-v="night">Nocturno</button>
+    </nav>
+  </header>
+  <main id="main"></main>
+<script>
+  const OPTS = [
+    { id: 'warm', name: 'Cálido', font: 'Plus Jakarta Sans', text: 'Crema y pimentón, barra del pedido color café oscuro, fichas redondeadas con borde superior de color. Cercano y con sabor a comida.' },
+    { id: 'crisp', name: 'Nítido', font: 'Inter', text: 'Blanco y grises fríos con verde azulado, fichas planas con franja lateral, barra clara. Preciso, como un software de gestión moderno.' },
+    { id: 'night', name: 'Nocturno', font: 'Manrope', text: 'Oscuro con acento azafrán y fichas teñidas por categoría. Llama la atención en video; en un mostrador muy iluminado puede reflejar.' },
+  ]
+  const main = document.getElementById('main')
+  const src = (id) => `../index.html#style=${id}&preset=compare`
+  function show(v) {
+    document.querySelectorAll('#seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === v))
+    if (v === 'all') {
+      main.innerHTML = `<div class="grid">${OPTS.map((o) => `
+        <section class="opt">
+          <h2>${o.name}<span>${o.font}</span></h2>
+          <div class="frame"><iframe src="${src(o.id)}" tabindex="-1" title="${o.name}"></iframe><button data-v="${o.id}" aria-label="Ver ${o.name} a tamaño real"></button></div>
+          <p>${o.text}</p>
+        </section>`).join('')}</div>`
+      main.querySelectorAll('.frame button').forEach((b) => (b.onclick = () => show(b.dataset.v)))
+      fitFrames()
+    } else {
+      main.innerHTML = `<div class="single"><iframe src="${src(v)}" title="${v}"></iframe></div>`
+    }
+  }
+  function fitFrames() {
+    main.querySelectorAll('.frame').forEach((f) => { f.querySelector('iframe').style.transform = `scale(${f.clientWidth / 1366})` })
+  }
+  addEventListener('resize', fitFrames)
+  document.querySelectorAll('#seg button').forEach((b) => (b.onclick = () => show(b.dataset.v)))
+  show('all')
+</script>
+</body>
+</html>

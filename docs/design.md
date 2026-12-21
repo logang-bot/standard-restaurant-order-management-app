@@ -208,7 +208,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 ### 5.3 Move an order through statuses
 - Each card in Recent orders has **one large "next step" button**: *Start preparing* → *Mark ready* → *Delivered*. One tap, no menus.
 - **Cancel** is behind a small "⋯" button, with a confirmation and a required reason. This is the one place a confirmation is worth it: it's rare and destructive.
-- Recent orders lists active orders (New, Preparing, Ready) first, oldest first within each status so the **next order is obvious**, followed by the last few Delivered/Cancelled ones. Delivered orders drop off after 10 minutes but stay findable with search (by name or number, for today and previous days).
+- Recent orders lists active orders first, grouped by status and oldest first within each status so the **next order is obvious**, followed by the last few Delivered/Cancelled ones. The group order is a setting (**Queue order**): *Ready first* (Ready → New → Preparing, the default, so orders waiting for pickup are always visible) or *New first* (New → Preparing → Ready). The "Next" marker always points to the oldest New order (or, if there is none, the oldest Preparing, then Ready). Delivered orders drop off after 10 minutes but stay findable with search (by name or number, for today and previous days).
 
 ### 5.4 Edit a registered order
 - Only while **New**: tapping the card loads it into the order bar in "editing #43" mode (clearly labelled, with Save changes / Discard).
@@ -223,6 +223,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - **Settings:**
   - Restaurant name and business day start.
   - Duplicate-check window.
+  - Queue order: Ready first (default) or New first. See §5.3.
   - **Require PIN to use the app**, and the idle lock.
   - Number of backups to keep.
   - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
@@ -378,6 +379,8 @@ The header and footer text are set in Settings.
 - A confirmation dialog on every order.
 
 **Still to do:** the **visual style** (palette, typography, tile photos/icons, logo). It's its own step, done before the UI is implemented: 2–3 style options on the prototype screen, one chosen, which then becomes the design system. The prototype's look is a placeholder.
+
+**Visual style, in progress:** two candidate themes, Nítido and Cálido, are recorded as tokens in [`DESIGN.md`](../DESIGN.md) and shown in the clickable demo (`docs/demo/`). The client picks one; `menu-catalog` adopts it.
 
 ## 9. Future: kitchen display
 
