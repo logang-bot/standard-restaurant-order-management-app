@@ -367,7 +367,7 @@ The header and footer text are set in Settings.
 - **Layout A:** order entry on the left, recent orders always visible on the right.
 - **Adaptive tile sizing** per category, with ★ Popular as the default tab.
 - **Animations:**
-  - Category change: old tiles fade out in about 90 ms, new tiles rise and fade in with a short stagger.
+  - Category change: the new tiles replace the old ones at once (the grid is never blank) and rise and fade in with a short stagger.
   - Search: a light fade while typing.
   - Adding an item: a "pop" on the tapped tile's badge only.
 - **Highlighted order bar** with −/+ and the total on the Register button.

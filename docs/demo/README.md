@@ -101,7 +101,7 @@ The tiles resize to fill the space. A category with few dishes (Sopas) gets big 
 1. Tap **Salteña de carne** twice. The tile shows a badge **2**, and the bar shows "2× Salteña de carne".
 2. Tap the **Platos** pill, then **Silpancho**.
 3. Without clicking any text box, type **lim**. Only Limonada stays. Tap it, then press **Esc** to clear the search.
-   - Typing something with no match, for example **xyz**, shows «Ningún plato coincide con «xyz»».
+   - Typing something with no match, for example **xyz**, shows «Ningún producto coincide con «xyz»» and a button **Usar «xyz» como nombre del cliente**, for when a name was typed before clicking Cliente.
    - The search ignores accents: **salteña** and **saltena** both work.
 4. On an order line:
    - **+** and **−** change the quantity. **−** at 1 removes the line.
@@ -141,7 +141,7 @@ The warning covers orders from the last 15 minutes and ignores cancelled ones.
 2. Within 8 seconds, tap **Deshacer pedido** on the toast.
 
 **You'll see:**
-- «Pedido #9 deshecho. Deseche el ticket impreso.» (the printed ticket must be thrown away)
+- «Pedido #9 deshecho. Bote el ticket impreso.» (the printed ticket must be thrown away)
 - The order goes back into the bar, with the name, ready to fix.
 - **#9 isn't erased.** It moves to Terminados as **Anulado** with the reason «Deshecho al registrar», so the talonario numbers never have gaps.
 - Registering again gives **#10**.
@@ -152,7 +152,9 @@ The queue groups active orders. With the default setting (see 3.13), the order i
 
 1. On **#6 Luis** (SIGUIENTE), tap **Empezar a preparar**. Luis moves into the Preparando group, and SIGUIENTE moves to #7.
 2. On **#4 Don Hugo**, tap **Marcar listo**. He moves up to the top, with the Listo orders.
-3. On **#3 Valeria**, tap **Entregado**. She moves down to **Terminados**.
+3. On **#3 Valeria**, tap **Marcar entregado**. She moves down to **Terminados**.
+
+Each move shows a toast such as «Pedido #6: Preparando» with **Deshacer** for 5 seconds, in case of a mis-tap. A double-click moves only one order.
 
 **Animations to point out:**
 - A card that changes status shows a coloured ring, and its badge pops.
@@ -206,13 +208,13 @@ Type in **Buscar por nombre o número** above the queue:
 
 The orders you register from then on say «por Marcelo». Reset (Alt+Shift+R) brings back Ana.
 
-### 3.11 Administrar: PIN and dishes (Platos)
+### 3.11 Administrar: PIN and dishes (Productos)
 
 1. Tap **Administrar**. The PIN pad appears.
    - Try a wrong PIN, for example **1 2 3 5**: the PIN card shakes, turns red for a moment and says «PIN incorrecto».
    - Enter **1234** with the keypad or the keyboard. **Borrar** (⌫) deletes a digit.
-   - With the right PIN the card turns green, the keypad slides away, a check draws itself in the middle with «PIN correcto», and Administrar opens about 2 seconds later.
-2. **Platos** shows every dish:
+   - With the right PIN the card turns green, the keypad slides away, a check draws itself in the middle with «PIN correcto», and Administrar opens a moment later.
+2. **Productos** shows every dish:
    - its colour dot and description
    - its category and price
    - a **★** for Populares
@@ -224,8 +226,8 @@ The orders you register from then on say «por Marcelo». Reset (Alt+Shift+R) br
 6. **Edit a dish:** tap **Editar** on **Salteña de carne**.
    - Change the price to **8,50** and tap **Guardar cambios**. The row flashes.
    - The price accepts `8,50`, `8.50` and `1.234,50`.
-7. **New dish:** tap **Nuevo plato**.
-   - Tap **Agregar al menú** while the form is empty, to show the checks: «Escriba el nombre del plato.» and the price check.
+7. **New dish:** tap **Nuevo producto**.
+   - Tap **Agregar al menú** while the form is empty, to show the checks under each field: «Escriba el nombre del producto.» and the price check.
    - Fill in:
      - Nombre: **Salteña de queso**
      - Categoría: **Salteñas**
@@ -234,7 +236,7 @@ The orders you register from then on say «por Marcelo». Reset (Alt+Shift+R) br
      - Nombre corto (optional): the name used on the kitchen screen and the ticket
    - Turn on **Mostrar en Populares**. **Disponible hoy** is already on.
    - Tap **Agregar al menú**.
-8. **Hide a dish:** **Editar** on any dish → **Ocultar del menú**. It gets the tag **Oculto** and disappears from the order screen. **Volver a mostrar** brings it back.
+8. **Hide a dish:** **Editar** on any dish → turn off **Visible en el menú** → **Guardar cambios**. It gets the tag **Oculto** and disappears from the order screen. Turning the switch back on brings it back.
 
 ### 3.12 Administrar: categories and talonarios
 
@@ -258,8 +260,8 @@ Choose **Nuevos primero**, then **Volver a pedidos**: the cards slide into the n
 
 ### 3.14 Back to the order screen
 
-**Volver a pedidos**, in the header or at the bottom of the side menu. Your changes are already there:
-- the new **Desayunos** pill. Tap it: «Esta categoría todavía no tiene platos.»
+**Volver a pedidos**, in the header. Your changes are already there:
+- the new **Desayunos** pill. Tap it: «Esta categoría todavía no tiene productos.»
 - **Salteña de queso** in Populares
 - Salteña de carne at **Bs 8,50**
 - dishes hidden in 3.11 are gone from the menu
@@ -309,4 +311,4 @@ To edit afterwards (cutting mistakes, adding a title), **Clipchamp** comes with 
 
 ## 6. Checking that everything works (optional, not for recording)
 
-Open `index.html#selftest`. In a few seconds, the demo clicks through the whole script by itself and shows a panel: **SELFTEST PASSED — 95/95 ok**. Use `index.html#selftest=live` to watch it run at human speed, with animations. Press F5 without `#selftest` before showing or recording.
+Open `index.html#selftest`. In a few seconds, the demo clicks through the whole script by itself and shows a panel: **SELFTEST PASSED — 101/101 ok**. Use `index.html#selftest=live` to watch it run at human speed, with animations. Press F5 without `#selftest` before showing or recording.

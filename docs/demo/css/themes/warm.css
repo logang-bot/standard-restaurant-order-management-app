@@ -9,7 +9,8 @@
   --ink-3: #a3968a;
   --line: #eadccb;
   --line-soft: #f2e9dd;
-  --focus: #b8482a;
+  --focus: #2b211a; /* espresso, so focus never looks like the paprika "in the order" ring */
+  --bar-focus: #f6bf98; /* on the espresso bar */
 
   --primary: #b8482a;
   --primary-hover: #9e3c21;
@@ -22,6 +23,8 @@
   --sh-sm: 0 1px 2px rgba(74, 45, 20, .06), 0 2px 6px rgba(74, 45, 20, .05);
   --sh-md: 0 4px 14px rgba(74, 45, 20, .10);
   --sh-lg: 0 16px 40px rgba(43, 33, 26, .22);
+  --sh-bar: 0 10px 28px rgba(43, 33, 26, .22);
+  --sh-glow: 0 6px 16px rgba(184, 72, 42, .25);
 
   --header-bg: var(--surface); --header-ink: var(--ink); --header-muted: var(--ink-2);
   --header-border: 1px solid var(--line);
@@ -41,11 +44,11 @@
   --soldout-bg: #efe8de; --soldout-tag-bg: #e3d8ca; --soldout-tag-ink: #5d5045;
 
   --bar-radius: var(--r-lg); --bar-bg: #2b211a; --bar-ink: #fbf4ea; --bar-muted: #c6b6a5;
-  --bar-border: 0; --bar-shadow: 0 10px 28px rgba(43, 33, 26, .22);
+  --bar-border: 0; --bar-shadow: var(--sh-bar);
   --bar-input-bg: #fffcf7; --bar-input-ink: var(--ink); --bar-input-border: transparent;
   --chip-radius: var(--r-pill); --chip-bg: #3f322a; --chip-border: 0; --chip-note: #f6bf98;
   --chip-btn-radius: var(--r-pill); --chip-btn-bg: #54453b; --chip-btn-ink: #fff; --chip-btn-hover: #6a594d;
-  --reg-shadow: 0 6px 16px rgba(184, 72, 42, .25); --reg-off-bg: #4a3c33; --reg-off-ink: #cdbcad;
+  --reg-shadow: var(--sh-glow); --reg-off-bg: #4a3c33; --reg-off-ink: #cdbcad;
 
   --queue-bg: var(--surface); --queue-border: 1px solid var(--line); --q-search-bg: #f8f2e9;
   --card-radius: var(--r-md); --card-bg: var(--surface); --card-border: 1px solid var(--line); --card-shadow: none;
@@ -55,13 +58,13 @@
   --note-bg: #fbecd9; --note-ink: #8a4b12;
   --flash-bg: #fff1e3;
 
-  --st-new-bg: #fbe0d3; --st-new-ink: #93361b; --st-new-dot: #d0532d;
+  --st-new-bg: #dfeaf1; --st-new-ink: #245170; --st-new-dot: #4a83ad;
   --st-prep-bg: #fcefca; --st-prep-ink: #7a5000; --st-prep-dot: #dc9d00;
   --st-ready-bg: #dbefdc; --st-ready-ink: #22653a; --st-ready-dot: #39985a;
   --st-done-bg: #ede7df; --st-done-ink: #675b51; --st-done-dot: #a5978a;
   --st-void-bg: #f7dfdc; --st-void-ink: #962b26; --st-void-dot: #cc5048;
 
-  --danger: #b3261e; --danger-hover: #961f18; --danger-ink: #fff; --danger-text: #a8241d; --warn: #c27a00;
+  --danger: #a3172f; --danger-hover: #86112a; --danger-ink: #fff; --danger-text: #a3172f; --warn: #c27a00;
   --ok: #2f8a4c; --ok-text: #22653a; --ok-soft: #dbefdc; --star: #e09a00; --switch-off: #d9cbbb;
   --toast-bg: #2b211a; --toast-ink: #fbf4ea; --toast-icon: #8fd19e; --toast-btn-bg: #fbf4ea; --toast-btn-ink: #2b211a;
   --scrim: rgba(43, 33, 26, .45); --dialog-bg: var(--surface);

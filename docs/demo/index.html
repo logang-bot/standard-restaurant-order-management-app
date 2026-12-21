@@ -84,6 +84,11 @@
     <svg class="ic toast-ic"><use href="#i-printer"/></svg>
     <span id="printMsg"></span>
   </div>
+  <!-- Plain notices that arrive while the order toast offers an Undo show here, above it, so they never take the Undo away. -->
+  <div class="toast info-toast" id="infoToast" role="status" aria-live="polite">
+    <svg class="ic toast-ic"><use href="#i-circle-check"/></svg>
+    <span id="infoMsg"></span>
+  </div>
   <div id="layer"></div>
   <div class="debug" id="debug" hidden></div>
 

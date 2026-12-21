@@ -70,10 +70,10 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 3. Tap **Registrar · Bs 59,00** again.
 
 **Decir:**
-> ¿Me equivoqué? Durante ocho segundos puedo deshacer el pedido. El ticket ya salió, así que el sistema me recuerda desecharlo, y el pedido vuelve a la barra para corregirlo. El número 9 no se borra: queda como anulado, así los talonarios nunca tienen saltos. Lo registro de nuevo, y ahora es el número 10.
+> ¿Me equivoqué? Durante ocho segundos puedo deshacer el pedido. El ticket ya salió, así que el sistema me recuerda botarlo, y el pedido vuelve a la barra para corregirlo. El número 9 no se borra: queda como anulado, así los talonarios nunca tienen saltos. Lo registro de nuevo, y ahora es el número 10.
 
 **Se ve:**
-- The toast says «Pedido #9 deshecho. Deseche el ticket impreso.»
+- The toast says «Pedido #9 deshecho. Bote el ticket impreso.»
 - #9 moves to Terminados as **Anulado**.
 - The new order is **#10 Fernando**.
 
@@ -100,14 +100,15 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 **Do:**
 1. On the card tagged **SIGUIENTE** (#6 Luis), tap **Empezar a preparar**. Luis slides down into the Preparando group, and SIGUIENTE moves to #7.
 2. On **#4 Don Hugo**, tap **Marcar listo**. Don Hugo moves up to the top, next to Valeria, because ready orders come first.
-3. On **#3 Valeria**, at the top, tap **Entregado**.
+3. On **#3 Valeria**, at the top, tap **Marcar entregado**.
 4. Each time, pause so the change is visible:
    - the card's ring and badge animate
    - the cards slide to their new place
    - a delivered order fades into Terminados
+   - a toast says what changed, with **Deshacer**
 
 **Decir:**
-> Cada pedido tiene un solo botón grande con el siguiente paso: empezar a preparar, marcar listo, entregado. Un toque y listo. Cuando un pedido está listo, sube arriba de todo, para que nadie se olvide de entregarlo. La etiqueta "Siguiente" muestra cuál toca preparar, y los pedidos entregados pasan abajo, a Terminados.
+> Cada pedido tiene un solo botón grande con el siguiente paso: empezar a preparar, marcar listo, marcar entregado. Un toque y listo, y si me equivoco, lo deshago desde el aviso. Cuando un pedido está listo, sube arriba de todo, para que nadie se olvide de entregarlo. La etiqueta "Siguiente" muestra cuál toca preparar, y los pedidos entregados pasan abajo, a Terminados.
 
 **Se ve:** #4 Don Hugo (Listo) at the top, #6 Preparando, #3 under Terminados as Entregado.
 
@@ -175,13 +176,13 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 
 **Do:**
 1. Tap **Administrar** in the header. The PIN pad appears.
-2. Tap **1**, **2**, **3**, **5** first: the PIN card shakes and turns red for a moment. Then tap **1 2 3 4**: the card turns green, the keypad slides away, a check draws itself with «PIN correcto», and Administrar opens about 2 seconds later.
-3. On the **Platos** list, point at:
+2. Tap **1**, **2**, **3**, **5** first: the PIN card shakes and turns red for a moment. Then tap **1 2 3 4**: the card turns green, the keypad slides away, a check draws itself with «PIN correcto», and Administrar opens a moment later.
+3. On the **Productos** list, point at:
    - the description under each name
    - the ★ Popular column
    - the **Disponible / Agotado** switch (Pique macho shows Agotado)
 4. Tap **Editar** on **Salteña de carne**. Change the price to **8,50** and tap **Guardar cambios**.
-5. Tap **Nuevo plato** and fill in:
+5. Tap **Nuevo producto** and fill in:
    - Nombre: **Salteña de queso**
    - Categoría: **Salteñas**
    - Precio: **9,50**
@@ -190,11 +191,11 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 6. Tap **Agregar al menú**.
 
 **Decir:**
-> La parte de administración está protegida con el PIN del encargado. Aquí se maneja el menú: cada plato tiene su precio, su descripción, si aparece en Populares y si está disponible hoy. Cambiar un precio es así de simple. Y para agregar un plato nuevo, le pongo nombre, categoría, precio y una descripción.
+> La parte de administración está protegida con el PIN del encargado. Aquí se maneja el menú: cada producto tiene su precio, su descripción, si aparece en Populares y si está disponible hoy. Cambiar un precio es así de simple. Y para agregar un producto nuevo, le pongo nombre, categoría, precio y una descripción.
 
 **Se ve:**
 - Wrong PIN: the card shakes, turns red and says «PIN incorrecto». Right PIN: the card turns green and a check draws itself with «PIN correcto · Abriendo Administrar…».
-- Every dialog (the PIN, Nuevo plato…) grows out of the button that opened it and shrinks back into it when it closes.
+- Every dialog (the PIN, Nuevo producto…) grows out of the button that opened it and shrinks back into it when it closes.
 - The row flashes after each save.
 - The toast «"Salteña de queso" agregado al menú» appears.
 - The list shows 36 dishes.
@@ -209,11 +210,11 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 5. Tap **Ajustes**. Point at **Orden de los pedidos** and its two options. **Listos primero** is selected.
 6. Tap **Nuevos primero**.
 7. Tap **Volver a pedidos** and watch the queue: the cards slide into the new order, with the new orders on top.
-8. Point at the new **Desayunos** pill. Tap it to show "Esta categoría todavía no tiene platos."
+8. Point at the new **Desayunos** pill. Tap it to show "Esta categoría todavía no tiene productos."
 9. Tap **Populares** to show **Salteña de queso** and the new Bs 8,50 price on Salteña de carne.
 
 **Decir:**
-> Las categorías también se manejan aquí: cada una con su nombre y su color, que es el que se ve en la pantalla de pedidos. En Talonarios se ven todos los números del día, emitidos y anulados, sin saltos. Y en Ajustes, el encargado decide cómo se ordenan los pedidos: los listos primero, para entregar sin demoras, o los nuevos primero, si el mostrador también organiza la cocina. Al volver a pedidos, los cambios ya están: la cola en el nuevo orden, la nueva categoría y el plato nuevo en Populares.
+> Las categorías también se manejan aquí: cada una con su nombre y su color, que es el que se ve en la pantalla de pedidos. En Talonarios se ven todos los números del día, emitidos y anulados, sin saltos. Y en Ajustes, el encargado decide cómo se ordenan los pedidos: los listos primero, para entregar sin demoras, o los nuevos primero, si el mostrador también organiza la cocina. Al volver a pedidos, los cambios ya están: la cola en el nuevo orden, la nueva categoría y el producto nuevo en Populares.
 
 **Se ve:**
 - The queue with the Nuevo orders on top.
@@ -236,11 +237,11 @@ Then press **Alt+Shift+R** and record the same script in the other theme.
 ## Checking only (not for recording)
 
 - `index.html?debug` (or `#debug`) shows an error counter in the corner. It should stay at 0 through the whole script.
-- `index.html?selftest` runs the whole script automatically in a moment and shows a result panel. Expect "SELFTEST PASSED — 95/95 ok".
+- `index.html?selftest` runs the whole script automatically in a moment and shows a result panel. Expect "SELFTEST PASSED — 101/101 ok".
 - `index.html?selftest=live` runs it at human speed with animations on, so you can watch it.
 - `index.html?selftest=<step>` stops at a step and leaves the screen there. Use it for stills. The steps are:
   - `note`, `bar`, `toast`, `dup`, `more`, `cancel`
   - `ticket`, `printed`, `soldout`, `search`, `pin`, `pinwrong`
-  - `items`, `itemform`, `categories`, `catform`, `talonarios`, `settings`
+  - `items`, `itemerrors`, `itemform`, `categories`, `catform`, `talonarios`, `settings`
 - All the options also work after `#` instead of `?`.
 - With reduce-motion turned on in the system, all animations are off and every step is instant.

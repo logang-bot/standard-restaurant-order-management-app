@@ -30,7 +30,7 @@
     D = window.DEMO_DATA.seed(Date.now())
     ui = freshUi()
     delete $('manageView').dataset.tab
-    closeLayer({ instant: true }); hideToast(); hidePrintToast()
+    closeLayer({ instant: true }); hideToast(); hidePrintToast(); hideInfo()
     $('cust').value = ''; $('qsearch').value = ''; const ql = $('qlist'); ql.style.scrollBehavior = 'auto'; ql.scrollTop = 0; ql.style.scrollBehavior = ''
     if (params.get('preset') === 'compare') applyComparePreset()
     renderAll()
@@ -63,6 +63,7 @@
       <span>${h(u.short)}</span><span class="role">· ${ES.roles[u.role]}</span>${ic('chevron-down', 'sm')}`
     $('orderView').hidden = ui.view !== 'order'
     $('manageView').hidden = ui.view !== 'manage'
+    stackToasts() // toasts sit above the order bar only on the order screen
   }
   const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 
@@ -108,6 +109,9 @@
   }
 
   // Adaptive tiles (from the prototype): as big as the space allows, more columns when there are many.
+  // Below MIN_TILE_H (px at 16px root) a two-line name, its price and the category label no longer
+  // fit at the smallest name size, so the grid scrolls instead of shrinking the text.
+  const MIN_TILE_H = 108
   function fit(n, W, H, u) {
     const g = 12 * u
     let best = null
@@ -117,12 +121,12 @@
       const rows = Math.ceil(n / c)
       let th = (H - (rows - 1) * g) / rows
       th = Math.min(th, 210 * u, w * 0.7)
-      if (th >= 80 * u) {
+      if (th >= MIN_TILE_H * u) {
         const score = th * Math.min(w, th * 1.9)
         if (!best || score > best.score) best = { c, h: th, score, scroll: false }
       }
     }
-    if (!best) best = { c: Math.max(2, Math.floor((W + g) / (170 * u + g))), h: 88 * u, scroll: true }
+    if (!best) best = { c: Math.max(2, Math.floor((W + g) / (170 * u + g))), h: MIN_TILE_H * u, scroll: true }
     return best
   }
 
@@ -136,25 +140,38 @@
     const items = currentItems()
     if (!items.length) {
       grid.style.gridTemplateColumns = '1fr'; grid.style.gridAutoRows = 'auto'
-      grid.innerHTML = ui.query.trim()
-        ? `<div class="empty"><b>${h(ES.menu.noMatch(ui.query.trim()))}</b>${ES.menu.noMatchHint}</div>`
+      const q = ui.query.trim()
+      grid.innerHTML = q
+        ? `<div class="empty"><b>${h(ES.menu.noMatch(q))}</b>${ES.menu.noMatchHint}
+            <div><button class="btn ghost" data-act="as-cust" type="button">${ic('user-round')}${h(ES.menu.useAsCustomer(q))}</button></div></div>`
         : `<div class="empty"><b>${ES.menu.emptyCategory}</b>${ES.menu.emptyCategoryHint}</div>`
+      // At a counter the usual slip is typing the customer's name before clicking Cliente.
+      const asCust = grid.querySelector('[data-act="as-cust"]')
+      if (asCust) asCust.onclick = () => {
+        const cust = $('cust')
+        cust.value = q; ui.draft.customer = q
+        cust.classList.remove('missing'); cust.placeholder = ES.bar.customerPlaceholder
+        clearQuery(); cust.focus()
+      }
       return
     }
     const u = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
-    const f = fit(items.length, grid.clientWidth - 8, grid.clientHeight - 14, u)
+    const f = fit(items.length, grid.clientWidth - 16 * u, grid.clientHeight - 22 * u, u) // minus the 0.5rem padding (room for the focus ring)
     grid.style.gap = 12 * u + 'px'
     grid.style.gridTemplateColumns = `repeat(${f.c}, minmax(0, 1fr))`
     grid.style.gridAutoRows = f.h + 'px'
     grid.style.overflowY = f.scroll ? 'auto' : 'hidden'
-    grid.style.setProperty('--fs', Math.max(14 * u, Math.min(26 * u, f.h * 0.15)) + 'px')
+    // Names snap to the type scale (1.5 / 1.25 / 1.125rem) by tile height; the price is one step smaller.
+    const nameRem = f.h >= 160 * u ? 1.5 : f.h >= 133 * u ? 1.25 : 1.125
+    grid.style.setProperty('--fs', nameRem + 'rem')
+    grid.style.setProperty('--fs-price', (nameRem === 1.5 ? 1.125 : 1) + 'rem')
     const showCat = ui.tab === 'popular' || !!ui.query.trim()
     grid.innerHTML = items.map((it, i) => {
       const line = ui.draft.lines.find((l) => l.itemId === it.id)
       const q = line ? line.qty : 0
       const c = cat(it.cat)
       return `<button type="button" class="tile ${q ? 'in' : ''} ${it.soldOut ? 'out' : ''}" data-id="${it.id}"
-          style="--c:${c.color};--i:${Math.min(i, 16)}" title="${it.soldOut ? ES.menu.soldOut : ES.menu.soldOutHint}">
+          style="--c:${c.color};--i:${Math.min(i, 16)}">
         ${it.soldOut ? `<span class="out-tag">${ic('circle-slash-2', 'sm')}${ES.menu.soldOut}</span>` : ''}
         ${q ? `<span class="qty ${it.id === ui.lastAdded ? 'bump' : ''}">${q}</span>` : ''}
         <span>${showCat ? `<span class="cat">${h(c.name)}</span>` : ''}<span class="name">${h(it.name)}</span></span>
@@ -203,14 +220,14 @@
     if (!cust.classList.contains('missing')) cust.placeholder = ES.bar.customerPlaceholder
     const lines = $('lines')
     if (!ui.draft.lines.length) {
-      lines.innerHTML = `<span class="hint">${ic('hand-platter')}${ES.bar.empty}</span>`
+      lines.innerHTML = `<span class="hint">${ic('hand-platter')}<span><span>${ES.bar.empty}</span><span class="sub">${ES.menu.soldOutHint}</span></span></span>`
     } else {
       lines.innerHTML = ui.draft.lines.map((l) => `
         <span class="chip ${l.itemId === newId ? 'flash' : ''}" data-id="${l.itemId}">
           <button class="cb" data-d="-1" type="button" title="${ES.bar.removeOne}" aria-label="${ES.bar.removeOne}">${ic('minus')}</button>
           <span class="lbl"><span><span class="q">${l.qty}×</span> ${h(item(l.itemId).name)}</span>${l.note ? `<span class="note">${ic('message-square-text', 'sm')}${h(l.note)}</span>` : ''}</span>
           <button class="cb" data-d="1" type="button" title="${ES.bar.addOne}" aria-label="${ES.bar.addOne}">${ic('plus')}</button>
-          <button class="cb notebtn ${l.note ? 'has' : ''}" data-note type="button" title="${l.note ? ES.bar.editNote : ES.bar.addNote}" aria-label="${l.note ? ES.bar.editNote : ES.bar.addNote}">${ic('pencil')}</button>
+          <button class="cb notebtn ${l.note ? 'has' : ''}" data-note type="button" title="${l.note ? ES.bar.editNote : ES.bar.addNote}" aria-label="${l.note ? ES.bar.editNote : ES.bar.addNote}">${ic(l.note ? 'message-square-text' : 'message-square-plus')}</button>
         </span>`).join('')
       lines.querySelectorAll('.chip').forEach((chip) => {
         const id = chip.dataset.id
@@ -224,6 +241,7 @@
     const reg = $('reg')
     reg.disabled = !count
     reg.innerHTML = count ? `${ES.bar.register(formatMoney(draftTotal()))}` : ES.bar.registerEmpty
+    stackToasts() // the bar can grow a second row of chips; toasts stay above it
   }
 
   function openNote(id, anchor) {
@@ -321,7 +339,7 @@
     renderPills(); switchGrid(); renderBar(); renderQueue({ animate: true }); flashCard(o.id)
     showToast(ES.register.done(o.num, name), {
       ms: 8000, bar: true, icon: 'circle-check',
-      action: { label: `${ic('undo-2')}${ES.register.undo}`, run: () => undo(o) },
+      action: { label: `${ic('undo-2')}${ES.register.undo}`, valid: () => o.status === 'new', run: () => undo(o) },
     })
     autoPrint(o)
   }
@@ -336,18 +354,17 @@
     t.classList.remove('done')
     t.querySelector('use').setAttribute('href', '#i-printer')
     $('printMsg').textContent = ES.ticket.printing(o.num)
-    const order = $('toast'), box = order.getBoundingClientRect()
-    t.style.left = order.style.left
-    t.style.bottom = order.style.bottom ? `${parseFloat(order.style.bottom) + box.height + 8}px` : ''
     t.classList.add('show')
+    stackToasts()
     printTimer = setTimeout(() => {
       t.classList.add('done')
       t.querySelector('use').setAttribute('href', '#i-circle-check')
       $('printMsg').textContent = ES.ticket.printed(o.num)
+      stackToasts()
       printTimer = setTimeout(hidePrintToast, 2500)
     }, 2200)
   }
-  function hidePrintToast() { clearTimeout(printTimer); $('printToast').classList.remove('show') }
+  function hidePrintToast() { clearTimeout(printTimer); $('printToast').classList.remove('show'); stackToasts() }
 
   function undo(o) {
     if (o.status !== 'new') return
@@ -443,7 +460,7 @@
     list.innerHTML = rows.map((r) => {
       if (r.sep) return `<div class="q-sep">${ES.queue.finished}</div>`
       return cardHtml(r.o, { fin: r.fin, next: r.o.id === nextId })
-    }).join('') || `<div class="q-empty">${ES.queue.noMatch}</div>`
+    }).join('') || `<div class="q-empty">${ui.qsearch.trim() ? ES.queue.noMatch : ES.queue.empty}</div>`
     list.querySelectorAll('.card').forEach((el) => {
       const o = D.orders.find((x) => x.id === el.dataset.id)
       const nb = el.querySelector('[data-next]')
@@ -451,6 +468,7 @@
       const mb = el.querySelector('[data-more]')
       if (mb) mb.onclick = (e) => openMore(o, e.currentTarget)
     })
+    refreshToastAction()
     if (!animate) return
 
     const EASE = 'cubic-bezier(.2,.8,.2,1)'
@@ -480,9 +498,25 @@
     })
   }
 
+  // After a move the cards slide for 420 ms, and the card that slides under the pointer would take
+  // the second click of a double-click. Next-step clicks are ignored for a moment after each move.
+  const ADVANCE_LOCK_MS = 500
+  let advanceLockUntil = 0
   function advance(o) {
-    o.status = NEXT[o.status]; o.changedAt = now()
+    if (performance.now() < advanceLockUntil) return
+    advanceLockUntil = performance.now() + ADVANCE_LOCK_MS
+    const from = o.status, to = NEXT[from], changedAt = o.changedAt
+    o.status = to; o.changedAt = now()
     renderQueue({ animate: true })
+    // Every move says what happened and can be undone for a few seconds (design §4: mis-taps).
+    showToast(ES.queue.moved(o.num, ES.queue.status[to]), {
+      ms: 5000, icon: NEXT_ICON[from],
+      action: {
+        label: `${ic('undo-2')}${ES.queue.undoMove}`,
+        valid: () => o.status === to,
+        run: () => { o.status = from; o.changedAt = changedAt; advanceLockUntil = 0; renderQueue({ animate: true }) },
+      },
+    })
   }
 
   function flashCard(id) {
@@ -507,8 +541,9 @@
       <h2>${ES.cancel.title(o.num)}</h2>
       <p>${ES.cancel.body}</p>
       ${cardHtml(o, { static: true })}
-      <div class="reasons">${ES.cancel.reasons.map((r) => `<button class="sug" type="button">${h(r)}</button>`).join('')}</div>
-      <input class="field" id="reasonIn" placeholder="${ES.cancel.otherPlaceholder}" autocomplete="off" spellcheck="false">
+      <span class="reasons-l" id="reasonsL">${ES.queue.cancelReasonLabel}</span>
+      <div class="reasons" role="group" aria-labelledby="reasonsL">${ES.cancel.reasons.map((r) => `<button class="sug" type="button">${h(r)}</button>`).join('')}</div>
+      <input class="field" id="reasonIn" placeholder="${ES.cancel.otherPlaceholder}" aria-label="${ES.cancel.otherPlaceholder}" autocomplete="off" spellcheck="false">
       <div class="field-err" id="reasonErr"></div>
       <div class="acts">
         <button class="btn ghost" data-act="back" type="button">${ES.cancel.back}</button>
@@ -535,6 +570,7 @@
     }
     dlg.querySelector('[data-act="ok"]').onclick = ok
     input.onkeydown = (e) => { if (e.key === 'Enter') ok() }
+    dlg.querySelector('.reasons .sug').focus()
   }
 
   // ---------------------------------------------------------------- ticket
@@ -571,7 +607,7 @@
       <div class="ticket-wrap">
         <div class="paper-col" id="paperCol">${ticketHtml(o)}</div>
         <div class="ticket-side">
-          ${cardHtml(o, { static: true })}
+          <span class="badge st-${o.status} t-status">${ES.queue.status[o.status]}</span>
           <div class="meta">${ic('receipt-text', 'sm')}${ES.ticket.paper(D.settings.paperMm)}</div>
           <div class="p-status" id="pStatus" hidden></div>
           <button class="btn primary" data-act="print" type="button">${ic('printer')}${o.prints ? ES.ticket.printCopy : ES.ticket.print}</button>
@@ -585,7 +621,7 @@
     printBtn.onclick = () => {
       const copy = (o.prints || 0) > 0
       o.prints = (o.prints || 0) + 1
-      printBtn.disabled = true
+      printBtn.disabled = true; printBtn.setAttribute('aria-busy', 'true')
       status.hidden = false
       status.className = 'p-status working'
       status.innerHTML = `${ic('loader-circle', 'spin')}<span>${ES.ticket.printing(o.num)}</span>`
@@ -601,7 +637,7 @@
         col.querySelector('.p-led').classList.remove('on')
         status.className = 'p-status ok'
         status.innerHTML = `${ic('circle-check')}<span>${ES.ticket.printed(o.num)}</span>`
-        printBtn.disabled = false
+        printBtn.disabled = false; printBtn.removeAttribute('aria-busy')
         printBtn.innerHTML = `${ic('printer')}${ES.ticket.printCopy}`
       }
       if (reduceMotion() || typeof paper.animate !== 'function') return done()
@@ -611,24 +647,26 @@
     }
     const pdf = dlg.querySelector('[data-act="pdf"]')
     pdf.onclick = () => {
-      pdf.disabled = true
+      pdf.disabled = true; pdf.setAttribute('aria-busy', 'true')
       pdf.innerHTML = `${ic('loader-circle', 'spin')}${ES.ticket.pdfWorking}`
       setTimeout(() => {
-        pdf.disabled = false
+        pdf.disabled = false; pdf.removeAttribute('aria-busy')
         pdf.innerHTML = `${ic('file-down')}${ES.ticket.pdf}`
         const [dd, mm] = formatDayMonth(bday).split('/')
         showToast(ES.ticket.pdfDone(ES.ticket.pdfFile(dd, mm, o.num)), { ms: 3500, icon: 'circle-check' })
       }, 900)
     }
+    printBtn.focus()
   }
 
   // ---------------------------------------------------------------- sold out
   function askSoldOut(id) {
     const it = item(id)
     const out = it.soldOut
+    const line = !out && ui.draft.lines.find((l) => l.itemId === id)
     const dlg = openDialog(`
       <h2>${out ? ES.menu.restockTitle(h(it.name)) : ES.menu.soldOutTitle(h(it.name))}</h2>
-      <p>${out ? ES.menu.restockBody : ES.menu.soldOutBody}</p>
+      <p>${out ? ES.menu.restockBody : ES.menu.soldOutBody}${line ? ` <b>${ES.menu.soldOutRemoves(line.qty)}</b>` : ''}</p>
       <div class="acts">
         <button class="btn ghost" data-act="no" type="button">${ES.manage.cancel}</button>
         <button class="btn ${out ? 'primary' : 'danger'}" data-act="yes" type="button">${ic(out ? 'check' : 'circle-slash-2')}${out ? ES.menu.restockConfirm : ES.menu.soldOutConfirm}</button>
@@ -636,16 +674,20 @@
     dlg.querySelector('[data-act="no"]').onclick = closeLayer
     const yes = dlg.querySelector('[data-act="yes"]')
     yes.onclick = () => {
-      setSoldOut(id, !out)
+      const removed = setSoldOut(id, !out)
       closeLayer()
-      showToast(out ? ES.menu.restockToast(it.name) : ES.menu.soldOutToast(it.name), { ms: 3000, icon: out ? 'circle-check' : 'circle-slash-2' })
+      const msg = out ? ES.menu.restockToast(it.name) : removed ? ES.menu.soldOutToastRemoved(it.name) : ES.menu.soldOutToast(it.name)
+      showToast(msg, { ms: 3000, icon: out ? 'circle-check' : 'circle-slash-2' })
     }
     yes.focus()
   }
+  /** Marks an item sold out or back; a sold-out item leaves the draft. Returns how many were removed. */
   function setSoldOut(id, v) {
     item(id).soldOut = v
-    if (v) ui.draft.lines = ui.draft.lines.filter((l) => l.itemId !== id)
+    const line = v && ui.draft.lines.find((l) => l.itemId === id)
+    if (line) ui.draft.lines = ui.draft.lines.filter((l) => l !== line)
     renderGrid(); renderBar()
+    return line ? line.qty : 0
   }
 
   // ---------------------------------------------------------------- user switch
@@ -658,15 +700,17 @@
         ${e.id === D.currentUser ? ic('check', 'check') : ''}
       </button>`).join('')}`, { alignRight: true })
     pop.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => {
-      D.currentUser = b.dataset.id; closeLayer(); renderHeader()
+      D.currentUser = b.dataset.id; closeLayer()
+      if (ui.view === 'manage' && me().role !== 'manager') leaveManage()
+      else renderHeader()
     }))
   }
 
   // ---------------------------------------------------------------- manage
   // Wrong PIN: the card shakes and stays red this long, then fades back.
-  // Right PIN: the success view shows this long before Administrar opens.
+  // Right PIN: the success view shows this long before Administrar opens (motion never makes the user wait).
   const PIN_BAD_MS = 1200
-  const PIN_OK_MS = 2000
+  const PIN_OK_MS = 700
   // Lucide's circle-check, inline so the circle and the tick can draw themselves.
   const OK_CHECK = '<svg class="ok-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" transform="rotate(-90 12 12)"/><path d="m9 12 2 2 4-4"/></svg>'
   function openPin() {
@@ -724,8 +768,7 @@
       view.hidden = false
       // Cancel was swiped away, but a click outside still closes the card; then nothing opens.
       const go = () => { if (dlg.isConnected) { closeLayer(); ui.view = 'manage'; renderHeader(); renderManage() } }
-      if (typeof view.animate !== 'function') return go() // self-test: no pause
-      if (reduceMotion()) return void setTimeout(go, PIN_OK_MS) // same pause, no motion
+      if (typeof view.animate !== 'function' || reduceMotion()) return go() // no motion: open at once
       // The success view slides in from the right and holds; Administrar opens when it ends.
       view.animate([{ opacity: 0, transform: 'translateX(3rem)' }, { opacity: 1, transform: 'none', offset: 0.16 }, { opacity: 1, transform: 'none' }],
         { duration: PIN_OK_MS, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(go, () => {})
@@ -761,11 +804,9 @@
     v.innerHTML = `
       <nav class="m-nav">
         ${NAV.map(([k, icon]) => `<button class="mi ${ui.manageTab === k ? 'on' : ''}" data-tab="${k}" type="button">${ic(icon)}${ES.manage.nav[k]}</button>`).join('')}
-        <button class="mi back" data-act="back" type="button">${ic('arrow-left')}${ES.manage.back}</button>
       </nav>
       <section class="m-main" id="mMain"></section>`
     v.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { ui.manageTab = b.dataset.tab; renderManage() }))
-    v.querySelector('[data-act="back"]').onclick = leaveManage
     renderManagePage()
   }
 
@@ -776,7 +817,7 @@
     else if (ui.manageTab === 'talonarios') renderTalonarios(main)
     else if (ui.manageTab === 'settings') renderSettings(main)
     else main.innerHTML = `<div class="m-head"><div><h2>${ES.manage.nav[ui.manageTab]}</h2></div></div>
-      <div class="placeholder">${ic(NAV.find((n) => n[0] === ui.manageTab)[1])}<div>${ES.manage.soon}</div></div>`
+      <div class="placeholder"><span class="placeholder-ic">${ic(NAV.find((n) => n[0] === ui.manageTab)[1])}</span><div>${ES.manage.soon}</div></div>`
     if (!main.querySelector('.row-flash')) main.scrollTop = top
   }
 
@@ -811,7 +852,10 @@
     main.querySelectorAll('tr[data-id]').forEach((tr) => {
       const id = tr.dataset.id
       tr.querySelector('[data-star]').onclick = () => { setPopular(id, !item(id).popular); renderManage() }
-      tr.querySelector('[data-out]').onclick = () => { setSoldOut(id, !item(id).soldOut); renderManage() }
+      tr.querySelector('[data-out]').onclick = () => {
+        const removed = setSoldOut(id, !item(id).soldOut); renderManage()
+        if (removed) showToast(ES.menu.soldOutToastRemoved(item(id).name), { ms: 3500, icon: 'circle-slash-2' })
+      }
       tr.querySelector('[data-edit]').onclick = () => openItemForm(id)
     })
     const flashed = main.querySelector('.row-flash')
@@ -844,25 +888,26 @@
       cat: it ? it.cat : (ui.manageCat !== 'all' ? ui.manageCat : D.categories[0].id),
       popular: it ? it.popular : false,
       available: it ? !it.soldOut : true,
+      visible: it ? it.active : true,
     }
     const dlg = openDialog(`
       <h2>${it ? ES.manage.itemEdit : ES.manage.itemNew}</h2>
       <div class="form">
-        <label class="fl"><span class="fl-l">${ES.manage.fieldName}</span>
-          <input class="field" id="fName" autocomplete="off" spellcheck="false" placeholder="${ES.manage.namePlaceholder}"></label>
-        <div class="fl"><span class="fl-l">${ES.manage.fieldCategory}</span>
-          <div class="choice" id="fCat">${D.categories.map((c) => `<button class="sug cat-opt" data-cat="${c.id}" type="button" style="--c:${c.color}"><span class="dot"></span>${h(c.name)}</button>`).join('')}</div></div>
-        <label class="fl"><span class="fl-l">${ES.manage.fieldPrice}</span>
-          <span class="money-in"><span class="cur">${ES.money.symbol}</span><input class="field" id="fPrice" inputmode="decimal" autocomplete="off" placeholder="0,00"></span></label>
-        <label class="fl"><span class="fl-l">${ES.manage.fieldDescription} <span class="opt">${ES.manage.optional}</span></span>
-          <textarea class="field area" id="fDesc" rows="2" placeholder="${ES.manage.descPlaceholder}"></textarea></label>
-        <label class="fl"><span class="fl-l">${ES.manage.fieldShort} <span class="opt">${ES.manage.shortHint}</span></span>
-          <input class="field" id="fShort" autocomplete="off" spellcheck="false"></label>
-        <div class="toggles">${switchHtml('popular', st.popular, ES.manage.popularToggle)}${switchHtml('available', st.available, ES.manage.availableToggle)}</div>
-        <div class="field-err" id="fErr"></div>
+        <div class="fl"><label class="fl-l" for="fName">${ES.manage.fieldName}</label>
+          <input class="field" id="fName" autocomplete="off" spellcheck="false" placeholder="${ES.manage.namePlaceholder}">
+          <div class="field-err" id="fNameErr"></div></div>
+        <div class="fl"><span class="fl-l" id="fCatL">${ES.manage.fieldCategory}</span>
+          <div class="choice" id="fCat" role="group" aria-labelledby="fCatL">${D.categories.map((c) => `<button class="sug cat-opt" data-cat="${c.id}" type="button" style="--c:${c.color}"><span class="dot"></span>${h(c.name)}</button>`).join('')}</div></div>
+        <div class="fl"><label class="fl-l" for="fPrice">${ES.manage.fieldPrice}</label>
+          <span class="money-in"><span class="cur">${ES.money.symbol}</span><input class="field" id="fPrice" inputmode="decimal" autocomplete="off" placeholder="0,00"></span>
+          <div class="field-err" id="fPriceErr"></div></div>
+        <div class="fl"><label class="fl-l" for="fDesc">${ES.manage.fieldDescription} <span class="opt">${ES.manage.optional}</span></label>
+          <textarea class="field area" id="fDesc" rows="2" placeholder="${ES.manage.descPlaceholder}"></textarea></div>
+        <div class="fl"><label class="fl-l" for="fShort">${ES.manage.fieldShort} <span class="opt">${ES.manage.shortHint}</span></label>
+          <input class="field" id="fShort" autocomplete="off" spellcheck="false"></div>
+        <div class="toggles">${switchHtml('popular', st.popular, ES.manage.popularToggle)}${switchHtml('available', st.available, ES.manage.availableToggle)}${it ? switchHtml('visible', st.visible, ES.manage.visibleToggle) : ''}</div>
       </div>
       <div class="acts">
-        ${it ? `<button class="btn ghost push-left" data-act="hide" type="button">${ic(it.active ? 'eye-off' : 'eye')}${it.active ? ES.manage.hide : ES.manage.unhide}</button>` : ''}
         <button class="btn ghost" data-act="cancel" type="button">${ES.manage.cancel}</button>
         <button class="btn primary" data-act="save" type="button">${ic('check')}${it ? ES.manage.save : ES.manage.addToMenu}</button>
       </div>`, { form: true })
@@ -875,23 +920,18 @@
       const k = b.dataset.switch; st[k] = !st[k]
       b.classList.toggle('on', st[k]); b.setAttribute('aria-checked', st[k])
     }))
-    dlg.querySelectorAll('.field').forEach((f) => f.addEventListener('input', () => { f.classList.remove('bad'); $f('#fErr').textContent = '' }))
+    dlg.querySelectorAll('.field').forEach((f) => f.addEventListener('input', () => {
+      f.classList.remove('bad'); const err = $f(`#${f.id}Err`); if (err) err.textContent = ''
+    }))
     $f('#fPrice').addEventListener('blur', () => { const c = parsePrice($f('#fPrice').value); if (c > 0) $f('#fPrice').value = priceText(c) })
     $f('[data-act="cancel"]').onclick = closeLayer
-    const hide = $f('[data-act="hide"]')
-    if (hide) hide.onclick = () => {
-      it.active = !it.active
-      closeLayer(); ui.flashId = it.id; renderManage()
-      showToast(it.active ? ES.manage.itemShown(it.name) : ES.manage.itemHidden(it.name), { ms: 3000, icon: it.active ? 'eye' : 'eye-off' })
-    }
     const save = () => {
       const name = $f('#fName').value.trim()
       const price = parsePrice($f('#fPrice').value)
-      const err = $f('#fErr')
-      $f('#fName').classList.toggle('bad', !name)
-      $f('#fPrice').classList.toggle('bad', !(price > 0))
-      if (!name) { err.textContent = ES.manage.errName; $f('#fName').focus(); return }
-      if (!(price > 0)) { err.textContent = ES.manage.errPrice; $f('#fPrice').focus(); return }
+      const nameOk = !!name, priceOk = price > 0
+      $f('#fName').classList.toggle('bad', !nameOk); $f('#fNameErr').textContent = nameOk ? '' : ES.manage.errName
+      $f('#fPrice').classList.toggle('bad', !priceOk); $f('#fPriceErr').textContent = priceOk ? '' : ES.manage.errPrice
+      if (!nameOk || !priceOk) { $f(nameOk ? '#fPrice' : '#fName').focus(); return }
       let target = it
       if (!target) {
         const nid = `item-${Object.keys(D.items).length + 1}`
@@ -900,12 +940,15 @@
       } else if (target.cat !== st.cat) {
         target.order = Math.max(-1, ...Object.values(D.items).filter((x) => x.cat === st.cat).map((x) => x.order)) + 1
       }
-      Object.assign(target, { name, price, cat: st.cat, description: $f('#fDesc').value.trim(), shortName: $f('#fShort').value.trim(), soldOut: !st.available })
+      const shown = st.visible && !target.active, hidden = !st.visible && target.active
+      Object.assign(target, { name, price, cat: st.cat, description: $f('#fDesc').value.trim(), shortName: $f('#fShort').value.trim(), active: st.visible })
       setPopular(target.id, st.popular)
+      setSoldOut(target.id, !st.available)
       closeLayer()
       if (!it) ui.manageCat = 'all'
       ui.flashId = target.id; renderManage()
-      showToast(it ? ES.manage.itemSaved(name) : ES.manage.itemAdded(name), { ms: 3000, icon: 'circle-check' })
+      const msg = !it ? ES.manage.itemAdded(name) : hidden ? ES.manage.itemHidden(name) : shown ? ES.manage.itemShown(name) : ES.manage.itemSaved(name)
+      showToast(msg, { ms: 3000, icon: hidden ? 'eye-off' : shown ? 'eye' : 'circle-check' })
     }
     $f('[data-act="save"]').onclick = save
     dlg.querySelectorAll('input.field').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') save() }))
@@ -922,7 +965,7 @@
       <table class="table">
         <thead><tr><th>${ES.manage.colName}</th><th>${ES.manage.colItems}</th><th>${ES.manage.colOnScreen}</th><th></th></tr></thead>
         <tbody>${D.categories.map((c) => `<tr data-id="${c.id}" class="${c.id === ui.flashId ? 'row-flash' : ''}">
-          <td><span class="nm"><span class="grip">${ic('grip-vertical', 'sm')}</span><span class="dot lg" style="--c:${c.color}"></span>${h(c.name)}</span></td>
+          <td><span class="nm"><span class="dot lg" style="--c:${c.color}"></span>${h(c.name)}</span></td>
           <td class="num">${ES.manage.itemsCount(items.filter((i) => i.cat === c.id).length)}</td>
           <td><span class="pill demo-pill" style="--c:${c.color}"><span class="dot"></span><span>${h(c.name)}</span></span></td>
           <td class="r"><button class="btn ghost sm" data-edit type="button">${ic('pencil', 'sm')}${ES.manage.edit}</button></td>
@@ -941,13 +984,13 @@
     const dlg = openDialog(`
       <h2>${c ? ES.manage.catEdit : ES.manage.catNew}</h2>
       <div class="form">
-        <label class="fl"><span class="fl-l">${ES.manage.fieldName}</span>
-          <input class="field" id="cName" autocomplete="off" spellcheck="false" placeholder="${ES.manage.catPlaceholder}"></label>
+        <div class="fl"><label class="fl-l" for="cName">${ES.manage.fieldName}</label>
+          <input class="field" id="cName" autocomplete="off" spellcheck="false" placeholder="${ES.manage.catPlaceholder}">
+          <div class="field-err" id="cNameErr"></div></div>
         <div class="fl"><span class="fl-l">${ES.manage.fieldColor}</span>
           <div class="swatches">${colors.map((x) => `<button class="swatch" data-color="${x}" type="button" style="--c:${x}" aria-label="${x}">${ic('check', 'sm')}</button>`).join('')}</div></div>
         <div class="fl"><span class="fl-l">${ES.manage.preview}</span>
           <div class="preview-row"><span class="pill demo-pill" id="cPrev"><span class="dot"></span><span id="cPrevName"></span></span></div></div>
-        <div class="field-err" id="cErr"></div>
       </div>
       <div class="acts">
         <button class="btn ghost" data-act="cancel" type="button">${ES.manage.cancel}</button>
@@ -962,13 +1005,13 @@
       $f('#cPrevName').textContent = nameIn.value.trim() || ES.manage.catPlaceholder
     }
     paint()
-    nameIn.oninput = () => { paint(); $f('#cErr').textContent = ''; nameIn.classList.remove('bad') }
+    nameIn.oninput = () => { paint(); $f('#cNameErr').textContent = ''; nameIn.classList.remove('bad') }
     dlg.querySelectorAll('.swatch').forEach((b) => (b.onclick = () => { color = b.dataset.color; paint() }))
     $f('[data-act="cancel"]').onclick = closeLayer
     const save = () => {
       const name = nameIn.value.trim()
       const taken = D.categories.some((x) => x !== c && norm(x.name) === norm(name))
-      if (!name || taken) { nameIn.classList.add('bad'); $f('#cErr').textContent = name ? ES.manage.errCatTaken : ES.manage.errCatName; nameIn.focus(); return }
+      if (!name || taken) { nameIn.classList.add('bad'); $f('#cNameErr').textContent = name ? ES.manage.errCatTaken : ES.manage.errCatName; nameIn.focus(); return }
       let target = c
       if (!target) {
         target = { id: `category-${D.categories.length + 1}`, order: D.categories.length, active: true }
@@ -1035,7 +1078,22 @@
 
   // ---------------------------------------------------------------- layer: dialogs, popovers, toast
   let layerKey = null
+  let layerReturn = null // the control to refocus when the layer closes
   const layerOpen = () => !!$('layer').firstElementChild
+  const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), textarea:not([disabled])'
+  const focusables = (box) => [...box.querySelectorAll(FOCUSABLE)]
+    .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+  // Tab and Shift+Tab cycle inside the open dialog or popover; the screen behind it is out of reach.
+  function trapTab(e) {
+    const box = $('layer').querySelector('.dialog, .pop')
+    if (!box) return
+    e.preventDefault()
+    const items = focusables(box)
+    if (!items.length) return box.focus()
+    const i = items.indexOf(document.activeElement)
+    const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i < 0 || i === items.length - 1 ? 0 : i + 1)
+    items[next].focus()
+  }
 
   // Dialogs zoom out of the control that opened them and shrink back into it when they
   // close, like a macOS window opening from the Dock. The last press is remembered here,
@@ -1061,21 +1119,28 @@
   function closeLayer(opts = {}) {
     const layer = $('layer'), scrim = layer.firstElementChild
     const dlg = scrim && scrim.classList.contains('scrim') ? scrim.firstElementChild : null
-    layerKey = null
-    if (!dlg || opts.instant || !canZoom(dlg)) { layer.innerHTML = ''; return }
+    const ret = layerReturn
+    layerKey = null; layerReturn = null
+    const refocus = () => { if (!opts.keepFocus && ret && ret.isConnected) ret.focus({ preventScroll: true }) }
+    if (!dlg || opts.instant || !canZoom(dlg)) { layer.innerHTML = ''; refocus(); return }
     // The app sees the layer closed at once: the dialog moves out of #layer, loses its ids
     // and clicks, and stays on screen only for the closing zoom.
     scrim.remove(); layer.innerHTML = ''
     scrim.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'))
     scrim.inert = true; scrim.classList.add('leaving')
     document.body.appendChild(scrim)
+    refocus()
     scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' })
     dlg.animate(zoomFrames(dlg, dlg.zoomFrom).reverse(), { duration: 240, easing: 'cubic-bezier(.5,0,.75,.2)', fill: 'forwards' })
       .finished.then(() => scrim.remove(), () => scrim.remove())
   }
 
   function openDialog(inner, opts = {}) {
-    closeLayer({ instant: true })
+    // A dialog opened from a popover item returns focus to the popover's own button.
+    const active = document.activeElement
+    const ret = layerOpen() ? layerReturn : active && active !== document.body ? active : null
+    closeLayer({ instant: true, keepFocus: true })
+    layerReturn = ret
     $('layer').innerHTML = `<div class="scrim"><div class="dialog ${opts.wide ? 'wide' : ''} ${opts.narrow ? 'narrow' : ''} ${opts.form ? 'formdlg' : ''}" role="dialog" aria-modal="true">${inner}</div></div>`
     const scrim = $('layer').firstElementChild
     scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) closeLayer() })
@@ -1085,11 +1150,15 @@
       dlg.zoomFrom = lastPress && performance.now() - lastPress.t < 1500 ? lastPress.rect : null
       dlg.animate(zoomFrames(dlg, dlg.zoomFrom), { duration: 360, easing: 'cubic-bezier(.16,1,.3,1)' })
     }
+    // Focus moves into the dialog; callers then put it on the control that suits it.
+    dlg.tabIndex = -1
+    dlg.focus({ preventScroll: true })
     return dlg
   }
 
   function openPopover(anchor, inner, opts = {}) {
-    closeLayer()
+    closeLayer({ keepFocus: true })
+    layerReturn = anchor
     $('layer').innerHTML = `<div class="pop-catch"></div><div class="pop">${inner}</div>`
     const [scrim, pop] = $('layer').children
     scrim.addEventListener('mousedown', closeLayer)
@@ -1100,31 +1169,73 @@
     let top = opts.above ? r.top - pr.height - 8 : r.bottom + 8
     if (!opts.above && top + pr.height > innerHeight - 8) top = r.top - pr.height - 8
     pop.style.left = left + 'px'; pop.style.top = Math.max(8, top) + 'px'
+    pop.tabIndex = -1
+    const first = focusables(pop)[0]
+    ;(first || pop).focus({ preventScroll: true })
     return pop
   }
 
-  let toastTimer
+  // The order toast holds at most one Undo. A plain notice never replaces a live Undo: it shows
+  // in its own small toast above it, like the print notice.
+  let toastTimer, countdownTimer, infoTimer
+  let toastUndo = null // { valid } while the order toast offers an Undo that still applies
   function showToast(msg, opts = {}) {
+    if (!opts.action && toastUndo && $('toast').classList.contains('show')) return showInfo(msg, opts)
     const t = $('toast'), bar = $('toastBar'), btn = $('toastAction')
     $('toastMsg').textContent = msg
     t.querySelector('.toast-ic use').setAttribute('href', `#i-${opts.icon || 'circle-check'}`)
     btn.innerHTML = opts.action ? opts.action.label : ''
     btn.onclick = opts.action ? () => { hideToast(); opts.action.run() } : null
+    toastUndo = opts.action ? { valid: opts.action.valid || (() => true) } : null
+    clearInterval(countdownTimer)
     bar.style.display = opts.bar ? '' : 'none'
     bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)'; void bar.offsetWidth
-    if (opts.bar) { bar.style.transition = `transform ${opts.ms}ms linear`; bar.style.transform = 'scaleX(0)' }
-    // On the order screen the toast sits just above the order bar, centred on the order
-    // column, so it never covers Registrar or the queue.
-    const barBox = $('orderbar').getBoundingClientRect()
-    if (ui.view === 'order' && barBox.width) {
-      t.style.left = `${barBox.left + barBox.width / 2}px`
-      t.style.bottom = `${document.documentElement.clientHeight - barBox.top + 12}px`
-    } else { t.style.left = ''; t.style.bottom = '' }
+    if (opts.bar && reduceMotion()) {
+      // Without motion the bar can't count down, so the button shows the seconds left.
+      bar.style.display = 'none'
+      let left = Math.round(opts.ms / 1000)
+      btn.insertAdjacentHTML('beforeend', `<span class="cd">(${left})</span>`)
+      countdownTimer = setInterval(() => { const cd = btn.querySelector('.cd'); if (cd && left > 1) cd.textContent = `(${--left})` }, 1000)
+    } else if (opts.bar) { bar.style.transition = `transform ${opts.ms}ms linear`; bar.style.transform = 'scaleX(0)' }
     t.classList.add('show')
+    stackToasts()
     clearTimeout(toastTimer)
     toastTimer = setTimeout(hideToast, opts.ms || 3000)
   }
-  function hideToast() { clearTimeout(toastTimer); $('toast').classList.remove('show') }
+  function hideToast() {
+    clearTimeout(toastTimer); clearInterval(countdownTimer); toastUndo = null
+    $('toast').classList.remove('show'); stackToasts()
+  }
+  // An Undo whose order has moved on would do nothing: its button goes, the message stays.
+  function refreshToastAction() {
+    if (!toastUndo || toastUndo.valid()) return
+    toastUndo = null; clearInterval(countdownTimer)
+    $('toastAction').innerHTML = ''; $('toastBar').style.display = 'none'
+  }
+  function showInfo(msg, opts = {}) {
+    const t = $('infoToast')
+    $('infoMsg').textContent = msg
+    t.querySelector('use').setAttribute('href', `#i-${opts.icon || 'circle-check'}`)
+    t.classList.add('show'); stackToasts()
+    clearTimeout(infoTimer)
+    infoTimer = setTimeout(hideInfo, opts.ms || 3000)
+  }
+  function hideInfo() { clearTimeout(infoTimer); $('infoToast').classList.remove('show'); stackToasts() }
+  // Toasts stack upwards: the order toast, then the print notice, then other notices. On the order
+  // screen they sit just above the order bar, centred on the order column, so they never cover
+  // Registrar or the queue.
+  function stackToasts() {
+    const barBox = $('orderbar').getBoundingClientRect()
+    const onOrder = ui.view === 'order' && barBox.width
+    let bottom = onOrder ? document.documentElement.clientHeight - barBox.top + 12
+      : parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5
+    for (const id of ['toast', 'printToast', 'infoToast']) {
+      const t = $(id)
+      t.style.left = onOrder ? `${barBox.left + barBox.width / 2}px` : ''
+      t.style.bottom = `${bottom}px`
+      if (t.classList.contains('show')) bottom += t.getBoundingClientRect().height + 8
+    }
+  }
 
   // ---------------------------------------------------------------- style toggle (Alt+Shift+T)
   // Switches between the two candidate styles without reloading, and writes the choice
@@ -1172,6 +1283,7 @@
     if (e.altKey && e.shiftKey && e.code === 'KeyT') { e.preventDefault(); toggleTheme(); return }
     if (layerOpen()) {
       if (e.key === 'Escape') { closeLayer(); return }
+      if (e.key === 'Tab') { trapTab(e); return }
       if (layerKey && e.target.tagName !== 'INPUT') { layerKey(e) }
       return
     }
@@ -1184,6 +1296,20 @@
       syncPillState(); renderGrid('soft')
     }
   })
+
+  // A desktop app, not a web page: right-click opens no browser menu outside text fields (those keep
+  // Cut/Copy/Paste), and the webview's find, print, save, view-source and zoom keys do nothing.
+  // Reload (F5, Ctrl+R) would drop the order in progress, so the app (Tauri) blocks it too; the demo
+  // lets it through so the presenter can reload the page.
+  const IN_APP = '__TAURI_INTERNALS__' in window
+  const BLOCKED_CTRL = ['f', 'g', 'p', 's', 'u', 'o', 'j', 'h', '+', '-', '=', '0']
+  document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault() })
+  document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey
+    if ((ctrl && !e.altKey && BLOCKED_CTRL.includes(k)) || k === 'f3' || k === 'f7' ||
+      (IN_APP && (k === 'f5' || (ctrl && k === 'r')))) e.preventDefault()
+  }, true)
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault() }, { passive: false })
 
   let resizeRaf
   new ResizeObserver(() => { cancelAnimationFrame(resizeRaf); resizeRaf = requestAnimationFrame(() => renderGrid()) }).observe($('gridwrap'))

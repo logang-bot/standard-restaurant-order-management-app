@@ -8,7 +8,7 @@
  *   ?selftest=live     run the whole script at human speed with animations on (watch it)
  *   ?selftest=<stop>   run up to a state and leave it on screen for a screenshot:
  *                      bar, note, toast, dup, more, cancel, ticket, printed, pin, pinwrong, items, itemform,
- *                      categories, catform, talonarios, settings, soldout, search
+ *                      itemerrors, categories, catform, talonarios, settings, soldout, search
  * Timers up to 1 s run immediately and transitions are off, so it finishes before the
  * load event and a headless screenshot captures the end state.
  */
@@ -86,7 +86,7 @@
     at('toast')
     await click('#toastAction', 'Deshacer pedido')
     expect($('#printToast').classList.contains('show'), 'print notice stays after undo')
-    expect(/Deseche el ticket/.test($('#toastMsg').textContent), 'discard-ticket reminder', $('#toastMsg').textContent)
+    expect(/Bote el ticket/.test($('#toastMsg').textContent), 'discard-ticket reminder', $('#toastMsg').textContent)
     expect($$('.chip').length === 3, 'undo restores draft')
     await click('#reg', 'Registrar again (#10)')
     // 3. duplicate
@@ -97,7 +97,18 @@
     at('dup')
     await click('.dialog [data-act="show"]', 'Ver pedido existente')
     // 5. queue
+    const movedId = $('.card.is-next').dataset.id
     await click('.card.is-next [data-next]', 'Empezar a preparar')
+    expect(/Preparando/.test($('#toastMsg').textContent) && /Deshacer/.test($('#toastAction').textContent), 'status change: toast with Deshacer', $('#toastMsg').textContent)
+    await click('#toastAction', 'Deshacer status change')
+    expect($(`.card[data-id="${movedId}"]`).dataset.status === 'new', 'undo puts the order back to Nuevo')
+    await click('.card.is-next [data-next]', 'Empezar a preparar again')
+    if (!live) { // a second click right away (a double-click) must not move the card that slid under it
+      const other = $('.card.is-next')
+      const st = other.dataset.status
+      await click('.card.is-next [data-next]', 'double-click second click')
+      expect($(`.card[data-id="${other.dataset.id}"]`).dataset.status === st, 'double-click ignored')
+    }
     await click('.card.is-next [data-more]', '⋯ menu')
     at('more')
     await click('.pop [data-act="cancel"]', 'Anular pedido')
@@ -146,12 +157,13 @@
     at('pinwrong')
     await pause(1400)
     for (const k of ['1', '2', '3', '4']) await click(`.key[data-k="${k}"]`, 'PIN ' + k)
-    await pause(2600) // live mode: the success view holds ~2 s before Administrar opens
+    await pause(1200) // live mode: the success view shows ~0.7 s before Administrar opens
     expect(!$('#manageView').hidden, 'manage open')
     at('items')
     await click('[data-act="new"]', 'Nuevo plato')
     await click('.dialog [data-act="save"]', 'save empty item')
-    expect(!!$('#fErr').textContent, 'item validation')
+    expect(!!$('#fNameErr').textContent && !!$('#fPriceErr').textContent, 'item validation under each field')
+    at('itemerrors')
     type('#fName', 'Salteña de queso')
     type('#fPrice', '9,50')
     await click('.cat-opt[data-cat="pastries"]', 'category chip')
@@ -190,7 +202,7 @@
     await click('.m-nav [data-tab="settings"]', 'Ajustes again')
     await click('[data-order="new-first"]', 'Nuevos primero')
     expect($('[data-order="new-first"]').classList.contains('on'), 'option selected')
-    await click('.m-nav [data-act="back"]', 'Volver a pedidos')
+    await click('#manageBtn', 'Volver a pedidos')
     expect($('#qlist .card').dataset.status === 'new', 'queue reordered: Nuevos primero', $('#qlist .card').dataset.status)
     expect(!!$('.pill[data-tab="category-7"]'), 'new category on order screen')
     expect(/Salteña de queso/.test($('#grid').textContent), 'new item in Populares')

@@ -10,6 +10,7 @@
   --line: #dde3e8;
   --line-soft: #edf0f3;
   --focus: #0d6e66;
+  --bar-focus: var(--focus);
 
   --primary: #0d6e66;
   --primary-hover: #0a5953;
@@ -31,7 +32,7 @@
 
   --pill-radius: var(--r-md);
   --pill-bg: var(--surface); --pill-ink: var(--ink); --pill-border: 1px solid var(--line); --pill-hover: #f6f8fa;
-  --pill-count: #5f6b77; --pill-on-bg: var(--primary-soft); --pill-on-ink: var(--primary-text); --pill-on-count: #3f8a83;
+  --pill-count: #5f6b77; --pill-on-bg: var(--primary-soft); --pill-on-ink: var(--primary-text); --pill-on-count: #2f6f69;
 
   --tile-gap: 12px; --tile-radius: var(--r-md);
   --tile-bg: var(--surface); --tile-ink: var(--ink); --tile-border: 1px solid var(--line);
@@ -41,7 +42,7 @@
   --soldout-bg: #f1f3f5; --soldout-tag-bg: #e4e8ec; --soldout-tag-ink: #4f5b66;
 
   --bar-radius: var(--r-lg); --bar-bg: var(--surface); --bar-ink: var(--ink); --bar-muted: var(--ink-2);
-  --bar-border: 1px solid var(--line); --bar-shadow: 0 8px 24px rgba(16, 32, 42, .08);
+  --bar-border: 1px solid var(--line); --bar-shadow: var(--sh-md);
   --bar-input-bg: #f3f5f7; --bar-input-ink: var(--ink); --bar-input-border: var(--line);
   --chip-radius: var(--r-md); --chip-bg: #f1f4f6; --chip-border: 1px solid var(--line); --chip-note: #0a5f58;
   --chip-btn-radius: var(--r-sm); --chip-btn-bg: #ffffff; --chip-btn-ink: var(--ink); --chip-btn-hover: #e4e9ed;

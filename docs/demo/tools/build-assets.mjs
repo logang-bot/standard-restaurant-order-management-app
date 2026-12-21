@@ -19,10 +19,10 @@ const repo = join(demo, '..', '..')
 const ICONS = [
   'star', 'search', 'settings', 'user-round', 'chevron-down', 'plus', 'minus', 'x', 'ellipsis',
   'receipt-text', 'file-down', 'undo-2', 'check', 'chef-hat', 'hand-platter', 'ban',
-  'message-square-text', 'triangle-alert', 'circle-check', 'lock', 'delete', 'arrow-left', 'users',
+  'message-square-text', 'message-square-plus', 'triangle-alert', 'circle-check', 'lock', 'delete', 'arrow-left', 'users',
   'tags', 'layout-grid', 'hard-drive-download', 'sliders-horizontal', 'list', 'clock', 'pencil',
   'printer', 'utensils-crossed', 'circle-slash-2', 'eye', 'store', 'loader-circle', 'circle-x',
-  'package', 'arrow-right-left', 'eye-off', 'grip-vertical', 'chevron-right', 'info',
+  'package', 'arrow-right-left', 'eye-off', 'chevron-right', 'info',
 ]
 
 // ---- icons -------------------------------------------------------------
