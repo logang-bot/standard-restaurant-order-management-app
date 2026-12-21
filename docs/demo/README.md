@@ -209,8 +209,9 @@ The orders you register from then on say «por Marcelo». Reset (Alt+Shift+R) br
 ### 3.11 Administrar: PIN and dishes (Platos)
 
 1. Tap **Administrar**. The PIN pad appears.
-   - Try a wrong PIN, for example **1 2 3 5**: the dots shake and it says «PIN incorrecto».
+   - Try a wrong PIN, for example **1 2 3 5**: the PIN card shakes, glows red for a moment and says «PIN incorrecto».
    - Enter **1234** with the keypad or the keyboard. **Borrar** (⌫) deletes a digit.
+   - With the right PIN the card glows green, shows a check and «PIN correcto. Abriendo Administrar…», and Administrar opens about 2 seconds later.
 2. **Platos** shows every dish:
    - its colour dot and description
    - its category and price
@@ -308,4 +309,4 @@ To edit afterwards (cutting mistakes, adding a title), **Clipchamp** comes with 
 
 ## 6. Checking that everything works (optional, not for recording)
 
-Open `index.html#selftest`. In a few seconds, the demo clicks through the whole script by itself and shows a panel: **SELFTEST PASSED — 88/88 ok**. Use `index.html#selftest=live` to watch it run at human speed, with animations. Press F5 without `#selftest` before showing or recording.
+Open `index.html#selftest`. In a few seconds, the demo clicks through the whole script by itself and shows a panel: **SELFTEST PASSED — 95/95 ok**. Use `index.html#selftest=live` to watch it run at human speed, with animations. Press F5 without `#selftest` before showing or recording.

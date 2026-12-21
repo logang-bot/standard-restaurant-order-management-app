@@ -142,6 +142,7 @@ window.ES = {
     pinTitle: 'PIN de encargado',
     pinBody: 'Administrar necesita el PIN de un encargado.',
     pinWrong: 'PIN incorrecto. Intente de nuevo.',
+    pinOk: 'PIN correcto. Abriendo Administrar…',
     pinDelete: 'Borrar',
     cancel: 'Cancelar',
     back: 'Volver a pedidos',

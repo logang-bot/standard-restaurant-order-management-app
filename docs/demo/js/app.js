@@ -663,15 +663,21 @@
   }
 
   // ---------------------------------------------------------------- manage
+  // Wrong PIN: the card shakes and stays red this long. Right PIN: green check this
+  // long before Administrar opens.
+  const PIN_BAD_MS = 1200
+  const PIN_OK_MS = 1800
   function openPin() {
     let pin = ''
+    let done = false
+    let badTimer = 0
     const dlg = openDialog(`
       <div class="pin">
-        <div class="lock">${ic('lock', 'lg')}</div>
+        <div class="lock" id="pinLock">${ic('lock', 'lg')}</div>
         <h2>${ES.manage.pinTitle}</h2>
         <p>${ES.manage.pinBody}</p>
         <div class="dots" id="dots">${'<span></span>'.repeat(4)}</div>
-        <div class="msg" id="pinMsg"></div>
+        <div class="msg" id="pinMsg" role="status" aria-live="polite"></div>
         <div class="keys">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="key" data-k="${n}" type="button">${n}</button>`).join('')}
           <button class="key blank" type="button" tabindex="-1" aria-hidden="true"></button>
@@ -684,19 +690,43 @@
         else if (e.key === 'Backspace') press('del')
       } })
     const dots = dlg.querySelector('#dots')
+    const msg = dlg.querySelector('#pinMsg')
     const paint = () => dots.querySelectorAll('span').forEach((s, i) => s.classList.toggle('on', i < pin.length))
+    function clearBad() { clearTimeout(badTimer); dlg.classList.remove('pin-bad') }
+    function wrong() {
+      pin = ''; paint()
+      msg.textContent = ES.manage.pinWrong
+      clearBad(); void dlg.offsetWidth // restart the shake on a second wrong PIN
+      dlg.classList.add('pin-bad')
+      badTimer = setTimeout(() => dlg.classList.remove('pin-bad'), PIN_BAD_MS)
+    }
+    function right() {
+      done = true
+      clearBad()
+      dlg.querySelectorAll('.key').forEach((b) => (b.disabled = true))
+      dlg.classList.add('pin-ok')
+      const lock = dlg.querySelector('#pinLock')
+      lock.innerHTML = ic('circle-check', 'lg')
+      msg.textContent = ES.manage.pinOk
+      // Cancel or a click outside during the pause closes the pad; then nothing opens.
+      const go = () => { if (dlg.isConnected) { closeLayer(); ui.view = 'manage'; renderHeader(); renderManage() } }
+      if (typeof lock.animate !== 'function') return go() // self-test: no pause
+      if (reduceMotion()) return void setTimeout(go, PIN_OK_MS) // same pause, no motion
+      // The check pops in, then holds; Administrar opens when the animation ends.
+      lock.animate([{ transform: 'scale(.55)' }, { transform: 'scale(1.12)', offset: 0.1 }, { transform: 'scale(1)', offset: 0.18 }, { transform: 'scale(1)' }],
+        { duration: PIN_OK_MS, easing: 'ease-out' }).finished.then(go, () => {})
+    }
     function press(k) {
+      if (done) return
       if (k === 'del') pin = pin.slice(0, -1)
       else if (pin.length < 4) pin += k
-      dlg.querySelector('#pinMsg').textContent = ''
-      dots.classList.remove('bad')
+      msg.textContent = ''
+      clearBad()
       paint()
       if (pin.length === 4) {
         const ok = D.employees.some((e) => e.role === 'manager' && e.pin === pin)
-        setTimeout(() => {
-          if (ok) { closeLayer(); ui.view = 'manage'; renderHeader(); renderManage() }
-          else { pin = ''; paint(); void dots.offsetWidth; dots.classList.add('bad'); dlg.querySelector('#pinMsg').textContent = ES.manage.pinWrong }
-        }, 160)
+        done = true // ignore keys during the short beat before the result shows
+        setTimeout(() => { done = false; if (ok) right(); else wrong() }, 160)
       }
     }
     dlg.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => press(b.dataset.k)))

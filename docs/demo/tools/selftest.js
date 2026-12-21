@@ -7,7 +7,7 @@
  *   ?selftest          run the whole script and show the results panel
  *   ?selftest=live     run the whole script at human speed with animations on (watch it)
  *   ?selftest=<stop>   run up to a state and leave it on screen for a screenshot:
- *                      bar, note, toast, dup, more, cancel, ticket, printed, pin, items, itemform,
+ *                      bar, note, toast, dup, more, cancel, ticket, printed, pin, pinwrong, items, itemform,
  *                      categories, catform, talonarios, settings, soldout, search
  * Timers up to 1 s run immediately and transitions are off, so it finishes before the
  * load event and a headless screenshot captures the end state.
@@ -136,8 +136,14 @@
     // 9. manage
     await click('#manageBtn', 'Administrar')
     at('pin')
+    for (const k of ['1', '2', '3', '5']) await click(`.key[data-k="${k}"]`, 'wrong PIN ' + k)
+    expect(!!$('.dialog.pin-bad'), 'wrong PIN: card turns red')
+    expect(/incorrecto/.test($('#pinMsg').textContent), 'wrong PIN message', $('#pinMsg').textContent)
+    expect(!$('.dots span.on'), 'wrong PIN clears the dots')
+    at('pinwrong')
+    await pause(1400)
     for (const k of ['1', '2', '3', '4']) await click(`.key[data-k="${k}"]`, 'PIN ' + k)
-    await pause(400)
+    await pause(2200) // live mode: the green check holds ~1.8 s before Administrar opens
     expect(!$('#manageView').hidden, 'manage open')
     at('items')
     await click('[data-act="new"]', 'Nuevo plato')

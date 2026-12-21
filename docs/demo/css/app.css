@@ -421,7 +421,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); out
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- PIN pad ---------- */
-.dialog.narrow { width: auto; }
+.dialog.narrow { width: auto; transition: box-shadow .3s, background-color .3s; }
+/* Wrong PIN: the card shakes and glows red for a moment. Right PIN: it glows green. */
+.dialog.pin-bad {
+  animation: pinShake .4s; background: color-mix(in srgb, var(--danger) 6%, var(--dialog-bg));
+  box-shadow: var(--sh-lg), 0 0 0 3px var(--danger), 0 0 0 10px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+.dialog.pin-ok {
+  background: color-mix(in srgb, var(--ok) 7%, var(--dialog-bg));
+  box-shadow: var(--sh-lg), 0 0 0 3px var(--ok), 0 0 0 10px color-mix(in srgb, var(--ok) 20%, transparent);
+}
+@keyframes pinShake { 15%, 55% { transform: translateX(-8px); } 35%, 75% { transform: translateX(8px); } 90% { transform: translateX(-3px); } }
+.pin-bad .dots span { border-color: var(--danger); }
+.dialog.pin-ok .lock { background: var(--ok-soft); color: var(--ok-text); }
+.pin-ok .dots span.on { background: var(--ok); border-color: var(--ok); }
+.dialog.pin-ok .msg { color: var(--ok-text); }
 .pin { width: 20rem; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: stretch; }
 .pin .lock { width: 3.5rem; height: 3.5rem; margin: 0 auto 0.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); }
 .pin h2 { justify-content: center; }
@@ -429,8 +443,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); out
 .dots { display: flex; justify-content: center; gap: 1rem; margin-bottom: 0.5rem; }
 .dots span { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--ink-3); transition: background-color .1s, border-color .1s; }
 .dots span.on { background: var(--primary); border-color: var(--primary); }
-.dots.bad { animation: nope .3s; }
-.dots.bad span { border-color: var(--danger); }
 .pin .msg { min-height: 1.5rem; color: var(--danger-text); font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
 .key {

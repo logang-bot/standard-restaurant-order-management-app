@@ -175,7 +175,7 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 
 **Do:**
 1. Tap **Administrar** in the header. The PIN pad appears.
-2. Tap **1**, **2**, **3**, **5** first, to show the wrong-PIN shake. Then tap **1 2 3 4**.
+2. Tap **1**, **2**, **3**, **5** first: the PIN card shakes and glows red for a moment. Then tap **1 2 3 4**: it turns green with a check and «PIN correcto», and Administrar opens about 2 seconds later.
 3. On the **Platos** list, point at:
    - the description under each name
    - the ★ Popular column
@@ -193,6 +193,7 @@ Don't record with `?debug` or `?selftest` in the address. Those are for checking
 > La parte de administración está protegida con el PIN del encargado. Aquí se maneja el menú: cada plato tiene su precio, su descripción, si aparece en Populares y si está disponible hoy. Cambiar un precio es así de simple. Y para agregar un plato nuevo, le pongo nombre, categoría, precio y una descripción.
 
 **Se ve:**
+- Wrong PIN: the card shakes, glows red and says «PIN incorrecto». Right PIN: green glow, a check and «PIN correcto. Abriendo Administrar…».
 - The row flashes after each save.
 - The toast «"Salteña de queso" agregado al menú» appears.
 - The list shows 36 dishes.
@@ -234,11 +235,11 @@ Then press **Alt+Shift+R** and record the same script in the other theme.
 ## Checking only (not for recording)
 
 - `index.html?debug` (or `#debug`) shows an error counter in the corner. It should stay at 0 through the whole script.
-- `index.html?selftest` runs the whole script automatically in a moment and shows a result panel. Expect "SELFTEST PASSED — 88/88 ok".
+- `index.html?selftest` runs the whole script automatically in a moment and shows a result panel. Expect "SELFTEST PASSED — 95/95 ok".
 - `index.html?selftest=live` runs it at human speed with animations on, so you can watch it.
 - `index.html?selftest=<step>` stops at a step and leaves the screen there. Use it for stills. The steps are:
   - `note`, `bar`, `toast`, `dup`, `more`, `cancel`
-  - `ticket`, `printed`, `soldout`, `search`, `pin`
+  - `ticket`, `printed`, `soldout`, `search`, `pin`, `pinwrong`
   - `items`, `itemform`, `categories`, `catform`, `talonarios`, `settings`
 - All the options also work after `#` instead of `?`.
 - With reduce-motion turned on in the system, all animations are off and every step is instant.
