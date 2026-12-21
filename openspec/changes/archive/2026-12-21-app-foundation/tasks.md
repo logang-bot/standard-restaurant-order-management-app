@@ -55,7 +55,7 @@
 
 ## 7. Cross-platform CI
 
-- [ ] 7.1 Add `.github/workflows/ci.yml` with an `ubuntu-latest` + `windows-latest` matrix: install WebKitGTK/libsoup dev packages on Ubuntu, cache cargo and npm, run `npm ci`, `npm test` and `npx tauri build --no-bundle`; verify the workflow passes on both runners for the branch
+- [x] 7.1 Add `.github/workflows/ci.yml` with an `ubuntu-latest` + `windows-latest` matrix: install WebKitGTK/libsoup dev packages on Ubuntu, cache cargo and npm, run `npm ci`, `npm test` and `npx tauri build --no-bundle`; verify the workflow passes on both runners for the branch
 
 ## 8. Developer documentation
 
@@ -67,4 +67,4 @@
 - [ ] 9.2 On Windows: run the app built by CI or locally; verify the same four checks, with the database under `%APPDATA%\bo.restaurante.pedidos`, and that no firewall prompt appears
 - [x] 9.3 Startup error path on either OS: set the database's `user_version` above the latest migration and launch; verify the Spanish "newer version" screen appears and the file is unchanged
 - [x] 9.4 Reconnection end to end: run the UI in a browser against `npm run dev:backend` with a fixed port and token, stop the dev server, then start it again with the same port and token; verify the header goes to *Sin conexión, reintentando…* and back to *Conectado* without a page reload
-- [ ] 9.5 Run `npm test` on Linux and confirm CI is green on both runners
+- [x] 9.5 Run `npm test` on Linux and confirm CI is green on both runners
