@@ -1,0 +1,80 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeSocket } from '@/test/fakeSocket'
+import App from './App'
+
+const ready = { kind: 'ready', baseUrl: 'http://127.0.0.1:4000', token: 'secret' } as const
+const createSocket = (url: string) => new FakeSocket(url)
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  FakeSocket.reset()
+  fetchMock = vi.fn().mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('App shell', () => {
+  it('shows Conectado once the event channel is open', async () => {
+    render(<App info={ready} createSocket={createSocket} />)
+    expect(screen.getByRole('heading', { name: 'Pedidos' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
+
+    act(() => FakeSocket.latest().open())
+    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
+    expect(screen.getByRole('status')).not.toHaveTextContent('Sin conexión')
+  })
+
+  it('calls the health endpoint with the token and shows the version', async () => {
+    render(<App info={ready} createSocket={createSocket} />)
+    expect(await screen.findByText('v0.1.0')).toBeInTheDocument()
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('http://127.0.0.1:4000/api/health')
+    expect(init.headers.Authorization).toBe('Bearer secret')
+  })
+
+  it('shows the lost connection and recovers without user action', async () => {
+    vi.useFakeTimers()
+    render(<App info={ready} createSocket={createSocket} />)
+    act(() => FakeSocket.latest().open())
+    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
+    const healthCallsBefore = fetchMock.mock.calls.length
+
+    act(() => FakeSocket.latest().drop())
+    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
+
+    act(() => {
+      vi.advanceTimersByTime(600)
+    })
+    act(() => FakeSocket.latest().open())
+    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
+
+    // Data is reloaded after the reconnect.
+    vi.useRealTimers()
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(healthCallsBefore))
+  })
+
+  it('shows the startup error screen instead of the shell', () => {
+    render(<App info={{ kind: 'startupError', code: 'database_too_new' }} createSocket={createSocket} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo iniciar la aplicación')
+    expect(screen.getByRole('alert')).toHaveTextContent('versión más nueva de la aplicación')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(FakeSocket.instances).toHaveLength(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows a generic startup message for an unknown code', () => {
+    render(<App info={{ kind: 'startupError', code: 'something_else' }} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Ocurrió un error inesperado al iniciar.')
+  })
+})

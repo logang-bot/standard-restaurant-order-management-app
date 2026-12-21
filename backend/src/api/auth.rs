@@ -1,0 +1,126 @@
+//! Access control: allowed browser origins and the per-launch access token.
+
+use axum::extract::{Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::middleware::Next;
+use axum::response::Response;
+use base64::Engine;
+use subtle::ConstantTimeEq;
+use tower_http::cors::{AllowOrigin, CorsLayer};
+
+use super::AppState;
+use super::error::ApiError;
+
+/// Origin of the app window on Linux (and macOS).
+pub const LINUX_APP_ORIGIN: &str = "tauri://localhost";
+/// Origin of the app window on Windows (`useHttpsScheme` is false).
+pub const WINDOWS_APP_ORIGIN: &str = "http://tauri.localhost";
+/// Origin of the Vite dev server; allowed only in development builds.
+pub const DEV_ORIGIN: &str = "http://localhost:1420";
+
+/// Path of the WebSocket endpoint, the only place a token is accepted in the
+/// query string (browsers cannot set headers on WebSocket requests).
+pub const EVENTS_PATH: &str = "/api/events";
+
+/// The browser origins allowed to call the API.
+pub fn allowed_origins(include_dev: bool) -> Vec<&'static str> {
+    let mut origins = vec![LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN];
+    if include_dev {
+        origins.push(DEV_ORIGIN);
+    }
+    origins
+}
+
+/// A new random access token: 32 bytes from the OS generator, base64url.
+pub fn generate_token() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("the OS random number generator is unavailable");
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn tokens_match(given: &str, expected: &str) -> bool {
+    given.as_bytes().ct_eq(expected.as_bytes()).into()
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+}
+
+fn query_token(request: &Request) -> Option<&str> {
+    if request.uri().path() != EVENTS_PATH {
+        return None;
+    }
+    request
+        .uri()
+        .query()?
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("token="))
+}
+
+/// Rejects disallowed origins (403) and requests without the current token
+/// (401). Requests with no `Origin` header (non-browser tools) still need the
+/// token.
+pub async fn require_origin_and_token(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    if let Some(origin) = request.headers().get(header::ORIGIN) {
+        let allowed = origin
+            .to_str()
+            .is_ok_and(|origin| state.allowed_origins.contains(&origin));
+        if !allowed {
+            return Err(ApiError::ForbiddenOrigin);
+        }
+    }
+
+    let given = bearer_token(request.headers()).or_else(|| query_token(&request));
+    match given {
+        Some(given) if tokens_match(given, &state.token) => Ok(next.run(request).await),
+        _ => Err(ApiError::Unauthorized),
+    }
+}
+
+/// CORS for the allowed origins. Outermost layer, so preflight requests and
+/// error responses carry the headers the window needs to read them.
+pub fn cors_layer(origins: &[&'static str]) -> CorsLayer {
+    let origins: Vec<HeaderValue> = origins
+        .iter()
+        .map(|origin| HeaderValue::from_static(origin))
+        .collect();
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tokens_are_random_and_long() {
+        let a = generate_token();
+        let b = generate_token();
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 43, "32 bytes in unpadded base64");
+        assert!(a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    }
+
+    #[test]
+    fn token_comparison() {
+        assert!(tokens_match("abc", "abc"));
+        assert!(!tokens_match("abd", "abc"));
+        assert!(!tokens_match("ab", "abc"));
+    }
+}

@@ -335,14 +335,14 @@ The header and footer text are set in Settings.
 └───────────────────────────────────────────────────────┘
 ```
 
-- **Tauri 2** desktop app. It uses the operating system's built-in web engine, so the install is small and memory use is low. It feels like a real app: its own window and icon, can start at boot, no browser tab to close by accident, and it can keep the laptop awake.
+- **Tauri 2** desktop app for **Linux and Windows**. It uses the operating system's built-in web engine (WebKitGTK on Linux, WebView2 on Windows), so the install is small and memory use is low. It feels like a real app: its own window and icon, can start at boot, no browser tab to close by accident, and it can keep the laptop awake.
 - **One API from day one.** The Rust backend runs a small HTTP + WebSocket server (axum). The reception window talks to it the same way the future kitchen screen will, so adding the kitchen screen means adding a page, not rebuilding the backend. On day one it listens on localhost only; LAN access is turned on with the kitchen screen.
 - **The database belongs to the backend.** The UI never runs SQL. Business rules (status transitions, duplicate check, edit-only-when-New, price snapshots) live in Rust and are unit-tested there.
 - **Live updates.** The backend pushes change events (order created, updated, status changed, menu changed) over WebSocket. The UI subscribes instead of polling.
 - **Tickets:** the Rust backend builds the ticket document and renders it: on-screen preview and on-demand PDF now, ESC/POS printing later. Never the UI, so the future kitchen device can use the same API.
 - **Frontend:** React + TypeScript + Tailwind CSS + shadcn/ui.
 - **Database:** SQLite with versioned migrations. Money stored as integer centavos.
-- **Language and currency (decided):** the UI is **Spanish only**, and all prices are in **Bolivianos (BOB)**. Amounts are formatted for Bolivia (`es-BO`): the "Bs" symbol, a comma as the decimal separator and a dot for thousands, for example *Bs 1.234,50*. The exact output of `Intl.NumberFormat('es-BO', { currency: 'BOB' })` is to be verified in the target webview. No translation framework is needed, but all UI text should still live in one place (a single strings file) so wording is easy to review and change. Dates and times use Spanish formatting (for example *hace 3 min*, *20 dic*).
+- **Language and currency (decided):** the UI is **Spanish only**, and all prices are in **Bolivianos (BOB)**. Amounts are formatted for Bolivia (`es-BO`): the "Bs" symbol, a comma as the decimal separator and a dot for thousands, for example *Bs 1.234,50*. *(Decided in `app-foundation`)* Amounts are formatted by the app's own code from integer centavos, not by `Intl.NumberFormat`, because the Linux and Windows webviews ship different locale data and would format differently. No translation framework is needed, but all UI text should still live in one place (a single strings file) so wording is easy to review and change. Dates and times use Spanish formatting (for example *hace 3 min*, *20 dic*).
 
 **Rejected alternatives**
 | Option | Why not |
@@ -411,7 +411,7 @@ To confirm with the restaurant:
 1. **Modifiers/extras** ("extra cheese +Bs 5", "no onions" as a choice rather than free text) and **allergens** on menu items.
 2. **Dine-in vs takeaway** flag on orders.
 3. **CSV/spreadsheet import** of the menu at setup.
-4. **The laptop's operating system** (Windows or Linux) and whether it has a **touchscreen**. This affects tile sizing, long-press vs right-click, and installer testing.
+4. Whether the laptop has a **touchscreen**. This affects tile sizing and long-press vs right-click. *(Decided 2026-12-20: the app supports both **Linux and Windows**, so the restaurant's operating system no longer limits the choice of laptop. Both are built and tested in CI.)*
 5. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).
 
 ## 11. Mapping to OpenSpec
@@ -419,8 +419,8 @@ To confirm with the restaurant:
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
 
 **Proposals, in order:**
-0. `app-foundation`: the skeleton with no features. Tauri 2 app with the embedded axum server, React + Tailwind + shadcn/ui, the WebSocket event channel, the migrations setup, the Spanish strings file, and the test setup.
-1. `persistence-and-backups`: database, migrations, app-data location, automatic backups, restore.
+0. `app-foundation`: the skeleton with no features. Tauri 2 app with the embedded axum server, React + Tailwind + shadcn/ui, the WebSocket event channel, the database file in the app-data folder with the migrations setup, the Spanish strings file, and the test setup.
+1. `persistence-and-backups`: automatic backups, restore, the backup warnings, and checking that the uninstaller keeps the app data. (The database location and migrations moved to `app-foundation`, since migrations need the file.)
 2. `menu-catalog`: categories and items, the Manage area for them, first-time setup.
 3. `employees-and-access`: employees, current user, manager PIN, optional PIN login and idle lock, PIN recovery code.
 4. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.

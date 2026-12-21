@@ -1,0 +1,51 @@
+# Rust
+target/
+
+# Node
+node_modules/
+dist/
+
+# Local env files
+.env
+.env.local
+.env.*.local
+
+# Editors / OS
+.DS_Store
+*.swp
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs
+*.log
+
+# Tauri generated schemas
+src-tauri/gen/
+
+# Headless dev-server data
+.dev-data/
+
+# Build outputs that should only ever live in target/ or dist/, ignored
+# anywhere in case they are copied around
+*.exe
+*.msi
+*.msix
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.pdb
+
+# Databases (never commit real or dev data)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Test coverage and TypeScript build info
+coverage/
+*.tsbuildinfo
+
+# Personal Claude Code settings
+.claude/settings.local.json

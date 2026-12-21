@@ -1,0 +1,197 @@
+//! local-database spec: location, write mode, migrations, refusal of newer
+//! databases, async access.
+
+use std::path::Path;
+
+use backend::db::{self, Db, DbError, MIGRATIONS, Migration};
+use backend::{StartupError, StartupErrorCode};
+use rusqlite::Connection;
+
+fn pragma_i64(conn: &Connection, name: &str) -> i64 {
+    conn.query_row(&format!("PRAGMA {name}"), [], |r| r.get(0)).unwrap()
+}
+
+fn table_exists(conn: &Connection, name: &str) -> bool {
+    conn.query_row(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+        [name],
+        |r| r.get::<_, i64>(0),
+    )
+    .unwrap()
+        == 1
+}
+
+fn user_version(path: &Path) -> u32 {
+    Connection::open(path)
+        .unwrap()
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap()
+}
+
+// --- 2.1 location and pragmas ---
+
+#[test]
+fn first_launch_creates_folder_and_file_in_wal_mode() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data_dir = tmp.path().join("app-data").join("bo.restaurante.pedidos");
+    assert!(!data_dir.exists());
+
+    let conn = db::open_and_migrate(&data_dir, MIGRATIONS).unwrap();
+
+    assert!(db::db_path(&data_dir).is_file());
+    let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+    assert_eq!(mode, "wal");
+    assert_eq!(pragma_i64(&conn, "synchronous"), 2, "synchronous = FULL");
+    assert_eq!(pragma_i64(&conn, "foreign_keys"), 1);
+    assert_eq!(pragma_i64(&conn, "busy_timeout"), 5000);
+}
+
+#[test]
+fn later_launch_opens_the_same_file_with_earlier_data() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+        conn.execute_batch("CREATE TABLE note (text TEXT); INSERT INTO note VALUES ('hola');")
+            .unwrap();
+    }
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    let text: String = conn.query_row("SELECT text FROM note", [], |r| r.get(0)).unwrap();
+    assert_eq!(text, "hola");
+}
+
+#[test]
+fn data_dir_with_spaces_and_accents_works() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data_dir = tmp.path().join("Users").join("José Pérez").join("datos ñandú");
+
+    let conn = db::open_and_migrate(&data_dir, MIGRATIONS).unwrap();
+    conn.execute_batch("CREATE TABLE t (x); INSERT INTO t VALUES (1);").unwrap();
+    drop(conn);
+
+    assert!(db::db_path(&data_dir).is_file());
+    let conn = db::open_and_migrate(&data_dir, MIGRATIONS).unwrap();
+    assert_eq!(conn.query_row("SELECT x FROM t", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
+
+// --- 2.2 migrations ---
+
+const LOGGED: &[Migration] = &[
+    Migration { version: 1, name: "one", sql: "CREATE TABLE log (v INTEGER); INSERT INTO log VALUES (1);" },
+    Migration { version: 2, name: "two", sql: "INSERT INTO log VALUES (2);" },
+    Migration { version: 3, name: "three", sql: "INSERT INTO log VALUES (3);" },
+];
+
+fn log_rows(conn: &Connection) -> Vec<i64> {
+    let mut stmt = conn.prepare("SELECT v FROM log ORDER BY rowid").unwrap();
+    stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn new_database_reaches_the_latest_version() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    assert_eq!(
+        db::migrations::schema_version(&conn).unwrap(),
+        db::migrations::latest_version(MIGRATIONS)
+    );
+
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), LOGGED).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 3);
+    assert_eq!(log_rows(&conn), vec![1, 2, 3]);
+}
+
+#[test]
+fn up_to_date_database_runs_no_migration() {
+    let tmp = tempfile::tempdir().unwrap();
+    drop(db::open_and_migrate(tmp.path(), LOGGED).unwrap());
+    let conn = db::open_and_migrate(tmp.path(), LOGGED).unwrap();
+    assert_eq!(log_rows(&conn), vec![1, 2, 3], "no migration ran a second time");
+}
+
+#[test]
+fn older_database_applies_only_pending_migrations_in_order() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), &LOGGED[..1]).unwrap();
+        conn.execute("INSERT INTO log VALUES (100)", []).unwrap();
+    }
+    let conn = db::open_and_migrate(tmp.path(), LOGGED).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 3);
+    assert_eq!(log_rows(&conn), vec![1, 100, 2, 3], "existing rows kept, 2 then 3 applied");
+}
+
+// --- 2.3 failed migration ---
+
+#[test]
+fn failed_migration_rolls_back_and_keeps_last_good_version() {
+    const FAILING: &[Migration] = &[
+        Migration { version: 1, name: "a", sql: "CREATE TABLE a (x);" },
+        Migration { version: 2, name: "b", sql: "CREATE TABLE b (x);" },
+        Migration {
+            version: 3,
+            name: "c",
+            sql: "CREATE TABLE c (x); INSERT INTO c VALUES (1); THIS IS NOT SQL;",
+        },
+    ];
+    let tmp = tempfile::tempdir().unwrap();
+
+    let err = db::open_and_migrate(tmp.path(), FAILING).unwrap_err();
+    assert!(matches!(err, DbError::MigrationFailed { version: 3, .. }), "{err:?}");
+    assert_eq!(StartupError::from(err).code, StartupErrorCode::MigrationFailed);
+
+    let conn = Connection::open(db::db_path(tmp.path())).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 2);
+    assert!(table_exists(&conn, "a") && table_exists(&conn, "b"));
+    assert!(!table_exists(&conn, "c"), "none of migration 3's changes remain");
+}
+
+// --- 2.4 newer database ---
+
+#[test]
+fn newer_database_is_refused_and_left_unchanged() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = db::db_path(tmp.path());
+    {
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch("CREATE TABLE future (x); INSERT INTO future VALUES (1); PRAGMA user_version = 99;")
+            .unwrap();
+    }
+    let before = std::fs::read(&path).unwrap();
+
+    let err = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap_err();
+
+    assert!(matches!(err, DbError::TooNew { found: 99, .. }), "{err:?}");
+    assert_eq!(StartupError::from(err).code, StartupErrorCode::DatabaseTooNew);
+    assert_eq!(std::fs::read(&path).unwrap(), before, "file bytes unchanged");
+    assert_eq!(user_version(&path), 99);
+}
+
+// --- 2.5 async access ---
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_async_callers_all_succeed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    conn.execute_batch("CREATE TABLE hits (n INTEGER)").unwrap();
+    let db = Db::new(conn);
+
+    let tasks: Vec<_> = (0..50)
+        .map(|n| {
+            let db = db.clone();
+            tokio::spawn(async move {
+                db.call(move |c| c.execute("INSERT INTO hits VALUES (?1)", [n])).await
+            })
+        })
+        .collect();
+    for task in tasks {
+        assert_eq!(task.await.unwrap().unwrap(), 1);
+    }
+
+    let count: i64 = db
+        .call(|c| c.query_row("SELECT count(*) FROM hits", [], |r| r.get(0)))
+        .await
+        .unwrap();
+    assert_eq!(count, 50);
+    assert_eq!(db.schema_version().await.unwrap(), db::migrations::latest_version(MIGRATIONS));
+}

@@ -7,7 +7,7 @@ Where the restaurant's data lives on the laptop and how its structure is upgrade
 ## ADDED Requirements
 
 ### Requirement: Database in the app-data folder
-The backend SHALL keep the database as a single SQLite file inside the operating system's per-user application data folder (on Windows under `%APPDATA%`, on Linux under `$XDG_DATA_HOME` or `~/.local/share`), never inside the installation folder. It SHALL create the folder and the file on first launch.
+In release builds the backend SHALL keep the database as a single SQLite file inside the operating system's per-user application data folder (on Windows under `%APPDATA%`, on Linux under `$XDG_DATA_HOME` or `~/.local/share`), never inside the installation folder. Development builds SHALL use a folder inside the project instead. The folder and file SHALL be created on first launch.
 
 #### Scenario: First launch
 - **GIVEN** the app-data folder does not exist
@@ -18,6 +18,11 @@ The backend SHALL keep the database as a single SQLite file inside the operating
 - **GIVEN** a database file from an earlier launch exists
 - **WHEN** the application starts
 - **THEN** it opens that same file, and earlier data is still there
+
+#### Scenario: Development build
+- **GIVEN** an installed release of the app with its database in the app-data folder
+- **WHEN** a development build of the app is started on the same machine
+- **THEN** it creates and uses its own database in a folder inside the project, and the installed app's database is not opened or modified
 
 #### Scenario: User folder with spaces or accents
 - **GIVEN** the user's home or profile folder name contains spaces or non-ASCII characters (for example `C:\Users\José Pérez`)

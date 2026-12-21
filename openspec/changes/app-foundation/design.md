@@ -76,7 +76,12 @@ One `ApiError` enum in the backend implements axum's `IntoResponse` and produces
 
 ### 7. Database path
 
-The Tauri host resolves `app_data_dir()` (Windows: `%APPDATA%\<identifier>`, Linux: `$XDG_DATA_HOME/<identifier>` or `~/.local/share/<identifier>`) and passes it to the backend as a `PathBuf`; the file is `<app-data>/pedidos.db`. Paths are handled only as `Path`/`PathBuf`, never as strings with hard-coded separators. The dev server takes `--data-dir`.
+In release builds the Tauri host resolves `app_data_dir()` (Windows: `%APPDATA%\<identifier>`, Linux: `$XDG_DATA_HOME/<identifier>` or `~/.local/share/<identifier>`) and passes it to the backend as a `PathBuf`; the file is `<app-data>/pedidos.db`. Paths are handled only as `Path`/`PathBuf`, never as strings with hard-coded separators.
+
+Development builds (`cfg!(debug_assertions)`) use `.dev-data/` in the project root instead, resolved at compile time from the backend crate's location (`backend::dev_data_dir()`); the headless dev server uses the same folder by default (`--data-dir` overrides it). The folder is ignored by git.
+
+- **Why:** otherwise a development run and an installed release on the same machine share one database. Running a development build with a new, unreleased migration would upgrade that database, and the installed app would then refuse it as "newer". It also keeps test data out of real data and makes resetting dev data a matter of deleting a folder.
+- **Trade-off:** development runs don't exercise the app-data path. The release-build integration check (task 9.1) and a unit test of the folder choice cover it. The webview's own cache still goes to the app-data folder; only our database and logs move.
 
 The Tauri `identifier` decides this folder, so it must be final before the first install at the restaurant; changing it later would make the app open a new, empty database. Proposed: `bo.restaurante.pedidos`.
 

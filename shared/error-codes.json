@@ -1,0 +1,4 @@
+{
+  "api": ["unauthorized", "forbidden_origin", "not_found", "bad_request", "internal"],
+  "startup": ["database_open_failed", "database_too_new", "migration_failed", "server_failed"]
+}
