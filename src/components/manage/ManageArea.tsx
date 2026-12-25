@@ -1,14 +1,15 @@
 import { ArrowLeftIcon } from 'lucide-react'
 import { BackupsScreen } from '@/components/backups/BackupsScreen'
 import { Button } from '@/components/ui/button'
+import type { RestoreRequest } from '@/lib/backups'
 import { es } from '@/strings/es'
 
 /** The manager's area, in place of the order view. Later changes add sections. */
 export function ManageArea({
-  selectBackup,
+  restore,
   onClose,
 }: {
-  selectBackup?: string
+  restore?: RestoreRequest
   onClose: () => void
 }) {
   return (
@@ -27,7 +28,7 @@ export function ManageArea({
         </Button>
       </nav>
       <main className="min-w-0 flex-1 p-8">
-        <BackupsScreen selectBackup={selectBackup} />
+        <BackupsScreen restore={restore} />
       </main>
     </div>
   )

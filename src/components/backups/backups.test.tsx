@@ -58,6 +58,35 @@ describe('Manage area', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
+  it('keeps unsaved settings when it is opened again', async () => {
+    backend.status = backupStatus({
+      warning: 'stale',
+      restoreNotice: {
+        restoredTakenAt: DEC_18.takenAt,
+        newest: { ...BEFORE_RESTORE, kind: 'before_restore' },
+      },
+    })
+    await renderScreen()
+    click('Cambiar')
+    fireEvent.change(screen.getByLabelText('Días que se guardan'), { target: { value: '90' } })
+    const days = () => screen.getByLabelText('Días que se guardan')
+
+    click('Administrar')
+    expect(days()).toHaveValue(90)
+    click(es.backups.warning.stale)
+    expect(days()).toHaveValue(90)
+    click(es.backups.notice.seeBackups)
+    expect(days()).toHaveValue(90)
+
+    // Asking for the newest backup opens its confirmation, every time.
+    for (let i = 0; i < 2; i++) {
+      click(es.backups.notice.restoreNewest)
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(days()).toHaveValue(90)
+    }
+  })
+
   it('keeps the header with the connection state', async () => {
     await renderScreen()
     act(() => FakeSocket.latest().drop())
@@ -140,6 +169,36 @@ describe('backup settings', () => {
     click('Guardar')
     expect(await screen.findByText(es.errors.backup_folder_invalid!)).toBeInTheDocument()
     expect(screen.getByLabelText('Carpeta')).toHaveValue('/no/existe')
+  })
+
+  it.each(['', '0', '1', '366', '2.5'])('refuses "%s" days without asking or saving', async (days) => {
+    await renderScreen()
+    click('Cambiar')
+    const field = screen.getByLabelText('Días que se guardan')
+    fireEvent.change(field, { target: { value: days } })
+    click('Guardar')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(backend.writes).toHaveLength(0)
+    expect(screen.getByRole('alert')).toHaveTextContent('Escriba un número entero de 2 a 365.')
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('Escriba un número entero de 2 a 365.')
+
+    fireEvent.change(field, { target: { value: '60' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('shows a folder error at the folder', async () => {
+    await renderScreen()
+    backend.refuse('PUT', '/api/backups/settings', 400, 'backup_folder_invalid')
+    click('Cambiar')
+    click('Guardar')
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Carpeta')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Carpeta')).toHaveAccessibleDescription(
+      es.errors.backup_folder_invalid!,
+    )
+    expect(screen.getByLabelText('Días que se guardan')).not.toHaveAttribute('aria-invalid', 'true')
   })
 
   it('uses the system folder picker in the desktop app', async () => {

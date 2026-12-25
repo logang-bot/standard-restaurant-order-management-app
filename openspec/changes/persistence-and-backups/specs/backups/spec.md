@@ -59,6 +59,16 @@ The Backups screen SHALL show the folder and the days to keep as read-only value
 - **WHEN** they click *Cancelar*
 - **THEN** nothing is sent to the backend and the previous values are shown read-only
 
+#### Scenario: Days that aren't valid
+- **GIVEN** a manager clicked *Cambiar*
+- **WHEN** they leave the days empty, or enter anything but a whole number from 2 to 365, and click *Guardar*
+- **THEN** the error is shown at that field, no confirmation opens and nothing is saved
+
+#### Scenario: Opening Administrar again while editing
+- **GIVEN** a manager is editing the settings
+- **WHEN** they click *Administrar*, the backup warning or a button of the restored-data notice
+- **THEN** what they typed is still there
+
 #### Scenario: Lowering the days asks first
 - **GIVEN** the days to keep is 30
 - **WHEN** a manager changes it to 10 and clicks *Guardar*

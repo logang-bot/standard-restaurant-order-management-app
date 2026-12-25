@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
 import { ApiError, errorMessage } from '@/lib/api'
-import { useBackupStatus, type BackupInfo, type BackupStatus } from '@/lib/backups'
+import { useBackupStatus, type BackupInfo, type BackupStatus, type RestoreRequest } from '@/lib/backups'
 import { formatBytes } from '@/lib/bytes'
 import { formatDateTime, formatRelative } from '@/lib/dates'
 import { es } from '@/strings/es'
@@ -62,24 +62,30 @@ function BackupRow({ backup, onRestore }: { backup: BackupInfo; onRestore: () =>
 }
 
 /** Backup settings, status, and the backups that can be restored. */
-export function BackupsScreen({ selectBackup }: { selectBackup?: string }) {
+export function BackupsScreen({ restore }: { restore?: RestoreRequest }) {
   const { status } = useBackupStatus()
   return (
     <div className="max-w-3xl space-y-6">
       <h2 className="text-2xl font-bold">{es.backups.title}</h2>
-      {status && <Loaded status={status} selectBackup={selectBackup} />}
+      {status && <Loaded status={status} request={restore} />}
     </div>
   )
 }
 
-function Loaded({ status, selectBackup }: { status: BackupStatus; selectBackup?: string }) {
+function Loaded({ status, request }: { status: BackupStatus; request?: RestoreRequest }) {
   const { api } = useConnection()
   const { setStatus, setRestoring } = useBackupStatus()
   const [backingUp, setBackingUp] = useState(false)
   const [message, setMessage] = useState<Message>()
   const [restoreError, setRestoreError] = useState<string>()
   /** Name of the backup whose confirmation is open. */
-  const [selected, setSelected] = useState(selectBackup)
+  const [selected, setSelected] = useState(request?.name)
+  const [handledRequest, setHandledRequest] = useState(request)
+  // A new request while the screen is open only opens the confirmation.
+  if (request !== handledRequest) {
+    setHandledRequest(request)
+    if (request) setSelected(request.name)
+  }
   useMinuteTick()
   const text = es.backups
   const selectedBackup = status.backups.find((backup) => backup.name === selected)

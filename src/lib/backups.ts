@@ -15,6 +15,11 @@ export interface BackupInfo {
   sourceEmpty: boolean
 }
 
+/** Asks to open the restore confirmation of a backup. Each click is a new object. */
+export interface RestoreRequest {
+  name: string
+}
+
 export interface BackupStatus {
   folder: string | null
   keepDays: number

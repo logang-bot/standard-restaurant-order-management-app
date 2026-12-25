@@ -76,6 +76,7 @@ export const es = {
     keepDays: 'Días que se guardan',
     days: (n: number) => (n === 1 ? '1 día' : `${n} días`),
     keepDaysRange: 'Un número entero de 2 a 365.',
+    keepDaysInvalid: 'Escriba un número entero de 2 a 365.',
     saved: 'Cambios guardados',
     lowerDaysTitle: '¿Guardar menos días?',
     lowerDaysText: (days: number) =>
