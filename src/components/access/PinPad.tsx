@@ -119,7 +119,7 @@ export function PinPad({
     return () => document.removeEventListener('keydown', listener)
   }, [])
 
-  const key = 'h-15 rounded-lg bg-secondary text-2xl font-bold tabular-nums hover:bg-secondary-hover'
+  const key = 'h-15 short:h-12 rounded-lg bg-secondary text-2xl font-bold tabular-nums hover:bg-secondary-hover'
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy.current && onCancel()}>
@@ -127,7 +127,9 @@ export function PinPad({
         ref={card}
         showCloseButton={false}
         className={cn(
-          'w-92 text-center transition-colors [transition-duration:600ms] sm:max-w-none',
+          'w-92 text-center transition-colors [transition-duration:600ms] short:p-4 sm:max-w-none',
+          // Only a very long name or error still needs to scroll.
+          'max-h-[calc(100vh-1rem)] overflow-x-hidden overflow-y-auto',
           red && 'bg-pin-wrong [transition-duration:150ms]',
           enter && 'bg-pin-right [transition-duration:150ms]',
         )}
@@ -148,7 +150,7 @@ export function PinPad({
         >
           <span
             aria-hidden="true"
-            className="mx-auto mb-3 flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground"
+            className="mx-auto mb-3 flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground short:hidden"
           >
             <LockIcon className="size-6" />
           </span>
@@ -175,7 +177,7 @@ export function PinPad({
               <span className="sr-only">{es.access.typed(typed)}</span>
             )}
           </p>
-          <div className="mb-3 grid grid-cols-3 gap-3">
+          <div className="mb-3 grid grid-cols-3 gap-3 short:mb-2 short:gap-2">
             {[...'1234567890'].map((digit) => (
               <Button
                 key={digit}

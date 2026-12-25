@@ -5,6 +5,13 @@
 /* Any `dark:` class follows the app's own switch (src/lib/theme.ts), never the
    operating system's setting. */
 @custom-variant dark (&:is(.dark *));
+/* Windows too short for the full PIN pad. It is taller in wide ones, where the
+   text is larger. */
+@custom-variant short {
+  @media (max-height: 690px), (min-width: 1400px) and (max-height: 770px) {
+    @slot;
+  }
+}
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;

@@ -112,6 +112,7 @@ In the installed app on Windows:
 - [ ] A wrong PIN: the card shakes, turns red for about a second and says *PIN incorrecto*. The right one: it turns green, the check draws itself, and *Administrar* opens.
 - [ ] *Administrar* → *Empleados* → *Nuevo empleado*, type a name, and don't touch anything for 5 minutes: the pad covers it. After the PIN, the name is still there.
 - [ ] Again, but put the PC to sleep for more than 5 minutes: on waking, the first click or key only shows the pad.
+- [ ] Make the window as short as it goes: the whole pad is in view, from its title to *Olvidé mi PIN*, without the padlock. The same at 125% scale (Settings → System → Display) on a 1366×768 screen.
 - [ ] In a PIN field of the employee form, Windows doesn't offer to save the PIN as a password.
 - [ ] *Ajustes*: turn on *Pedir PIN para usar la aplicación* and a lock after 1 minute, and save. After a minute without use the app asks who is working, and then for that person's PIN.
 - [ ] With Narrator, the pad says how many digits are typed and whether the PIN was right, and never says the digits.
@@ -138,7 +139,6 @@ Found by the design audit of `visual-theme` (2026-12-25). They were there before
 
 Found while finishing `employees-and-access` (2026-12-25):
 
-- [ ] **The PIN pad doesn't fit the smallest window.** It is about 660px tall and the window can be made 600px tall, so its top and *Olvidé mi PIN* would be cut off. It fits at 1366×768. Suggested: a more compact pad in short windows.
 - [ ] **A recovery code left on screen stays there** when *Administrar* or the app locks, partly visible behind the pad. Hiding it could lose a code nobody has written down. Decide whether that is acceptable.
 - [ ] Optional: run `/design-audit` on the new screens. Only the automatic lint has reviewed them.
 
