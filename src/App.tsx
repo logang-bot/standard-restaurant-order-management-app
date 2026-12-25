@@ -46,7 +46,7 @@ function Shell() {
         if (!cancelled) setVersion(health.appVersion)
       })
       .catch(() => {
-        // The connection indicator already shows the backend is unreachable.
+        // The header already shows the backend is unreachable.
       })
     return () => {
       cancelled = true

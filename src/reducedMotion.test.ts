@@ -16,8 +16,7 @@ describe('reduced motion', () => {
     expect(block).toMatch(/transition:\s*none !important/)
   })
 
-  it('the connection indicator only transitions when motion is allowed', () => {
-    expect(headerSource).toContain('motion-safe:transition-colors')
-    expect(headerSource).not.toMatch(/(?<!motion-safe:)\btransition-colors\b/)
+  it('the header only animates when motion is allowed', () => {
+    expect(headerSource).not.toMatch(/(?<!motion-safe:)\b(?:transition|animate)-/)
   })
 })

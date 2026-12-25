@@ -29,7 +29,7 @@ Last updated: 2026-12-25.
 Install and start:
 
 - [ ] The installer works offline and without administrator rights.
-- [ ] The header shows *Conectado*.
+- [ ] The header doesn't show *Sin conexión, reintentando…*.
 - [ ] The database is in `%APPDATA%\bo.restaurante.pedidos\`.
 - [ ] Opening the app a second time focuses the open window.
 - [ ] No firewall prompt appears.

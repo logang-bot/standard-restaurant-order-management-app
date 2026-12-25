@@ -62,8 +62,8 @@ Text SHALL have a contrast of at least 4.5:1 against its background, including s
 - **THEN** its contrast is at least 4.5:1
 
 #### Scenario: Connection lost
-- **WHEN** the connection indicator changes color because the connection dropped
-- **THEN** its text also changes, to *Sin conexión, reintentando…*
+- **WHEN** the connection to the backend drops
+- **THEN** the header shows it in the warning color and with the text *Sin conexión, reintentando…*
 
 ### Requirement: Visible keyboard focus
 The control that has keyboard focus SHALL show a ring with a contrast of at least 3:1 against the surface around it.
@@ -106,3 +106,32 @@ The webview's shortcuts for reload, find, print, save, view source and zoom SHAL
 #### Scenario: Editing text
 - **WHEN** the user presses Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X or Ctrl+Z in a text field
 - **THEN** the shortcut works as usual
+
+## MODIFIED Requirements
+
+### Requirement: Supported platforms
+The application SHALL install and run on Linux and on Windows with the same behavior. No requirement in this or later changes may depend on features available on only one of the two, unless that change states a platform-specific alternative.
+
+#### Scenario: Launch on Linux
+- **WHEN** the application is launched on a supported Linux desktop
+- **THEN** its window opens and the header shows no connection warning
+
+#### Scenario: Launch on Windows
+- **WHEN** the application is launched on a supported Windows desktop
+- **THEN** its window opens and the header shows no connection warning
+
+### Requirement: Connection indicator in the header
+The shell SHALL show a header with the application name. When the live event channel has closed or could not connect, the header SHALL show *Sin conexión, reintentando…* until it connects. While the channel is connected, or connecting for the first time after the start, the header SHALL show nothing about the connection.
+
+#### Scenario: Connected
+- **WHEN** the live event channel is open
+- **THEN** the header shows nothing about the connection
+
+#### Scenario: Starting
+- **WHEN** the application has just opened and the live event channel is still connecting
+- **THEN** the header doesn't flash the connection warning
+
+#### Scenario: Connection lost and recovered
+- **GIVEN** the live event channel is open
+- **WHEN** it closes unexpectedly
+- **THEN** the header shows *Sin conexión, reintentando…* until the channel reconnects, and then the warning disappears without the user doing anything

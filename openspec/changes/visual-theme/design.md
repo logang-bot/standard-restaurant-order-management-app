@@ -41,8 +41,8 @@ Next to the shadcn variables, and mapped in `@theme inline`:
 | `--destructive-foreground` | text on destructive buttons |
 | `--overlay` | the backdrop behind dialogs |
 | `--destructive-text` | error messages (`#b02a25`, 6.0:1 on the background) |
-| `--warning`, `--warning-soft`, `--warning-text` | backup warning, restored-data notice, connection dot |
-| `--success`, `--success-text` | connection dot, *Cambios guardados* and similar |
+| `--warning`, `--warning-soft`, `--warning-text` | backup warning, restored-data notice, lost-connection text |
+| `--success`, `--success-text` | *Cambios guardados* and similar |
 | `--status-{new,preparing,ready,delivered,cancelled}-{bg,text,dot}` | `order-queue`, `talonarios` |
 | `--shadow-sm`, `--shadow-md`, `--shadow-lg` | cards and dialogs |
 

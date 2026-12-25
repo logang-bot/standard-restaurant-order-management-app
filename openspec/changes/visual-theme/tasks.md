@@ -19,6 +19,7 @@
 - [x] 3.2 Restyle `ManageArea`, `BackupsScreen` and `BackupSettings` (selected section, tags, error and success messages, dates and sizes with `tabular-nums`); verify the existing Backups tests pass
 - [x] 3.3 Restyle `RestoreNotice`, `RestoringScreen` and `StartupError`; verify their existing tests pass
 - [x] 3.4 Add a test that fails when a component uses a Tailwind palette class or a hex colour instead of a theme name; verify it fails with `bg-amber-50` put back in `RestoreNotice` and passes without it
+- [x] 3.5 Show the connection in the header only when it is lost; verify with tests that nothing is shown while starting or connected, and that the warning appears when the connection drops or the first one fails, and goes away on reconnecting
 
 ## 4. Desktop behaviour
 

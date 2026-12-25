@@ -71,7 +71,7 @@ export function useLiveBackupStatus(
         if (request === latest.current) setStatusState(next)
       })
       .catch(() => {
-        // Keeps the last status; the connection indicator shows the problem.
+        // Keeps the last status; the header shows the problem.
       })
   }, [api])
 

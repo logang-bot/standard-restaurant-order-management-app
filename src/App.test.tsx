@@ -25,14 +25,19 @@ afterEach(() => {
 })
 
 describe('App shell', () => {
-  it('shows Conectado once the event channel is open', async () => {
+  it('says nothing about the connection while starting and while it works', async () => {
     render(<App info={ready} createSocket={createSocket} />)
     expect(screen.getByRole('heading', { name: 'Pedidos' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
-    expect(screen.getByRole('status')).not.toHaveTextContent('Sin conexión')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says so when the first connection fails', () => {
+    render(<App info={ready} createSocket={createSocket} />)
+    act(() => FakeSocket.latest().drop())
+    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
   })
 
   it('calls the health endpoint with the token and shows the version', async () => {
@@ -47,7 +52,7 @@ describe('App shell', () => {
     vi.useFakeTimers()
     render(<App info={ready} createSocket={createSocket} />)
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     const healthCallsBefore = fetchMock.mock.calls.length
 
     act(() => FakeSocket.latest().drop())
@@ -57,7 +62,7 @@ describe('App shell', () => {
       vi.advanceTimersByTime(600)
     })
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toHaveTextContent('Conectado')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     // Data is reloaded after the reconnect.
     vi.useRealTimers()

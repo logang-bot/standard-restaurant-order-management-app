@@ -7,8 +7,7 @@ export const es = {
   versionLabel: (version: string) => `v${version}`,
 
   connection: {
-    connected: 'Conectado',
-    reconnecting: 'Sin conexión, reintentando…',
+    lost: 'Sin conexión, reintentando…',
   },
 
   theme: {

@@ -21,6 +21,7 @@ The tokens and their meaning are in the design brief, `DESIGN.md`.
 - **Larger text and controls.** Body text and buttons are at least 16px, and everything scales up slightly on a larger window (16px at 1366 wide, 18px at 1920).
 - **Corners, shadows and keyboard focus** follow the brief. The focus ring is solid, so it can be seen on every surface.
 - **Existing screens are brought in line:** header, backup warning, restored-data notice, Administrar, Copias de seguridad and its dialogs, *Restaurando…*, and the startup error.
+- **The connection is only mentioned when it is lost.** The permanent *Conectado* could be read as "there is internet", but it meant the app's own backend.
 - **Desktop behaviour:** outside text fields there is no browser menu and no text selection. The browser's find, print, save, zoom and reload shortcuts do nothing.
 - **`DESIGN.md` describes only Nítido**, light and dark. The demo keeps the other themes as a record.
 
@@ -47,11 +48,12 @@ None.
 
 ### Modified Capabilities
 
-- `app-shell`: adds requirements for the app's look (offline font, readable text, contrast, visible keyboard focus), for switching between light and dark, and for behaving like a desktop app (no browser menu, text selection or browser shortcuts).
+- `app-shell`: adds requirements for the app's look (offline font, readable text, contrast, visible keyboard focus), for switching between light and dark, and for behaving like a desktop app (no browser menu, text selection or browser shortcuts). The connection indicator is shown only when the connection is lost.
+- `live-events`: the reconnection scenario no longer mentions *Conectado*.
 
 ## Impact
 
-- **Frontend:** `src/index.css`, `src/main.tsx`, the components in `src/components/ui/`, and the existing screens' styles. New `src/lib/theme.ts` and `ThemeToggle.tsx`. The only new Spanish texts are the switch's labels.
+- **Frontend:** `src/index.css`, `src/main.tsx`, the components in `src/components/ui/`, and the existing screens' styles. New `src/lib/theme.ts` and `ThemeToggle.tsx`. The only new Spanish texts are the switch's labels; *Conectado* is removed.
 - **New dependency:** `@fontsource-variable/inter` (OFL-1.1). It adds the font files to the installer.
 - **Docs:** `DESIGN.md`, `README.md` if it mentions the look or shortcuts.
 - **Other changes:** `persistence-and-backups` is still open and also adds to `app-shell`. The two add different requirements, so they can be archived in either order.
