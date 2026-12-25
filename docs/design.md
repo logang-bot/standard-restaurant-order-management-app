@@ -58,8 +58,31 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
   - *(Builder call)* When PIN login is turned on, an employee who has no PIN yet is asked to create one the first time they tap their name. A manager can reset anyone's PIN from Employees.
   - *(Builder call)* When PIN login is on, an extra setting **"Lock after N minutes idle"** (off by default) returns to the name list after inactivity, so an unattended laptop isn't left open. The order draft in progress is kept.
   - *(Builder call)* After 5 wrong PINs in a row, that name is locked for 30 seconds.
-- **Manage always needs a manager PIN,** whatever the setting and even if a manager is the current user, so the area can't be left open by accident.
+- **Manage always needs a manager PIN,** whatever the setting and even if a manager is the current user, so the area can't be left open by accident. The one exception is the PIN-free mode ([§3.1](#31-pin-free-mode)).
   - **It also locks after 5 minutes without use (decided 2026-12-25),** with PIN login on or off. The PIN pad covers it, and what was half-typed is still there after the PIN. There is no lock, and no PIN is asked for, until the first manager exists.
+
+### 3.1 PIN-free mode
+*(Proposed 2026-12-25, to confirm when `pin-free-mode` is proposed.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance.
+
+**While it is on**
+- Manage opens without a PIN and doesn't lock after 5 minutes. Anyone can change the menu, prices, employee names, backup settings and the other settings.
+- *(Builder call)* The app still asks who is working, without a PIN, so orders and status changes keep a name.
+- **Idle:** after N minutes without use, the content of the screen is hidden. Any key or click shows it again as it was, with the same current user. *(Builder call)* That first key or click does nothing else. This only hides the screen, it doesn't protect it.
+- *(Builder call)* "Require PIN to use the app" can't be on at the same time.
+
+**What still needs a manager PIN.** Otherwise anyone could give themselves a manager's PIN, and the mode would no longer be the managers' to control:
+- Setting, changing or removing anyone's PIN, receptionists included.
+- Creating a manager, making someone a manager, or deactivating or demoting one.
+- Generating a new recovery code.
+- Turning this mode or "Require PIN to use the app" on or off.
+- *(Builder call)* Restoring a backup, because it replaces every PIN with the ones from that date.
+
+**Turning it on or off** is done in Manage → Settings. Both ways, a dialog first explains clearly what will change, and then asks for a manager PIN. Draft of the text for turning it on:
+
+> **¿Usar la aplicación sin PIN?**
+> Cualquier persona frente a esta laptop podrá cambiar el menú, los precios, los nombres de los empleados y los ajustes.
+> Cuando nadie la use, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.
+> Los PIN, los encargados y restaurar copias de seguridad seguirán necesitando el PIN de un encargado, igual que desactivar este modo.
 
 ## 4. Domain entities
 
@@ -144,7 +167,7 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 
@@ -222,7 +245,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
 ### 5.5 Manage area (items, categories, employees, backups, settings)
-- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3). It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
+- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3, and §3.1 for the PIN-free mode). It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
 - **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out. Hidden items stay in the list with an *Oculto* tag, and a filter shows or leaves them out.
 - **Categories:** create, rename, recolor, reorder, hide. A category with visible items can't be hidden until its items are moved or hidden.
 - **Reordering** categories and items is done by dragging a handle, and also works with the keyboard. It saves on drop.
@@ -233,6 +256,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - Duplicate-check window.
   - Queue order: Ready first (default) or New first. See §5.3.
   - **Require PIN to use the app**, and the idle lock.
+  - **PIN-free mode**, and the minutes until it hides the screen (see §3.1).
   - **Generate a new recovery code** (see §4).
   - Number of backups to keep.
   - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
@@ -435,9 +459,10 @@ To confirm with the restaurant:
 3. `menu-catalog`: categories and items, and the Manage area for them.
 4. `employees-and-access`: employees, current user, manager PIN and its 5-minute lock, optional PIN login and idle lock, PIN recovery code and generating a new one.
 5. `first-time-setup`: start fresh or restore a copy, restaurant name, backup folder, first manager. It follows `employees-and-access` because it creates the first manager and their PIN.
-6. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
-7. `order-queue`: statuses, recent orders list, cancel, search.
-8. *(later)* `kitchen-display`.
+6. `pin-free-mode`: everyone can use the whole app without a PIN, except for what §3.1 lists. It follows `first-time-setup` because both change the same access rules, so that one is archived first.
+7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
+8. `order-queue`: statuses, recent orders list, cancel, search.
+9. *(later)* `kitchen-display`.
 
 **Talonarios:**
 - The daily number (which is also the talonario number) is assigned in `order-registration`.
