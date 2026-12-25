@@ -3,15 +3,19 @@
 //! headless.
 
 pub mod api;
+pub mod backup;
 pub mod db;
 pub mod events;
 pub mod logging;
+pub mod settings;
 pub mod startup;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
+pub use backup::Restart;
 pub use startup::{StartupError, StartupErrorCode};
 
 /// The application version reported by the health endpoint.
@@ -44,6 +48,17 @@ pub struct Config {
     pub event_capacity: usize,
     /// How often the event channel pings each client.
     pub ping_interval: Duration,
+    /// Start of every backup's file name; differs in development builds so
+    /// they never touch the installed app's backups.
+    pub backup_prefix: &'static str,
+    /// Time from startup to the first check for a due backup.
+    pub first_backup_check: Duration,
+    /// Time between later checks.
+    pub backup_check_interval: Duration,
+    /// Restarts the app, to finish a restore.
+    pub restart: backup::Restart,
+    /// Copies a file to or from the backup folder.
+    pub copy_file: backup::CopyFile,
 }
 
 impl Config {
@@ -57,6 +72,15 @@ impl Config {
             allow_dev_origin: cfg!(debug_assertions),
             event_capacity: events::DEFAULT_CAPACITY,
             ping_interval: Duration::from_secs(20),
+            backup_prefix: if cfg!(debug_assertions) {
+                backup::names::DEV_PREFIX
+            } else {
+                backup::names::RELEASE_PREFIX
+            },
+            first_backup_check: Duration::from_secs(60),
+            backup_check_interval: Duration::from_secs(60 * 60),
+            restart: backup::Restart::default(),
+            copy_file: backup::CopyFile::default(),
         }
     }
 }
@@ -70,12 +94,19 @@ pub struct Running {
     pub token: String,
     pub db: db::Db,
     pub events: events::EventBus,
+    pub backups: backup::Backups,
 }
 
 impl Running {
     /// Base URL of the API, e.g. `http://127.0.0.1:40123`.
     pub fn base_url(&self) -> String {
         format!("http://{}", self.addr)
+    }
+
+    /// Takes the backup at close. Returns within `limit`, whatever the
+    /// backup folder does.
+    pub async fn backup_on_exit(&self, limit: Duration) {
+        self.backups.backup_on_exit(limit).await;
     }
 }
 
@@ -96,8 +127,17 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
 
     let token = config.token.unwrap_or_else(api::auth::generate_token);
     let events = events::EventBus::new(config.event_capacity);
+    let backups = backup::Backups::new(backup::Options {
+        db: db.clone(),
+        events: events.clone(),
+        data_dir: Arc::from(config.data_dir),
+        prefix: config.backup_prefix,
+        restart: config.restart,
+        copy_file: config.copy_file,
+    });
     let state = api::AppState {
         db: db.clone(),
+        backups: backups.clone(),
         token: token.clone(),
         allowed_origins: api::auth::allowed_origins(config.allow_dev_origin),
         events: events.clone(),
@@ -119,6 +159,11 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
             tracing::error!(error = %err, "API server stopped");
         }
     });
+    tokio::spawn(backup::scheduler::run(
+        backups.clone(),
+        config.first_backup_check,
+        config.backup_check_interval,
+    ));
     tracing::info!(%addr, "backend started");
 
     Ok(Running {
@@ -126,6 +171,7 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
         token,
         db,
         events,
+        backups,
     })
 }
 

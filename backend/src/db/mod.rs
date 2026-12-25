@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
+use crate::backup::restore;
+
 pub use migrations::{MIGRATIONS, Migration};
 
 /// File name of the database inside the data directory.
@@ -29,6 +31,10 @@ pub enum DbError {
     },
     #[error("database query failed: {0}")]
     Query(#[from] rusqlite::Error),
+    #[error("could not finish a pending restore: {0}")]
+    Restore(#[source] std::io::Error),
+    #[error("the database is closed; the app is about to restart")]
+    Closed,
     #[error("database task did not complete: {0}")]
     Task(String),
 }
@@ -39,7 +45,8 @@ pub fn db_path(data_dir: &Path) -> PathBuf {
 }
 
 /// Opens (creating if needed) the database in `data_dir` and brings its schema
-/// up to date with `migrations`.
+/// up to date with `migrations`. A restore staged before the restart replaces
+/// the database first.
 ///
 /// A database newer than `migrations` is refused before anything is written
 /// to it.
@@ -48,6 +55,7 @@ pub fn open_and_migrate(data_dir: &Path, migrations: &[Migration]) -> Result<Con
         path: data_dir.to_path_buf(),
         source,
     })?;
+    restore::apply_pending_restore(data_dir).map_err(DbError::Restore)?;
     let mut conn = Connection::open(db_path(data_dir)).map_err(DbError::Open)?;
     conn.busy_timeout(std::time::Duration::from_secs(5))
         .map_err(DbError::Open)?;
@@ -55,6 +63,7 @@ pub fn open_and_migrate(data_dir: &Path, migrations: &[Migration]) -> Result<Con
     migrations::ensure_not_too_new(&conn, migrations)?;
     apply_pragmas(&conn).map_err(DbError::Open)?;
     migrations::migrate(&mut conn, migrations)?;
+    restore::finish_restore(&mut conn, data_dir)?;
     Ok(conn)
 }
 
@@ -74,13 +83,14 @@ fn apply_pragmas(conn: &Connection) -> rusqlite::Result<()> {
 /// keeps things simple and avoids `SQLITE_BUSY`.
 #[derive(Clone)]
 pub struct Db {
-    conn: Arc<Mutex<Connection>>,
+    /// `None` once closed for a restore.
+    conn: Arc<Mutex<Option<Connection>>>,
 }
 
 impl Db {
     pub fn new(conn: Connection) -> Self {
         Self {
-            conn: Arc::new(Mutex::new(conn)),
+            conn: Arc::new(Mutex::new(Some(conn))),
         }
     }
 
@@ -90,13 +100,29 @@ impl Db {
         T: Send + 'static,
         F: FnOnce(&mut Connection) -> rusqlite::Result<T> + Send + 'static,
     {
-        let conn = Arc::clone(&self.conn);
-        tokio::task::spawn_blocking(move || {
-            let mut guard = conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            f(&mut guard).map_err(DbError::Query)
+        let db = self.clone();
+        tokio::task::spawn_blocking(move || db.call_blocking(f))
+            .await
+            .map_err(|e| DbError::Task(e.to_string()))?
+    }
+
+    /// Like [`Db::call`], for code already on a blocking thread.
+    pub(crate) fn call_blocking<T>(
+        &self,
+        f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, DbError> {
+        self.lock_blocking(|slot| match slot {
+            Some(conn) => f(conn).map_err(DbError::Query),
+            None => Err(DbError::Closed),
         })
-        .await
-        .map_err(|e| DbError::Task(e.to_string()))?
+    }
+
+    /// Runs `f` holding the database lock. Taking the connection out of the
+    /// slot closes the database: every later call fails with
+    /// [`DbError::Closed`].
+    pub(crate) fn lock_blocking<T>(&self, f: impl FnOnce(&mut Option<Connection>) -> T) -> T {
+        let mut guard = self.conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        f(&mut guard)
     }
 
     /// The database's current schema version.

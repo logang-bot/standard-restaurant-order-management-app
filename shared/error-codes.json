@@ -1,4 +1,6 @@
 {
-  "api": ["unauthorized", "forbidden_origin", "not_found", "bad_request", "internal"],
+  "api": ["unauthorized", "forbidden_origin", "not_found", "bad_request", "internal",
+    "backup_folder_invalid", "backup_folder_unavailable", "backup_in_progress", "backup_failed",
+    "backup_not_found", "backup_invalid", "backup_too_new", "restore_failed"],
   "startup": ["database_open_failed", "database_too_new", "migration_failed", "server_failed"]
 }

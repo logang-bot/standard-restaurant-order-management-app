@@ -5,11 +5,15 @@
 //! it the backend's address and access token (or the startup error code).
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde_json::json;
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const MAIN_WINDOW: &str = "main";
+
+/// Closing never waits longer than this for the backup at close.
+const CLOSE_BACKUP_LIMIT: Duration = Duration::from_secs(15);
 
 /// Keeps the log writer alive for the life of the app.
 struct LogGuard(#[allow(dead_code)] Option<backend::logging::LogGuard>);
@@ -53,7 +57,12 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(LogGuard(log_guard));
     tracing::info!(data_dir = %data_dir.display(), "starting");
 
-    let started = tauri::async_runtime::block_on(backend::start(backend::Config::new(&data_dir)));
+    let handle = app.handle().clone();
+    let config = backend::Config {
+        restart: backend::Restart::new(move || handle.request_restart()),
+        ..backend::Config::new(&data_dir)
+    };
+    let started = tauri::async_runtime::block_on(backend::start(config));
     let backend_info = match started {
         Ok(running) => {
             let info = json!({ "baseUrl": running.base_url(), "token": running.token });
@@ -84,9 +93,19 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             focus_main_window(app);
         }))
+        .plugin(tauri_plugin_dialog::init())
         .setup(setup)
-        .run(tauri::generate_context!())
-        .expect("error while running the application");
+        .build(tauri::generate_context!())
+        .expect("error while building the application")
+        .run(|app, event| {
+            // Also fires for the restart of a restore, when the database is
+            // already closed and no backup is taken.
+            if let RunEvent::ExitRequested { .. } = event
+                && let Some(running) = app.try_state::<backend::Running>()
+            {
+                tauri::async_runtime::block_on(running.backup_on_exit(CLOSE_BACKUP_LIMIT));
+            }
+        });
 }
 
 #[cfg(test)]

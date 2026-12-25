@@ -195,3 +195,28 @@ async fn concurrent_async_callers_all_succeed() {
     assert_eq!(count, 50);
     assert_eq!(db.schema_version().await.unwrap(), db::migrations::latest_version(MIGRATIONS));
 }
+
+// --- persistence-and-backups 1.1: settings table ---
+
+#[test]
+fn new_database_has_the_settings_table_at_version_2() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..2]).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 2);
+    assert!(table_exists(&conn, "settings"));
+}
+
+#[test]
+fn version_1_database_gains_settings_and_keeps_its_data() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..1]).unwrap();
+        conn.execute_batch("CREATE TABLE note (text TEXT); INSERT INTO note VALUES ('hola');")
+            .unwrap();
+    }
+    let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..2]).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 2);
+    assert!(table_exists(&conn, "settings"));
+    let text: String = conn.query_row("SELECT text FROM note", [], |r| r.get(0)).unwrap();
+    assert_eq!(text, "hola");
+}

@@ -1,0 +1,160 @@
+//! Helpers shared by the backup tests.
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use backend::backup::names::RELEASE_PREFIX;
+use backend::db::{self, Db, MIGRATIONS};
+use backend::settings::{self, CopyDetails, CopyKind};
+use backend::{Config, Restart, Running, start};
+use chrono::{DateTime, Utc};
+use rusqlite::Connection;
+
+pub fn at(text: &str) -> DateTime<Utc> {
+    text.parse().unwrap()
+}
+
+/// A data folder and a backup folder, and the configuration to start the
+/// backend on them.
+pub struct World {
+    tmp: tempfile::TempDir,
+    pub restarts: Arc<AtomicUsize>,
+}
+
+impl World {
+    pub fn new() -> Self {
+        let world = Self {
+            tmp: tempfile::tempdir().unwrap(),
+            restarts: Arc::default(),
+        };
+        std::fs::create_dir(world.folder()).unwrap();
+        world
+    }
+
+    pub fn data_dir(&self) -> PathBuf {
+        self.tmp.path().join("data")
+    }
+
+    pub fn folder(&self) -> PathBuf {
+        self.tmp.path().join("Copias José")
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.tmp.path().join(name)
+    }
+
+    /// Like the installed app, but restarts are only counted and the
+    /// scheduler stays out of the way.
+    pub fn config(&self) -> Config {
+        let restarts = Arc::clone(&self.restarts);
+        Config {
+            backup_prefix: RELEASE_PREFIX,
+            first_backup_check: Duration::from_secs(3600),
+            restart: Restart::new(move || {
+                restarts.fetch_add(1, Ordering::SeqCst);
+            }),
+            ..Config::new(self.data_dir())
+        }
+    }
+
+    pub async fn start(&self) -> Running {
+        start(self.config()).await.unwrap()
+    }
+
+    /// Starts with the backup folder already set.
+    pub async fn start_configured(&self) -> Running {
+        let running = self.start().await;
+        running.backups.save_settings(self.folder(), 30).await.unwrap();
+        running
+    }
+
+    pub fn restart_count(&self) -> usize {
+        self.restarts.load(Ordering::SeqCst)
+    }
+
+    pub async fn wait_for_restart(&self, count: usize) {
+        wait_until("the restart callback", || self.restart_count() >= count).await;
+        assert_eq!(self.restart_count(), count);
+    }
+
+    /// Every file name in the backup folder, sorted.
+    pub fn files(&self) -> Vec<String> {
+        files_in(&self.folder())
+    }
+
+    /// Writes a backup file holding `orders`.
+    pub fn put_backup(&self, name: &str, taken_at: &str, kind: CopyKind, orders: &[i64]) {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+        insert_orders(&conn, orders);
+        settings::set_copy_details(
+            &conn,
+            &CopyDetails {
+                taken_at: at(taken_at),
+                kind,
+                restoring_taken_at: None,
+                source_empty: orders.is_empty(),
+            },
+        )
+        .unwrap();
+        close_as_single_file(conn);
+        std::fs::copy(db::db_path(tmp.path()), self.folder().join(name)).unwrap();
+    }
+}
+
+pub fn files_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn close_as_single_file(conn: Connection) {
+    conn.query_row("PRAGMA journal_mode = DELETE", [], |_| Ok(())).unwrap();
+    conn.close().unwrap();
+}
+
+/// Stand-in for restaurant data until domain tables exist.
+pub fn insert_orders(conn: &Connection, orders: &[i64]) {
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS orders (n INTEGER)").unwrap();
+    for n in orders {
+        conn.execute("INSERT INTO orders VALUES (?1)", [n]).unwrap();
+    }
+}
+
+pub fn orders(conn: &Connection) -> Vec<i64> {
+    conn.prepare("SELECT n FROM orders ORDER BY rowid")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+pub async fn add_orders(db: &Db, new: &'static [i64]) {
+    db.call(move |conn| {
+        insert_orders(conn, new);
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
+pub async fn live_orders(db: &Db) -> Vec<i64> {
+    db.call(|conn| Ok(orders(conn))).await.unwrap()
+}
+
+pub async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
+    for _ in 0..200 {
+        if condition() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("timed out waiting for {what}");
+}

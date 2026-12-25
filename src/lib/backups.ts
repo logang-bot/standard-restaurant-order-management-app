@@ -1,0 +1,107 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import type { Api } from './api'
+import type { EventClient } from './events'
+
+/** Shapes of `/api/backups` (see backend/src/backup/status.rs). */
+export type BackupKind = 'regular' | 'before_restore'
+
+export interface BackupInfo {
+  name: string
+  takenAt: string
+  sizeBytes: number
+  /** `null` when the file's details can't be read. */
+  kind: BackupKind | null
+  restoringTakenAt: string | null
+  sourceEmpty: boolean
+}
+
+export interface BackupStatus {
+  folder: string | null
+  keepDays: number
+  lastSuccessAt: string | null
+  lastError: { at: string; code: string } | null
+  warning: 'none' | 'no_folder' | 'stale'
+  folderReachable: boolean
+  restoreNotice: {
+    restoredTakenAt: string
+    newest: { name: string; takenAt: string; kind: BackupKind } | null
+  } | null
+  backups: BackupInfo[]
+}
+
+const STATUS_CHANGED = 'backups.status_changed'
+const RESTORING = 'backups.restoring'
+
+export interface BackupStatusValue {
+  /** `undefined` until the first load. */
+  status: BackupStatus | undefined
+  /** Shows a status an API call just returned. */
+  setStatus: (status: BackupStatus) => void
+  /** A restore was confirmed and the app is about to restart. */
+  restoring: boolean
+  setRestoring: (restoring: boolean) => void
+}
+
+/** Loads the status and keeps it current. Used once, by the provider. */
+export function useLiveBackupStatus(
+  api: Api,
+  client: EventClient,
+  reloadCount: number,
+): BackupStatusValue {
+  const [status, setStatusState] = useState<BackupStatus>()
+  const [restoring, setRestoring] = useState(false)
+  // Answers to requests older than the newest known status are dropped.
+  const latest = useRef(0)
+
+  const setStatus = useCallback((next: BackupStatus) => {
+    latest.current += 1
+    setStatusState(next)
+  }, [])
+
+  const load = useCallback(() => {
+    const request = ++latest.current
+    api
+      .get<BackupStatus>('/api/backups')
+      .then((next) => {
+        if (request === latest.current) setStatusState(next)
+      })
+      .catch(() => {
+        // Keeps the last status; the connection indicator shows the problem.
+      })
+  }, [api])
+
+  useEffect(() => {
+    load()
+    return () => {
+      latest.current += 1
+    }
+  }, [load, reloadCount])
+
+  useEffect(
+    () =>
+      client.onEvent((event) => {
+        if (event.type === STATUS_CHANGED) {
+          // Everything but the list, which has to be loaded.
+          const changes = event.data as unknown as Omit<BackupStatus, 'backups'>
+          setStatusState((current) => ({ ...changes, backups: current?.backups ?? [] }))
+          load()
+        }
+        if (event.type === RESTORING) setRestoring(true)
+      }),
+    [client, load],
+  )
+
+  // Reconnected: in a browser, the page outlives the backend's restart.
+  useEffect(() => client.onReloadNeeded(() => setRestoring(false)), [client])
+
+  return { status, setStatus, restoring, setRestoring }
+}
+
+export const BackupStatusContext = createContext<BackupStatusValue | null>(null)
+
+/** The backup status shared by the header, the notice and the screen. */
+export function useBackupStatus(): BackupStatusValue {
+  const value = useContext(BackupStatusContext)
+  if (!value) throw new Error('useBackupStatus must be used inside BackupStatusProvider')
+  return value
+}

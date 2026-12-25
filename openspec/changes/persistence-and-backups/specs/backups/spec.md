@@ -245,6 +245,14 @@ The backup just written SHALL never be deleted. Only listed backups SHALL be cou
 - **WHEN** a backup succeeds
 - **THEN** the backup just written is kept even though it appears older than the others
 
+### Requirement: Unreadable backups never displace readable ones
+When old backups are deleted, a backup whose recorded details can't be read SHALL be kept within the last N days, and SHALL never count as the latest backup of its day.
+
+#### Scenario: Damaged backup on an older day
+- **GIVEN** a day five days ago has a readable backup at 12:10 and an unreadable one at 22:05
+- **WHEN** a new backup succeeds
+- **THEN** the 12:10 backup is kept
+
 ### Requirement: Backup status
 The backend SHALL record the time of the last successful backup and the time and error code of the last failed one. The Backups screen SHALL show:
 - the folder and the days to keep;

@@ -1,0 +1,201 @@
+//! Typed access to the key-value `settings` table.
+//!
+//! Every function takes a plain connection, so it also works on a backup
+//! copy or while the caller already holds the database lock. Times are stored
+//! as RFC 3339 in UTC.
+
+use std::collections::BTreeMap;
+
+use chrono::{DateTime, SecondsFormat, SubsecRound, Utc};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+pub const DEFAULT_KEEP_DAYS: u32 = 30;
+pub const MIN_KEEP_DAYS: u32 = 2;
+pub const MAX_KEEP_DAYS: u32 = 365;
+
+const FOLDER: &str = "backup.folder";
+const KEEP_DAYS: &str = "backup.keep_days";
+const LAST_SUCCESS_AT: &str = "backup.last_success_at";
+const LAST_ERROR_AT: &str = "backup.last_error_at";
+const LAST_ERROR_CODE: &str = "backup.last_error_code";
+const COPY_TAKEN_AT: &str = "backup_copy.taken_at";
+const COPY_KIND: &str = "backup_copy.kind";
+const COPY_RESTORING_TAKEN_AT: &str = "backup_copy.restoring_taken_at";
+const COPY_SOURCE_EMPTY: &str = "backup_copy.source_empty";
+const NOTICE: &str = "restore.notice";
+const NOTICE_DISMISSED_AT: &str = "restore.notice_dismissed_at";
+
+/// The current time at the precision settings are stored with.
+pub fn now() -> DateTime<Utc> {
+    Utc::now().trunc_subsecs(3)
+}
+
+/// The last failed backup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LastError {
+    pub at: DateTime<Utc>,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CopyKind {
+    Regular,
+    /// Taken just before a restore; the way to undo it.
+    BeforeRestore,
+}
+
+/// What a backup records about itself, inside the copied file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyDetails {
+    pub taken_at: DateTime<Utc>,
+    pub kind: CopyKind,
+    /// For [`CopyKind::BeforeRestore`]: when the backup being restored was taken.
+    pub restoring_taken_at: Option<DateTime<Utc>>,
+    /// The copied database held no restaurant data.
+    pub source_empty: bool,
+}
+
+/// The pending "these are restored data" notice.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreNotice {
+    pub restored_taken_at: DateTime<Utc>,
+    pub restored_at: DateTime<Utc>,
+}
+
+fn get(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
+    conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| row.get(0))
+        .optional()
+}
+
+fn set(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
+    Ok(())
+}
+
+fn delete(conn: &Connection, key: &str) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+    Ok(())
+}
+
+fn format_time(at: DateTime<Utc>) -> String {
+    at.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// A value that can't be parsed counts as not set.
+fn get_time(conn: &Connection, key: &str) -> rusqlite::Result<Option<DateTime<Utc>>> {
+    Ok(get(conn, key)?.and_then(|text| text.parse().ok()))
+}
+
+pub fn folder(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    get(conn, FOLDER)
+}
+
+pub fn set_folder(conn: &Connection, folder: &str) -> rusqlite::Result<()> {
+    set(conn, FOLDER, folder)
+}
+
+pub fn keep_days(conn: &Connection) -> rusqlite::Result<u32> {
+    Ok(get(conn, KEEP_DAYS)?
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(DEFAULT_KEEP_DAYS))
+}
+
+pub fn set_keep_days(conn: &Connection, days: u32) -> rusqlite::Result<()> {
+    set(conn, KEEP_DAYS, &days.to_string())
+}
+
+pub fn last_success(conn: &Connection) -> rusqlite::Result<Option<DateTime<Utc>>> {
+    get_time(conn, LAST_SUCCESS_AT)
+}
+
+pub fn record_success(conn: &Connection, at: DateTime<Utc>) -> rusqlite::Result<()> {
+    set(conn, LAST_SUCCESS_AT, &format_time(at))
+}
+
+pub fn last_error(conn: &Connection) -> rusqlite::Result<Option<LastError>> {
+    let at = get_time(conn, LAST_ERROR_AT)?;
+    let code = get(conn, LAST_ERROR_CODE)?;
+    Ok(at.zip(code).map(|(at, code)| LastError { at, code }))
+}
+
+pub fn record_error(conn: &Connection, at: DateTime<Utc>, code: &str) -> rusqlite::Result<()> {
+    set(conn, LAST_ERROR_AT, &format_time(at))?;
+    set(conn, LAST_ERROR_CODE, code)
+}
+
+/// The details recorded in a backup copy, or `None` when it has none.
+pub fn copy_details(conn: &Connection) -> rusqlite::Result<Option<CopyDetails>> {
+    let Some(taken_at) = get_time(conn, COPY_TAKEN_AT)? else {
+        return Ok(None);
+    };
+    let kind = match get(conn, COPY_KIND)?.as_deref() {
+        Some("regular") => CopyKind::Regular,
+        Some("before_restore") => CopyKind::BeforeRestore,
+        _ => return Ok(None),
+    };
+    Ok(Some(CopyDetails {
+        taken_at,
+        kind,
+        restoring_taken_at: get_time(conn, COPY_RESTORING_TAKEN_AT)?,
+        source_empty: get(conn, COPY_SOURCE_EMPTY)?.as_deref() == Some("true"),
+    }))
+}
+
+/// Writes the details into a backup copy. Never used on the live database.
+pub fn set_copy_details(conn: &Connection, details: &CopyDetails) -> rusqlite::Result<()> {
+    let kind = match details.kind {
+        CopyKind::Regular => "regular",
+        CopyKind::BeforeRestore => "before_restore",
+    };
+    set(conn, COPY_TAKEN_AT, &format_time(details.taken_at))?;
+    set(conn, COPY_KIND, kind)?;
+    set(conn, COPY_SOURCE_EMPTY, if details.source_empty { "true" } else { "false" })?;
+    match details.restoring_taken_at {
+        Some(at) => set(conn, COPY_RESTORING_TAKEN_AT, &format_time(at)),
+        None => delete(conn, COPY_RESTORING_TAKEN_AT),
+    }
+}
+
+pub fn notice(conn: &Connection) -> rusqlite::Result<Option<RestoreNotice>> {
+    Ok(get(conn, NOTICE)?.and_then(|text| serde_json::from_str(&text).ok()))
+}
+
+pub fn set_notice(conn: &Connection, notice: &RestoreNotice) -> rusqlite::Result<()> {
+    set(conn, NOTICE, &serde_json::to_string(notice).expect("a notice always serialises"))
+}
+
+/// Clears the notice and records when. Does nothing when none is pending.
+pub fn dismiss_notice(conn: &Connection, at: DateTime<Utc>) -> rusqlite::Result<()> {
+    if get(conn, NOTICE)?.is_none() {
+        return Ok(());
+    }
+    delete(conn, NOTICE)?;
+    set(conn, NOTICE_DISMISSED_AT, &format_time(at))
+}
+
+/// Every `backup.*` setting (not the `backup_copy.*` details), for carrying
+/// over a restore.
+pub fn export_backup_settings(conn: &Connection) -> rusqlite::Result<BTreeMap<String, String>> {
+    conn.prepare("SELECT key, value FROM settings WHERE substr(key, 1, 7) = 'backup.'")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
+}
+
+/// Replaces every `backup.*` setting with `values`.
+pub fn replace_backup_settings(
+    conn: &Connection,
+    values: &BTreeMap<String, String>,
+) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM settings WHERE substr(key, 1, 7) = 'backup.'", [])?;
+    for (key, value) in values {
+        set(conn, key, value)?;
+    }
+    Ok(())
+}

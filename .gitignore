@@ -41,6 +41,7 @@ src-tauri/gen/
 *.db
 *.db-wal
 *.db-shm
+*.db.partial
 *.sqlite
 
 # Test coverage and TypeScript build info

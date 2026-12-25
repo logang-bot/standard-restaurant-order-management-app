@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import { BackupStatusProvider } from '@/components/backups/BackupStatusProvider'
+import { RestoreNotice } from '@/components/backups/RestoreNotice'
+import { RestoringScreen } from '@/components/backups/RestoringScreen'
 import { ConnectionProvider, useConnection } from '@/components/ConnectionProvider'
 import { Header } from '@/components/Header'
+import { ManageArea } from '@/components/manage/ManageArea'
 import { StartupError } from '@/components/StartupError'
 import { createApi } from '@/lib/api'
 import { eventsUrl, readBackendInfo, type BackendInfo } from '@/lib/backend'
@@ -12,9 +16,25 @@ interface Health {
   schemaVersion: number
 }
 
+type View =
+  | { name: 'orders' }
+  /** `visit` changes with every opening, so the section starts afresh. */
+  | { name: 'manage'; section: 'backups'; selectBackup?: string; visit: number }
+
 function Shell() {
   const { api, reloadCount } = useConnection()
   const [version, setVersion] = useState<string>()
+  const [view, setView] = useState<View>({ name: 'orders' })
+
+  /** The only way into Manage; the manager PIN will be asked here. */
+  function openManage(selectBackup?: string) {
+    setView((current) => ({
+      name: 'manage',
+      section: 'backups',
+      selectBackup,
+      visit: current.name === 'manage' ? current.visit + 1 : 0,
+    }))
+  }
 
   // Reloaded after resync/reconnect, the pattern every data view follows.
   useEffect(() => {
@@ -34,8 +54,18 @@ function Shell() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header version={version} />
-      <main className="flex-1" />
+      <Header version={version} onManage={() => openManage()} />
+      <RestoreNotice onOpenBackups={openManage} />
+      {view.name === 'orders' ? (
+        <main className="flex-1" />
+      ) : (
+        <ManageArea
+          key={view.visit}
+          selectBackup={view.selectBackup}
+          onClose={() => setView({ name: 'orders' })}
+        />
+      )}
+      <RestoringScreen />
     </div>
   )
 }
@@ -56,7 +86,9 @@ function ConnectedApp({
   )
   return (
     <ConnectionProvider api={api} client={client}>
-      <Shell />
+      <BackupStatusProvider>
+        <Shell />
+      </BackupStatusProvider>
     </ConnectionProvider>
   )
 }

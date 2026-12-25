@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use backend::api::auth::{LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN};
+use backend::db::{MIGRATIONS, migrations::latest_version};
 use backend::{Config, Running, start};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -75,7 +76,7 @@ async fn valid_connection_receives_hello_first() {
         assert_eq!(hello["type"], "hello");
         assert_eq!(hello["seq"], 0);
         assert_eq!(hello["data"]["appVersion"], backend::APP_VERSION);
-        assert_eq!(hello["data"]["schemaVersion"], 1);
+        assert_eq!(hello["data"]["schemaVersion"], latest_version(MIGRATIONS));
     }
 }
 

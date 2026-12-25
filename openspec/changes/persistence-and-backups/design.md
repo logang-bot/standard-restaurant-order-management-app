@@ -45,7 +45,7 @@ Migration `0002_settings.sql` creates `settings (key TEXT PRIMARY KEY, value TEX
 
 ### 2. Taking a backup: online backup to a local temporary file, then copy and rename
 1. Under the database mutex, `rusqlite::backup::Backup` (rusqlite's `backup` feature) copies the live database into `<data_dir>/backup-tmp/<name>`, with all pages in one step. The lock is held for milliseconds at today's sizes.
-2. Outside the lock, in the temporary copy only, write the `backup_copy.*` keys (decision 3), then check the file with `PRAGMA quick_check`.
+2. Outside the lock, in the temporary copy only, write the `backup_copy.*` keys (decision 3), then switch the copy to `PRAGMA journal_mode = DELETE` and check it with `PRAGMA quick_check`. (A copy of a WAL database stays in WAL mode, and even reading one creates `-wal`/`-shm` files next to it, which would litter the backup folder and fail on a read-only one. Startup turns WAL back on after a restore.)
 3. Copy it to `<folder>/<name>.partial`, fsync the file, rename it to `<name>`, and fsync the folder where the OS supports it.
 4. Delete the temporary file. Any `*.partial` or temporary file left by an earlier crash is removed at the start of the next backup.
 
@@ -85,7 +85,8 @@ A `tokio::sync::Mutex<()>` in a new `Backups` service guards backup and restore.
 2. Keep everything taken in the last 48 hours.
 3. Keep every `before_restore` copy taken within `keep_days`.
 4. For the other copies within `keep_days`, keep the latest copy of each local calendar day.
-5. Delete the rest: older copies on the same day, and anything older than `keep_days`.
+5. Keep every copy within `keep_days` whose details can't be read, and never let one count as the latest of its day, so a damaged file can't push out a good one.
+6. Delete the rest: older copies on the same day, and anything older than `keep_days`.
 
 It runs only after a successful backup. Unit tests cover it with fixed times.
 
@@ -103,7 +104,7 @@ It runs only after a successful backup. Unit tests cover it with fixed times.
 - On `RunEvent::ExitRequested` it calls `Running::backup_on_exit(Duration::from_secs(15))`, which blocks on the Tauri async runtime with `tokio::time::timeout`.
 - If the time runs out, the backup task is dropped. The `.partial` file left behind is cleaned up next time, and the error `backup_failed` is recorded before the time limit ends.
 - `dev-server` does the same on Ctrl-C, so both entry points behave alike.
-- The close backup is skipped when no folder is set, and while a restore is in progress (decision 10), because the restore holds the database lock.
+- The close backup is skipped when no folder is set, and once a restore is staged (decision 10), because the database is closed by then.
 
 ### 8. Status, warning and notice are worked out in the backend
 `GET /api/backups` and the `backups.status_changed` event carry the same object:
@@ -141,21 +142,23 @@ It runs only after a successful backup. Unit tests cover it with fixed times.
 `POST /api/backups/{name}/restore` takes these steps, holding the operation guard:
 1. **Check the name** against the backup pattern, and check that the file is in the current folder (`backup_not_found`).
 2. **Check the backup.** Open it read-only and run `PRAGMA integrity_check` (`backup_invalid`). Read `user_version` and compare it with the latest migration (`backup_too_new`).
-3. **Safety backup.** Take a `before_restore` backup of the current database (decisions 2 and 3), with `restoring_taken_at` set to the chosen backup's time. If it fails, return `restore_failed`.
-4. **Stage.** Copy the chosen file to `<data_dir>/pedidos.restore-pending.db.partial`, fsync it, and rename it to `pedidos.restore-pending.db`. Write `<data_dir>/restore-carryover.json` with the current `backup.*` settings, including the status after the safety backup.
-5. **Freeze.** Take the database mutex and keep holding it. Run `PRAGMA wal_checkpoint(TRUNCATE)`, so the live WAL file is empty and no write can land after the safety backup.
-6. **Restart.** Publish `backups.restoring`, respond `202`, then call the `restart` callback the host passed in `Config`.
-   - Tauri host: `AppHandle::restart()`.
+3. **Freeze.** Take the database mutex and hold it through the next three steps, so no write can land between the safety backup and the restart. Run `PRAGMA wal_checkpoint(TRUNCATE)`, so the live WAL file is empty. If anything fails before the staged database is in place, release the mutex; nothing has changed.
+4. **Safety backup.** Take a `before_restore` backup of the current database (decisions 2 and 3), with `restoring_taken_at` set to the chosen backup's time. If it fails, return `restore_failed`.
+5. **Stage.** Write `<data_dir>/restore-carryover.json.staged` with the current `backup.*` settings, including the status after the safety backup. Then copy the chosen file to `<data_dir>/pedidos.restore-pending.db.partial`, fsync it, and rename it to `pedidos.restore-pending.db`. That rename is the point of no return: before it, nothing is restored; after it, the next startup restores.
+6. **Close.** Close the live connection and mark `Db` as frozen, so later calls fail at once instead of hanging. Closing matters on Windows, where the new process starts before the old one has exited and can't rename a file that is still open.
+7. **Restart.** Publish `backups.restoring`, respond `202`, then call the `restart` callback the host passed in `Config`.
+   - Tauri host: `AppHandle::request_restart()`.
    - dev server: start a new copy of itself with the same arguments, then exit.
    - tests: a closure that records the call.
 
-At startup, `open_and_migrate` first runs `apply_pending_restore(data_dir)`. It does nothing unless `pedidos.restore-pending.db` exists. If it does:
-1. Delete `pedidos.db-wal` and `pedidos.db-shm`, which are empty after step 5.
-2. If `pedidos.db` exists, delete any old `pedidos.before-restore.db`, then rename `pedidos.db` to `pedidos.before-restore.db`.
-3. Rename `pedidos.restore-pending.db` to `pedidos.db`.
+At startup, `open_and_migrate` first runs `apply_pending_restore(data_dir)`. If `pedidos.restore-pending.db` doesn't exist, it only deletes a leftover `restore-carryover.json.staged` (a restore that never reached its point of no return). If it does exist (renames are retried for up to 5 s, in case the old process is still closing):
+1. Rename `restore-carryover.json.staged`, if present, to `restore-carryover.json`.
+2. Delete `pedidos.db-wal` and `pedidos.db-shm`, which are empty after step 3. If the WAL isn't empty, it is checkpointed into `pedidos.db` first.
+3. If `pedidos.db` exists, delete any old `pedidos.before-restore.db`, then rename `pedidos.db` to `pedidos.before-restore.db`.
+4. Rename `pedidos.restore-pending.db` to `pedidos.db`.
 
 The usual checks and migrations then run. After that:
-- `restore-carryover.json`, if present, is written into `settings` together with `restore.notice` (decision 9), in one transaction;
+- `restore-carryover.json`, if present, replaces every `backup.*` key in `settings`, together with `restore.notice` (decision 9), in one transaction;
 - the JSON file is then deleted.
 
 Every step can be repeated: a crash between any two steps leaves files from which the next startup finishes the same swap, which is what the spec's crash scenario requires.
@@ -224,9 +227,9 @@ CI changes the build step from `tauri build --no-bundle` to a full `tauri build`
 
 - **[Cloud-synced folders upload late or clash.]** A provider might upload a file still being written, or keep conflict copies. → `.partial` + rename means only whole files get the final name. Conflict copies have other names and so are ignored by listing and retention.
 - **[A newer backup can be lost without trace.]** If the newest backup file is deleted or its drive lost, the app can't know it existed. → The notice and the confirmation always state the date of the data in use. Keeping by days means a month of copies exists, and a cloud folder adds the provider's own history.
-- **[Holding the database lock during restore blocks requests.]** Requests made in the second before the restart time out. → The UI shows a full-screen *Restaurando…* state from the moment the manager confirms, and the restart reloads everything.
+- **[A restore blocks other requests.]** They wait while the safety backup is written, then fail once the database is closed. → The UI shows a full-screen *Restaurando…* state from the moment the manager confirms, and the restart reloads everything.
 - **[The close backup slows down closing.]** → It's capped at 15 s. With a local temporary file and a small database, it's normally under a second.
-- **[`AppHandle::restart` behaves differently on Linux and Windows.]** → It's checked by hand on both platforms (tasks). The startup swap doesn't depend on how the restart happens.
+- **[`AppHandle::request_restart` behaves differently on Linux and Windows.]** → It's checked by hand on both platforms (tasks). The startup swap doesn't depend on how the restart happens.
 - **[Clock changes.]** If the laptop clock is set back, a new backup can look older than existing ones. → Retention never deletes the file just written. A clock moved back is rare, and the next backups go on normally.
 - **[Listing opens every backup file.]** Reading the details means opening up to about 80 small files when the screen loads. → They're opened read-only and only to read four keys, which takes milliseconds per file. If it ever becomes slow, the details can be cached by file name and size.
 - **[The `before-restore` copy uses disk space.]** It's one extra database file at most. → It's replaced at each restore.

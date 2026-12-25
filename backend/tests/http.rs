@@ -9,6 +9,7 @@ use axum::http::{Method, Request, StatusCode, header};
 use axum::routing::{get, post};
 use backend::api::auth::{DEV_ORIGIN, LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN, allowed_origins};
 use backend::api::{self, ApiError, ApiJson, AppState};
+use backend::backup::{self, Backups};
 use backend::db::{self, Db, MIGRATIONS};
 use backend::{Config, start};
 use http_body_util::BodyExt;
@@ -37,16 +38,29 @@ fn probe_routes() -> Router<AppState> {
         .route("/api/test/boom", get(boom))
 }
 
+fn app_state(db: Db, token: &str, include_dev: bool, data_dir: &std::path::Path) -> AppState {
+    let events = backend::events::EventBus::new(16);
+    AppState {
+        backups: Backups::new(backup::Options {
+            db: db.clone(),
+            events: events.clone(),
+            data_dir: data_dir.into(),
+            prefix: backup::names::RELEASE_PREFIX,
+            restart: Default::default(),
+            copy_file: Default::default(),
+        }),
+        db,
+        token: token.into(),
+        allowed_origins: allowed_origins(include_dev),
+        events,
+        ping_interval: Duration::from_secs(20),
+    }
+}
+
 fn harness(include_dev: bool) -> Harness {
     let tmp = tempfile::tempdir().unwrap();
     let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
-    let state = AppState {
-        db: Db::new(conn),
-        token: TOKEN.into(),
-        allowed_origins: allowed_origins(include_dev),
-        events: backend::events::EventBus::new(16),
-        ping_interval: std::time::Duration::from_secs(20),
-    };
+    let state = app_state(Db::new(conn), TOKEN, include_dev, tmp.path());
     Harness {
         _tmp: tmp,
         app: api::router_with(state, probe_routes()),
@@ -188,13 +202,7 @@ async fn token_from_a_previous_launch_is_unauthorized() {
     let second = start(Config::new(tmp.path().join("b"))).await.unwrap();
     assert_ne!(first.token, second.token, "each launch gets a new token");
 
-    let state = AppState {
-        db: second.db.clone(),
-        token: second.token.clone(),
-        allowed_origins: allowed_origins(false),
-        events: backend::events::EventBus::new(16),
-        ping_interval: std::time::Duration::from_secs(20),
-    };
+    let state = app_state(second.db.clone(), &second.token, false, tmp.path());
     let app = api::router(state);
     let req = get_req("/api/health")
         .header(header::AUTHORIZATION, format!("Bearer {}", first.token))
@@ -291,13 +299,7 @@ async fn health_schema_version_matches_the_database() {
     let tmp = tempfile::tempdir().unwrap();
     let running = start(Config::new(tmp.path())).await.unwrap();
     let in_db = running.db.schema_version().await.unwrap();
-    let app = api::router(AppState {
-        db: running.db.clone(),
-        token: running.token.clone(),
-        allowed_origins: allowed_origins(false),
-        events: backend::events::EventBus::new(16),
-        ping_interval: std::time::Duration::from_secs(20),
-    });
+    let app = api::router(app_state(running.db.clone(), &running.token, false, tmp.path()));
     let req = get_req("/api/health")
         .header(header::AUTHORIZATION, format!("Bearer {}", running.token))
         .body(Body::empty())

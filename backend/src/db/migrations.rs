@@ -20,11 +20,18 @@ pub struct Migration {
 }
 
 /// Every migration this app version knows, in order.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "baseline",
-    sql: include_str!("../../migrations/0001_baseline.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "baseline",
+        sql: include_str!("../../migrations/0001_baseline.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "settings",
+        sql: include_str!("../../migrations/0002_settings.sql"),
+    },
+];
 
 /// The schema version a fully migrated database has with this list.
 pub fn latest_version(migrations: &[Migration]) -> u32 {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelative, formatShortDate, formatTime } from './dates'
+import { formatDateTime, formatRelative, formatShortDate, formatTime } from './dates'
 
 const now = new Date(2026, 11, 20, 12, 0, 0) // 20 Dec 2026, 12:00 local time
 const ago = (ms: number) => new Date(now.getTime() - ms)
@@ -14,6 +14,13 @@ describe('formatShortDate', () => {
   it('uses lowercase Spanish month abbreviations', () => {
     expect(formatShortDate(new Date(2026, 8, 3), now)).toBe('3 sep')
     expect(formatShortDate(new Date(2026, 0, 1), now)).toBe('1 ene')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('joins the short date and the time', () => {
+    expect(formatDateTime(new Date(2026, 11, 18, 14, 30), now)).toBe('18 dic, 14:30')
+    expect(formatDateTime(new Date(2025, 11, 18, 9, 5), now)).toBe('18 dic 2025, 09:05')
   })
 })
 

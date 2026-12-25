@@ -17,6 +17,11 @@ export function formatTime(date: Date): string {
   return `${hh}:${mm}`
 }
 
+/** "18 dic, 14:30". */
+export function formatDateTime(date: Date, now: Date = new Date()): string {
+  return `${formatShortDate(date, now)}, ${formatTime(date)}`
+}
+
 /** "hace un momento", "hace 3 min", "hace 5 h", or the short date from 24 h on. */
 export function formatRelative(date: Date, now: Date = new Date()): string {
   const elapsed = now.getTime() - date.getTime()

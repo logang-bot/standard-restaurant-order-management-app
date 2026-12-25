@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { backupStatus, json } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import App from './App'
 
@@ -11,11 +12,10 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   FakeSocket.reset()
   fetchMock = vi.fn().mockImplementation(
-    async () =>
-      new Response(JSON.stringify({ status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    async (url: string) =>
+      url.endsWith('/api/backups')
+        ? json(200, backupStatus())
+        : json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }),
   )
   vi.stubGlobal('fetch', fetchMock)
 })

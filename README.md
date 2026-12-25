@@ -4,6 +4,7 @@ Offline desktop app for registering walk-in orders at a restaurant counter. Runs
 
 - Product design: [`docs/design.md`](docs/design.md)
 - Planned and in-progress changes: [`openspec/`](openspec/)
+- Checks still to do by hand: [`docs/pending-checks.md`](docs/pending-checks.md)
 
 ## How it fits together
 
@@ -80,7 +81,7 @@ Open <http://localhost:1420>. This backend also uses `.dev-data/` (pass `--data-
 npm test
 ```
 
-Runs, in order: Rust tests (`cargo test --workspace`), the TypeScript type check, ESLint, and the frontend tests (Vitest). It fails if any of them fails. CI runs the same command plus an app build on Linux and Windows (`.github/workflows/ci.yml`).
+Runs, in order: Rust tests (`cargo test --workspace`), the TypeScript type check, ESLint, and the frontend tests (Vitest). It fails if any of them fails. CI runs the same command on Linux and Windows, then builds the installers and keeps them as artifacts of the run (`.github/workflows/ci.yml`).
 
 ## Production build
 
@@ -94,10 +95,12 @@ This compiles an optimised release and creates installers in `target/release/bun
 
 | System | Output |
 |---|---|
-| Linux | `deb/*.deb`, `rpm/*.rpm`, `appimage/*.AppImage` (plus `pacman/` on Arch-based systems) |
-| Windows | `msi/*.msi` and `nsis/*-setup.exe` |
+| Linux | `deb/*.deb` and `appimage/*.AppImage` |
+| Windows | `nsis/*-setup.exe` |
 
-For just the app, without installers (faster, used by CI):
+- The Windows installer includes the WebView2 runtime, so installing needs no internet (building it does). It installs for the current user, without administrator rights.
+
+For just the app, without installers (faster):
 
 ```sh
 npx tauri build --no-bundle
@@ -107,7 +110,9 @@ The program is then `target/release/pedidos` (Linux) or `target\release\pedidos.
 
 Release builds keep their data in the operating system's app-data folder (see below), never in the project. Build outputs live under `target/`, which git ignores.
 
-> Installers are not yet ready to hand to the restaurant: confirming the uninstaller keeps the data, the WebView2 bootstrapper and code signing come in later changes.
+The installers are not code-signed yet, so Windows shows a SmartScreen warning when one is opened.
+
+Uninstalling with the default options keeps the restaurant's data. On Windows, leave "Delete the application data" unticked.
 
 ## Where data lives
 
@@ -117,9 +122,32 @@ Release builds keep their data in the operating system's app-data folder (see be
 | Release on Linux | `~/.local/share/bo.restaurante.pedidos/` (or `$XDG_DATA_HOME/bo.restaurante.pedidos/`) |
 | Release on Windows | `%APPDATA%\bo.restaurante.pedidos\` |
 
-Each folder holds the database (`pedidos.db`) and the logs (`logs/pedidos.YYYY-MM-DD.log`, last 14 days kept). The webview's own cache files always go to the app-data folder.
+Each folder holds the database (`pedidos.db`), after a restore the database it replaced (`pedidos.before-restore.db`), and the logs (`logs/pedidos.YYYY-MM-DD.log`, last 14 days kept). The webview's own cache files always go to the app-data folder.
 
 The folder name comes from the app identifier `bo.restaurante.pedidos` in `src-tauri/tauri.conf.json`. Changing it after the app has been installed at the restaurant would make the app open a new, empty database.
+
+## Backups
+
+Set up in the app under **Administrar → Copias de seguridad**. Until a folder is chosen, the header shows a warning.
+
+- **Where they go.** To the folder the manager chooses, as `pedidos-2026-12-25_143005.db`. Keep that folder **off the laptop**: a cloud-synced folder, or a USB stick that isn't always plugged in. A backup on the same disk is lost with the laptop.
+- **When.** When the app closes, once every 24 hours while it runs, and with *Hacer copia ahora*.
+- **How long.** Everything from the last 48 hours, then the latest of each day for 30 days (adjustable). Other files in the folder are never touched.
+
+**Restoring** replaces all current data with the backup's, and restarts the app. The current data is saved first as an *Antes de restaurar* backup.
+
+**Undoing a restore.** Restore the backup marked *Antes de restaurar* in the list.
+
+**Moving to a new laptop:**
+
+1. Install the app and open it.
+2. Connect the drive with the backups (or let the cloud folder finish syncing).
+3. In *Copias de seguridad*, click *Cambiar* and choose the folder with the backups.
+4. Restore the newest one.
+
+**Development builds** name their backups `pedidos-dev-…` and ignore the installed app's, even in the same folder. To test with a real backup, copy it and rename the copy to `pedidos-dev-2026-12-20_220500.db`.
+
+`npm run tauri dev` can't restart itself after a restore: the window comes back blank because the Vite server stops with the app. Start it again by hand, or use `npx tauri build --debug --no-bundle` and run `target/debug/pedidos`.
 
 ## Troubleshooting
 

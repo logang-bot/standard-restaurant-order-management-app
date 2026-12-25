@@ -1,6 +1,7 @@
 //! The HTTP API.
 
 pub mod auth;
+pub mod backups;
 pub mod error;
 pub mod events_ws;
 pub mod health;
@@ -9,10 +10,11 @@ use axum::Router;
 use axum::extract::Request;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post, put};
 
 use std::time::Duration;
 
+use crate::backup::Backups;
 use crate::db::Db;
 use crate::events::EventBus;
 
@@ -22,6 +24,7 @@ pub use error::{ApiError, ApiJson};
 #[derive(Clone)]
 pub struct AppState {
     pub db: Db,
+    pub backups: Backups,
     pub token: String,
     pub allowed_origins: Vec<&'static str>,
     pub events: EventBus,
@@ -41,6 +44,10 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
     Router::new()
         .route("/api/health", get(health::health))
         .route(auth::EVENTS_PATH, get(events_ws::events))
+        .route("/api/backups", get(backups::status).post(backups::take))
+        .route("/api/backups/settings", put(backups::save_settings))
+        .route("/api/backups/{name}/restore", post(backups::restore))
+        .route("/api/backups/restore-notice/dismiss", post(backups::dismiss_notice))
         .merge(extra)
         .fallback(error::not_found)
         .layer(middleware::from_fn_with_state(
