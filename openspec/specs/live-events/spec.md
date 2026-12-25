@@ -62,7 +62,7 @@ When the event channel closes unexpectedly, the UI SHALL try to reconnect automa
 #### Scenario: Backend briefly unavailable
 - **GIVEN** the UI is connected
 - **WHEN** the connection drops and the backend becomes reachable again later
-- **THEN** the UI reconnects without user action, shows *Conectado*, and reloads its data
+- **THEN** the UI reconnects without user action, stops showing *Sin conexión, reintentando…*, and reloads its data
 
 #### Scenario: Retries back off
 - **WHEN** several reconnection attempts in a row fail
