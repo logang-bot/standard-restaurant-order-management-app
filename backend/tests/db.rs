@@ -220,3 +220,54 @@ fn version_1_database_gains_settings_and_keeps_its_data() {
     let text: String = conn.query_row("SELECT text FROM note", [], |r| r.get(0)).unwrap();
     assert_eq!(text, "hola");
 }
+
+// --- menu-catalog 2.1: menu tables ---
+
+#[test]
+fn version_2_database_gains_the_menu_and_keeps_its_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..2]).unwrap();
+        backend::settings::set_folder(&conn, "/media/usb").unwrap();
+    }
+    let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..3]).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 3);
+    assert_eq!(backend::settings::folder(&conn).unwrap().as_deref(), Some("/media/usb"));
+    for table in ["categories", "menu_items"] {
+        let rows: i64 = conn
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0, "{table}");
+    }
+}
+
+#[test]
+fn the_menu_tables_refuse_what_the_rules_forbid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    let category = |active: i64| {
+        conn.execute(
+            "INSERT INTO categories (name, name_key, color, sort_order, active)
+             VALUES ('Sopas', 'sopas', 'blue', 0, ?1)",
+            [active],
+        )
+    };
+    category(1).unwrap();
+    category(0).unwrap();
+    category(0).unwrap();
+    assert!(category(1).is_err(), "two active categories with the same name");
+
+    let item = |category: i64, price: i64, active: i64| {
+        conn.execute(
+            "INSERT INTO menu_items (category_id, name, name_key, price_centavos, sort_order, active)
+             VALUES (?1, 'Chairo', 'chairo', ?2, 0, ?3)",
+            [category, price, active],
+        )
+    };
+    item(1, 1800, 1).unwrap();
+    item(1, 1800, 0).unwrap();
+    item(2, 1800, 1).unwrap();
+    assert!(item(1, 1800, 1).is_err(), "two active items with the same name");
+    assert!(item(1, 0, 0).is_err(), "a price of 0");
+    assert!(item(99, 1800, 0).is_err(), "a category that doesn't exist");
+}

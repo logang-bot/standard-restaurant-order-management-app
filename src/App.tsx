@@ -4,7 +4,9 @@ import { RestoreNotice } from '@/components/backups/RestoreNotice'
 import { RestoringScreen } from '@/components/backups/RestoringScreen'
 import { ConnectionProvider, useConnection } from '@/components/ConnectionProvider'
 import { Header } from '@/components/Header'
-import { ManageArea } from '@/components/manage/ManageArea'
+import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
+import { MenuProvider } from '@/components/menu/MenuProvider'
+import { ToastProvider } from '@/components/ui/toast'
 import type { RestoreRequest } from '@/lib/backups'
 import { StartupError } from '@/components/StartupError'
 import { createApi } from '@/lib/api'
@@ -19,22 +21,24 @@ interface Health {
 
 type View =
   | { name: 'orders' }
-  | { name: 'manage'; section: 'backups'; restore?: RestoreRequest }
+  | { name: 'manage'; section: ManageSection; restore?: RestoreRequest }
 
 function Shell() {
   const { api, reloadCount } = useConnection()
   const [version, setVersion] = useState<string>()
   const [view, setView] = useState<View>({ name: 'orders' })
 
-  /** The only way into Manage; the manager PIN will be asked here. */
-  function openManage(selectBackup?: string) {
-    const restore = selectBackup ? { name: selectBackup } : undefined
-    // Already open: stay as it is, so nothing being edited is lost.
-    setView((current) =>
-      current.name === 'manage' && !restore
-        ? current
-        : { name: 'manage', section: 'backups', restore },
-    )
+  /** The only way into Manage; the manager PIN will be asked here. Without a
+   *  target it stays where it is, or opens on the first section. */
+  function openManage(target?: { section: 'backups'; restore?: string }) {
+    setView((current) => {
+      const open = current.name === 'manage' ? current : undefined
+      if (!target) return open ?? { name: 'manage', section: 'items' }
+      // The same request as before, unless a backup was asked for: a new one
+      // opens its confirmation.
+      const restore = target.restore ? { name: target.restore } : open?.restore
+      return { name: 'manage', section: target.section, restore }
+    })
   }
 
   // Reloaded after resync/reconnect, the pattern every data view follows.
@@ -54,13 +58,22 @@ function Shell() {
   }, [api, reloadCount])
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header version={version} onManage={() => openManage()} />
-      <RestoreNotice onOpenBackups={openManage} />
+    <div className="flex h-screen flex-col">
+      <Header
+        version={version}
+        onManage={() => openManage()}
+        onOpenBackups={() => openManage({ section: 'backups' })}
+      />
+      <RestoreNotice onOpenBackups={(restore) => openManage({ section: 'backups', restore })} />
       {view.name === 'orders' ? (
         <main className="flex-1" />
       ) : (
-        <ManageArea restore={view.restore} onClose={() => setView({ name: 'orders' })} />
+        <ManageArea
+          section={view.section}
+          restore={view.restore}
+          onSection={(section) => setView({ ...view, section })}
+          onClose={() => setView({ name: 'orders' })}
+        />
       )}
       <RestoringScreen />
     </div>
@@ -84,7 +97,11 @@ function ConnectedApp({
   return (
     <ConnectionProvider api={api} client={client}>
       <BackupStatusProvider>
-        <Shell />
+        <MenuProvider>
+          <ToastProvider>
+            <Shell />
+          </ToastProvider>
+        </MenuProvider>
       </BackupStatusProvider>
     </ConnectionProvider>
   )

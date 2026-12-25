@@ -4,7 +4,15 @@ import { BackupWarning } from './backups/BackupWarning'
 import { useConnection } from './ConnectionProvider'
 import { ThemeToggle } from './ThemeToggle'
 
-export function Header({ version, onManage }: { version?: string; onManage: () => void }) {
+export function Header({
+  version,
+  onManage,
+  onOpenBackups,
+}: {
+  version?: string
+  onManage: () => void
+  onOpenBackups: () => void
+}) {
   const { status } = useConnection()
   // Not while 'connecting': that is only the first moment after starting.
   const connectionLost = status === 'closed'
@@ -16,7 +24,7 @@ export function Header({ version, onManage }: { version?: string; onManage: () =
         {version && <span className="text-xs text-muted-foreground">{es.versionLabel(version)}</span>}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-        <BackupWarning onOpen={onManage} />
+        <BackupWarning onOpen={onOpenBackups} />
         {/* Always in the page, so screen readers announce the text when it appears.
             Empty while all is well; the margin then cancels the gap around it. */}
         <div

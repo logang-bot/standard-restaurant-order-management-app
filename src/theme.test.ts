@@ -28,6 +28,7 @@ function contrast(a: string, b: string) {
 }
 
 const SURFACES = ['background', 'card', 'popover']
+const CATEGORY_COLORS = ['orange', 'red', 'mustard', 'brown', 'blue', 'purple', 'green', 'pink']
 const STATUSES = ['new', 'preparing', 'ready', 'delivered', 'cancelled']
 
 /** Text colour, then every surface it is used on. */
@@ -44,6 +45,7 @@ const TEXT: [string, string[]][] = [
   ['destructive-text', [...SURFACES, 'warning-soft']],
   ['warning-text', ['warning-soft', 'card']],
   ['success-text', SURFACES],
+  ['toast-foreground', ['toast', 'toast-hover']],
   ...STATUSES.map((s): [string, string[]] => [`status-${s}-text`, [`status-${s}-bg`]]),
 ]
 const pairs = (list: [string, string[]][]) => list.flatMap(([a, bs]) => bs.map((b) => [a, b] as const))
@@ -69,6 +71,27 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
 
   it.each(['card', 'popover'])('the edge of a field shows on %s', (surface) => {
     expect(contrast(color('input'), color(surface))).toBeGreaterThanOrEqual(3)
+  })
+
+  it('has the eight category colours', () => {
+    const names = [...theme.keys()].filter((name) => name.startsWith('category-'))
+    expect(names).toEqual(CATEGORY_COLORS.map((name) => `category-${name}`))
+    expect(new Set(names.map(color)).size).toBe(8)
+  })
+
+  // Shapes, not text: 3:1 is enough.
+  it.each([
+    ['star', 'card'],
+    ['switch-on', 'card'],
+    ['switch-off', 'card'],
+    ['switch-on', 'popover'],
+    ['switch-off', 'popover'],
+    ['switch-knob', 'switch-on'],
+    ['switch-knob', 'switch-off'],
+    ['toast-success', 'toast'],
+    ['toast-error', 'toast'],
+  ])('%s shows on %s', (shape, surface) => {
+    expect(contrast(color(shape), color(surface))).toBeGreaterThanOrEqual(3)
   })
 
   it('sets its own color-scheme', () => {

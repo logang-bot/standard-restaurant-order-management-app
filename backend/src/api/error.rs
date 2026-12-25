@@ -4,13 +4,14 @@
 //! to users from it. `message` is English and meant for logs only.
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::backup::BackupError;
 use crate::db::DbError;
+use crate::menu::MenuError;
 
 /// Every error code the API can return. Later changes add codes; existing
 /// codes never change meaning.
@@ -28,6 +29,11 @@ pub const ERROR_CODES: &[&str] = &[
     "backup_invalid",
     "backup_too_new",
     "restore_failed",
+    "category_name_taken",
+    "item_name_taken",
+    "category_has_visible_items",
+    "category_hidden",
+    "menu_entry_not_found",
 ];
 
 #[derive(Debug)]
@@ -40,6 +46,8 @@ pub enum ApiError {
     Internal(String),
     /// A backup or restore failure. Its detail goes to the log.
     Backup(BackupError),
+    /// A change that breaks one of the menu's rules.
+    MenuRule { status: StatusCode, code: &'static str, message: String },
 }
 
 impl ApiError {
@@ -61,6 +69,7 @@ impl ApiError {
                     StatusCode::INTERNAL_SERVER_ERROR
                 }
             },
+            Self::MenuRule { status, .. } => *status,
         }
     }
 
@@ -72,6 +81,7 @@ impl ApiError {
             Self::BadRequest(_) => "bad_request",
             Self::Internal(_) => "internal",
             Self::Backup(err) => err.code(),
+            Self::MenuRule { code, .. } => code,
         }
     }
 
@@ -83,6 +93,7 @@ impl ApiError {
             Self::BadRequest(detail) => detail.clone(),
             Self::Internal(_) => "internal error".into(),
             Self::Backup(_) => "backup operation refused or failed; see the log".into(),
+            Self::MenuRule { message, .. } => message.clone(),
         }
     }
 }
@@ -106,6 +117,12 @@ impl From<JsonRejection> for ApiError {
     }
 }
 
+impl From<PathRejection> for ApiError {
+    fn from(rejection: PathRejection) -> Self {
+        Self::BadRequest(rejection.body_text())
+    }
+}
+
 impl From<DbError> for ApiError {
     fn from(err: DbError) -> Self {
         Self::Internal(err.to_string())
@@ -118,13 +135,34 @@ impl From<BackupError> for ApiError {
     }
 }
 
+impl From<MenuError> for ApiError {
+    fn from(err: MenuError) -> Self {
+        let message = err.to_string();
+        let (status, code) = match err {
+            MenuError::Invalid(_) => return Self::BadRequest(message),
+            MenuError::Db(_) => return Self::Internal(message),
+            MenuError::CategoryNameTaken => (StatusCode::CONFLICT, "category_name_taken"),
+            MenuError::ItemNameTaken => (StatusCode::CONFLICT, "item_name_taken"),
+            MenuError::CategoryHasVisibleItems => (StatusCode::CONFLICT, "category_has_visible_items"),
+            MenuError::CategoryHidden => (StatusCode::CONFLICT, "category_hidden"),
+            MenuError::NotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
+        };
+        Self::MenuRule { status, code, message }
+    }
+}
+
 /// JSON body extractor whose rejections use the uniform error format. Use it
 /// instead of `axum::Json` in handlers that read a request body.
 #[derive(Debug, axum::extract::FromRequest)]
 #[from_request(via(axum::Json), rejection(ApiError))]
 pub struct ApiJson<T>(pub T);
 
-/// Router fallback for paths the API does not define.
+/// Path parameter extractor whose rejections use the uniform error format.
+#[derive(Debug, axum::extract::FromRequestParts)]
+#[from_request(via(axum::extract::Path), rejection(ApiError))]
+pub struct ApiPath<T>(pub T);
+
+/// Router fallback for paths, and methods of a path, the API does not define.
 pub async fn not_found() -> ApiError {
     ApiError::NotFound
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
-import { ApiError, errorMessage } from '@/lib/api'
+import { errorMessage, errorText } from '@/lib/api'
 import { useBackupStatus, type BackupInfo, type BackupStatus, type RestoreRequest } from '@/lib/backups'
 import { formatBytes } from '@/lib/bytes'
 import { formatDateTime, formatRelative } from '@/lib/dates'
@@ -10,8 +10,6 @@ import { BackupSettings } from './BackupSettings'
 import { RestoreDialog } from './RestoreDialog'
 
 type Message = { kind: 'done' | 'error'; text: string }
-
-const errorText = (err: unknown) => errorMessage(err instanceof ApiError ? err.code : 'unknown')
 
 /** Re-renders every minute, so "hace 3 min" stays true. */
 function useMinuteTick() {

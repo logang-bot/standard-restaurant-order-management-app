@@ -62,9 +62,22 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
   | Entregado | grey | `#eef1f4 / #56626e / #98a3ae` | `#28303a / #aab6c3 / #7d8a99` |
   | Anulado | red | `#fde4e3 / #9f2428 / #d64b4b` | `#362930 / #fca5a5 / #f87171` |
 
-- **Category colours** (the manager picks one per category): `#e07a1f` orange, `#d64545` red, `#c99a06` mustard, `#8c5a3c` brown, `#2f80c9` blue, `#9a5bd0` purple, `#1f9d77` green, `#d9468f` pink.
+- **Category colours.** The manager picks one per category. The database stores the name, so each theme uses its own shade. The category's name is always next to the colour.
+
+  | Name | Light | Dark |
+  |---|---|---|
+  | `orange` | `#e07a1f` | `#f0954a` |
+  | `red` | `#d64545` | `#ec6a6a` |
+  | `mustard` | `#c99a06` | `#e0b83a` |
+  | `brown` | `#8c5a3c` | `#b98563` |
+  | `blue` | `#2f80c9` | `#5aa5ea` |
+  | `purple` | `#9a5bd0` | `#b98be6` |
+  | `green` | `#1f9d77` | `#3fc096` |
+  | `pink` | `#d9468f` | `#ee74ae` |
+
+- **Star, switch and toast** (`--star`, `--switch-*`, `--toast*`): shapes are at least 3:1 on what is behind them, so the star and the switch's off state are darker than in the demo. The toast is dark on light and light on dark.
 - **Danger:** `#c4302b` in light and `#c93339` in dark, with white text (5.5:1 and 5.2:1). Error messages use the text version, `#b02a25` and `#ff9090`.
-- **Focus:** a solid 3px outline, 2px off the control, in `--ring` (3:1 or more on every surface). The gap is transparent, so it works on any background. The toast will use its own text colour.
+- **Focus:** a solid 3px outline, 2px off the control, in `--ring` (3:1 or more on every surface). The gap is transparent, so it works on any background. The toast uses its own text colour.
 - **Field borders** (`--input`) are darker than other lines, 3:1 or more, so an empty field is easy to find.
 - **Busy buttons** (`aria-busy`) keep their full colour, because their text is the progress message.
 - **Placeholders** use the muted text colour (`--muted-foreground`, 5.3:1 or more), because the searches have no other label.
@@ -86,14 +99,14 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 
 ## Where it lives in the app
 
-- **Colours and shadows:** `src/index.css`. `:root` holds the light values and `.dark` the dark ones. shadcn's names are used where one fits (`--primary`, `--card`, `--muted-foreground`), and ours for the rest (`--warning-*`, `--success-*`, `--status-*`).
+- **Colours and shadows:** `src/index.css`. `:root` holds the light values and `.dark` the dark ones. shadcn's names are used where one fits (`--primary`, `--card`, `--muted-foreground`), and ours for the rest (`--warning-*`, `--success-*`, `--status-*`, `--category-*`).
 - **Radius and font:** the `@theme` block of the same file. Inter comes from `@fontsource-variable/inter`, so the app needs no internet.
 - **Controls:** `src/components/ui/`. Size, hover and focus are set there, not where they are used.
 - **Switch:** `src/lib/theme.ts` and `src/components/ThemeToggle.tsx`.
 
 **To add a colour:** give it a name that says what it is for, add its value to both `:root` and `.dark`, map it in `@theme inline`, and add its text/background pair to `src/theme.test.ts`. Components only use the names; `src/rawColors.test.ts` fails on a raw colour.
 
-**Still to bring from the demo**, each with the change that needs it: category, tile, order bar and toast colours. The light values are in `docs/demo/css/themes/crisp.css`. For dark, start from `docs/demo/style-options/night.css`, with teal wherever it uses saffron.
+**Still to bring from the demo**, each with the change that needs it: tile and order bar colours. The light values are in `docs/demo/css/themes/crisp.css`. For dark, start from `docs/demo/style-options/night.css`, with teal wherever it uses saffron.
 
 ### Desktop behaviour
 

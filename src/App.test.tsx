@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backupStatus, json } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
@@ -24,20 +24,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The connection state in the header. */
+const connection = () => within(screen.getByRole('banner')).getByRole('status')
+
 describe('App shell', () => {
   it('says nothing about the connection while starting and while it works', async () => {
     render(<App info={ready} createSocket={createSocket} />)
     expect(screen.getByRole('heading', { name: 'Pedidos' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(connection()).toBeEmptyDOMElement()
 
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(connection()).toBeEmptyDOMElement()
   })
 
   it('says so when the first connection fails', () => {
     render(<App info={ready} createSocket={createSocket} />)
     act(() => FakeSocket.latest().drop())
-    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
+    expect(connection()).toHaveTextContent('Sin conexión, reintentando…')
   })
 
   it('calls the health endpoint with the token and shows the version', async () => {
@@ -52,17 +55,17 @@ describe('App shell', () => {
     vi.useFakeTimers()
     render(<App info={ready} createSocket={createSocket} />)
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(connection()).toBeEmptyDOMElement()
     const healthCallsBefore = fetchMock.mock.calls.length
 
     act(() => FakeSocket.latest().drop())
-    expect(screen.getByRole('status')).toHaveTextContent('Sin conexión, reintentando…')
+    expect(connection()).toHaveTextContent('Sin conexión, reintentando…')
 
     act(() => {
       vi.advanceTimersByTime(600)
     })
     act(() => FakeSocket.latest().open())
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(connection()).toBeEmptyDOMElement()
 
     // Data is reloaded after the reconnect.
     vi.useRealTimers()

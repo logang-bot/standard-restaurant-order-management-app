@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from './money'
+import { formatAmount, formatMoney, parseMoney } from './money'
 
 const nbsp = (s: string) => s.replace(' ', '\u00A0')
 
@@ -26,4 +26,40 @@ describe('formatMoney', () => {
       expect(() => formatMoney(value)).toThrow(TypeError)
     },
   )
+})
+
+describe('parseMoney', () => {
+  it.each([
+    ['12', 1200],
+    ['12,5', 1250],
+    ['12,50', 1250],
+    ['12.50', 1250],
+    ['12.5', 1250],
+    ['Bs 12,50', 1250],
+    ['bs12,50', 1250],
+    ['  12  ', 1200],
+    ['1.234,50', 123450],
+    ['1234,50', 123450],
+    ['1.234', 123400],
+    ['0,01', 1],
+    ['0,29', 29],
+    ['99.999,99', 9_999_999],
+  ])('%s → %i centavos', (text, centavos) => {
+    expect(parseMoney(text)).toBe(centavos)
+  })
+
+  it.each([
+    '', '   ', '0', '0,00', '-5', '12,345', '1,2,3', 'doce', '100000', '100.000', '12,', ',5', '1.23.456',
+    '1.2345', '0.123', '1,234.50', '12 50', '12e3', 'Bs', '9'.repeat(40),
+  ])('refuses "%s"', (text) => {
+    expect(parseMoney(text)).toBeNull()
+  })
+
+  it('reads back what it formats', () => {
+    for (const centavos of [1, 9, 10, 99, 100, 101, 700, 1999, 99_999, 100_000, 123_450, 9_999_999]) {
+      expect(parseMoney(formatMoney(centavos))).toBe(centavos)
+      expect(parseMoney(formatAmount(centavos))).toBe(centavos)
+    }
+    expect(formatAmount(123450)).toBe('1.234,50')
+  })
 })

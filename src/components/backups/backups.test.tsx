@@ -42,22 +42,11 @@ async function renderApp() {
 async function renderScreen() {
   await renderApp()
   click('Administrar')
+  click('Copias de seguridad')
   await screen.findByRole('heading', { name: 'Copias de seguridad' })
 }
 
-describe('Manage area', () => {
-  it('opens on Copias de seguridad and returns to the orders', async () => {
-    await renderScreen()
-    const nav = screen.getByRole('navigation', { name: 'Administrar' })
-    expect(within(nav).getByRole('button', { name: 'Copias de seguridad' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    click('Volver a pedidos')
-    expect(screen.queryByRole('heading', { name: 'Copias de seguridad' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-  })
-
+describe('Backups in the Manage area', () => {
   it('keeps unsaved settings when it is opened again', async () => {
     backend.status = backupStatus({
       warning: 'stale',

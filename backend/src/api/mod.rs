@@ -5,20 +5,22 @@ pub mod backups;
 pub mod error;
 pub mod events_ws;
 pub mod health;
+pub mod menu;
 
 use axum::Router;
 use axum::extract::Request;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{get, post, put};
+use axum::routing::{get, patch, post, put};
 
 use std::time::Duration;
 
 use crate::backup::Backups;
+use crate::business_day::Clock;
 use crate::db::Db;
 use crate::events::EventBus;
 
-pub use error::{ApiError, ApiJson};
+pub use error::{ApiError, ApiJson, ApiPath};
 
 /// Shared state for every handler.
 #[derive(Clone)]
@@ -30,6 +32,7 @@ pub struct AppState {
     pub events: EventBus,
     /// How often the event channel pings each client.
     pub ping_interval: Duration,
+    pub clock: Clock,
 }
 
 /// The API router.
@@ -48,8 +51,16 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
         .route("/api/backups/settings", put(backups::save_settings))
         .route("/api/backups/{name}/restore", post(backups::restore))
         .route("/api/backups/restore-notice/dismiss", post(backups::dismiss_notice))
+        .route("/api/menu", get(menu::menu))
+        .route("/api/menu/categories", post(menu::create_category))
+        .route("/api/menu/categories/{id}", patch(menu::update_category))
+        .route("/api/menu/categories/{id}/move", post(menu::move_category))
+        .route("/api/menu/items", post(menu::create_item))
+        .route("/api/menu/items/{id}", patch(menu::update_item))
+        .route("/api/menu/items/{id}/move", post(menu::move_item))
         .merge(extra)
         .fallback(error::not_found)
+        .method_not_allowed_fallback(error::not_found)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_origin_and_token,

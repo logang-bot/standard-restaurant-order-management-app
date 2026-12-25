@@ -18,6 +18,11 @@ export function errorMessage(code: string): string {
   return es.errors[code] ?? es.genericError
 }
 
+/** Spanish text for anything a call threw. */
+export function errorText(err: unknown): string {
+  return errorMessage(err instanceof ApiError ? err.code : 'unknown')
+}
+
 export interface Api {
   get<T>(path: string): Promise<T>
   send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>

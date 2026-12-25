@@ -14,6 +14,8 @@
     "dev:backend": "cargo run -p backend --bin dev-server --"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "class-variance-authority": "^0.7.1",
@@ -30,6 +32,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

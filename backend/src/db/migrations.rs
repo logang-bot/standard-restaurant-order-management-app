@@ -31,6 +31,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "settings",
         sql: include_str!("../../migrations/0002_settings.sql"),
     },
+    Migration {
+        version: 3,
+        name: "menu",
+        sql: include_str!("../../migrations/0003_menu.sql"),
+    },
 ];
 
 /// The schema version a fully migrated database has with this list.

@@ -12,31 +12,10 @@ use backend::{Running, start};
 use common::*;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_tungstenite::tungstenite::Message;
 
 const DEC_18: &str = "pedidos-2026-12-18_143000.db";
 const DEC_18_AT: &str = "2026-12-18T18:30:00Z";
-
-/// One request on its own connection.
-async fn request(running: &Running, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
-    let body = body.map(|b| b.to_string()).unwrap_or_default();
-    let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
-         Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-        running.token,
-        body.len()
-    );
-    let mut stream = tokio::net::TcpStream::connect(running.addr).await.unwrap();
-    stream.write_all(head.as_bytes()).await.unwrap();
-    stream.write_all(body.as_bytes()).await.unwrap();
-    let mut response = Vec::new();
-    stream.read_to_end(&mut response).await.unwrap();
-    let response = String::from_utf8(response).unwrap();
-    let (head, body) = response.split_once("\r\n\r\n").unwrap();
-    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
-    (status, serde_json::from_str(body).unwrap_or(Value::Null))
-}
 
 /// The error code of a refused request. No error may reveal a path.
 async fn refused(running: &Running, world: &World, method: &str, path: &str, body: Option<Value>) -> (u16, String) {

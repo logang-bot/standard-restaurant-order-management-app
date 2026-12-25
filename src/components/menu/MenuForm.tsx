@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { ApiError, errorMessage } from '@/lib/api'
+import { es } from '@/strings/es'
+import { FieldError } from './parts'
+
+/** Error text by field, or under `form` when it belongs to none. */
+export type FormErrors<Field extends string> = Partial<Record<Field | 'form', string>>
+
+/** Errors and saving for the category and item forms. */
+export function useMenuForm<Field extends string>() {
+  const [errors, setErrors] = useState<FormErrors<Field>>({})
+  const [saving, setSaving] = useState(false)
+  // State is too late to stop a second submit before the next render.
+  const busy = useRef(false)
+  const form = useRef<HTMLFormElement>(null)
+  /** Increases with each refusal, to move the focus once for each. */
+  const [refusals, setRefusals] = useState(0)
+
+  useEffect(() => {
+    if (refusals === 0) return
+    const wrong = form.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [data-invalid="true"] :is(button, input:checked)',
+    )
+    // The button lost the focus while it was disabled.
+    const save = form.current?.querySelector<HTMLElement>('[type="submit"]')
+    ;(wrong ?? save)?.focus()
+  }, [refusals])
+
+  function refuse(next: FormErrors<Field>) {
+    setErrors(next)
+    setRefusals((n) => n + 1)
+  }
+
+  function clearError(field: Field) {
+    setErrors((current) => ({ ...current, [field]: undefined, form: undefined }))
+  }
+
+  /** Runs `request` unless one is running. `fieldOf` says where a refusal is
+   *  shown. Resolves to whether it was saved. */
+  async function save(
+    request: () => Promise<void>,
+    fieldOf: (code: string) => Field | undefined,
+  ): Promise<void> {
+    if (busy.current) return
+    busy.current = true
+    setSaving(true)
+    setErrors({})
+    try {
+      await request()
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'unknown'
+      refuse({ [fieldOf(code) ?? 'form']: errorMessage(code) } as FormErrors<Field>)
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+
+  return { form, errors, saving, refuse, clearError, save }
+}
+
+/** A dialog with a form. The buttons stay in view while long forms scroll. */
+export function FormDialog({
+  title,
+  submitLabel,
+  form,
+  saving,
+  error,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  title: string
+  submitLabel: string
+  form: React.RefObject<HTMLFormElement | null>
+  saving: boolean
+  error?: string
+  onSubmit: () => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    onSubmit()
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
+      <DialogContent
+        className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-xl"
+        aria-describedby={undefined}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DialogTitle className="px-6 pt-6 pb-2">{title}</DialogTitle>
+        <form ref={form} noValidate className="flex min-h-0 flex-col" onSubmit={submit}>
+          <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-4">
+            {children}
+            {error && <FieldError>{error}</FieldError>}
+          </div>
+          <DialogFooter className="border-t px-6 py-4">
+            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+              {es.common.cancel}
+            </Button>
+            <Button type="submit" disabled={saving} aria-busy={saving}>
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A labelled text field with its error. */
+export function TextField({
+  id,
+  label,
+  hint,
+  error,
+  prefix,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  id: string
+  label: string
+  hint?: string
+  error?: string
+  prefix?: string
+}) {
+  const input = (
+    <Input
+      id={id}
+      autoComplete="off"
+      spellCheck={false}
+      aria-invalid={!!error}
+      aria-describedby={error ? `${id}-error` : undefined}
+      {...props}
+    />
+  )
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id} className="flex-wrap leading-snug">
+        {label}
+        {hint && <span className="font-normal text-muted-foreground">{hint}</span>}
+      </Label>
+      {prefix ? (
+        <div className="relative w-48">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-semibold text-muted-foreground"
+          >
+            {prefix}
+          </span>
+          {input}
+        </div>
+      ) : (
+        input
+      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+    </div>
+  )
+}
+
+/** A switch with its text and its error. */
+export function SwitchField({
+  label,
+  checked,
+  onChange,
+  error,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  error?: string
+}) {
+  return (
+    <div data-invalid={!!error}>
+      <label className="flex min-h-10 w-fit items-center gap-3 font-semibold">
+        <Switch checked={checked} onCheckedChange={onChange} />
+        {label}
+      </label>
+      {error && <FieldError>{error}</FieldError>}
+    </div>
+  )
+}

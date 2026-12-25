@@ -1,20 +1,41 @@
-//! Helpers shared by the backup tests.
+//! Helpers shared by the integration tests.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use backend::backup::names::RELEASE_PREFIX;
 use backend::db::{self, Db, MIGRATIONS};
 use backend::settings::{self, CopyDetails, CopyKind};
-use backend::{Config, Restart, Running, start};
-use chrono::{DateTime, Utc};
+use backend::{Clock, Config, Restart, Running, start};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use rusqlite::Connection;
+use serde_json::Value;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub fn at(text: &str) -> DateTime<Utc> {
     text.parse().unwrap()
+}
+
+/// A local time that only changes when a test sets it.
+#[derive(Clone)]
+pub struct SetTime(Arc<Mutex<NaiveDateTime>>);
+
+impl SetTime {
+    pub fn new(local: &str) -> Self {
+        Self(Arc::new(Mutex::new(local.parse().unwrap())))
+    }
+
+    pub fn set(&self, local: &str) {
+        *self.0.lock().unwrap() = local.parse().unwrap();
+    }
+
+    pub fn clock(&self) -> Clock {
+        let time = Arc::clone(&self.0);
+        Clock::new(move || *time.lock().unwrap())
+    }
 }
 
 /// A data folder and a backup folder, and the configuration to start the
@@ -157,4 +178,24 @@ pub async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("timed out waiting for {what}");
+}
+
+/// One request on its own connection.
+pub async fn request(running: &Running, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
+         Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        running.token,
+        body.len()
+    );
+    let mut stream = tokio::net::TcpStream::connect(running.addr).await.unwrap();
+    stream.write_all(head.as_bytes()).await.unwrap();
+    stream.write_all(body.as_bytes()).await.unwrap();
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).await.unwrap();
+    let response = String::from_utf8(response).unwrap();
+    let (head, body) = response.split_once("\r\n\r\n").unwrap();
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    (status, serde_json::from_str(body).unwrap_or(Value::Null))
 }

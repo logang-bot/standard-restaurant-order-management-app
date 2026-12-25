@@ -4,11 +4,14 @@
 
 pub mod api;
 pub mod backup;
+pub mod business_day;
 pub mod db;
 pub mod events;
 pub mod logging;
+pub mod menu;
 pub mod settings;
 pub mod startup;
+pub mod text;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
@@ -16,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use backup::Restart;
+pub use business_day::Clock;
 pub use startup::{StartupError, StartupErrorCode};
 
 /// The application version reported by the health endpoint.
@@ -59,6 +63,10 @@ pub struct Config {
     pub restart: backup::Restart,
     /// Copies a file to or from the backup folder.
     pub copy_file: backup::CopyFile,
+    /// The laptop's local time, which decides the business day.
+    pub clock: Clock,
+    /// How often to check whether a new business day started.
+    pub business_day_check_interval: Duration,
 }
 
 impl Config {
@@ -81,6 +89,8 @@ impl Config {
             backup_check_interval: Duration::from_secs(60 * 60),
             restart: backup::Restart::default(),
             copy_file: backup::CopyFile::default(),
+            clock: Clock::default(),
+            business_day_check_interval: Duration::from_secs(60),
         }
     }
 }
@@ -142,6 +152,7 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
         allowed_origins: api::auth::allowed_origins(config.allow_dev_origin),
         events: events.clone(),
         ping_interval: config.ping_interval,
+        clock: config.clock.clone(),
     };
 
     let server_failed = |e: std::io::Error| StartupError {
@@ -163,6 +174,11 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
         backups.clone(),
         config.first_backup_check,
         config.backup_check_interval,
+    ));
+    tokio::spawn(business_day::announce_changes(
+        config.clock,
+        events.clone(),
+        config.business_day_check_interval,
     ));
     tracing::info!(%addr, "backend started");
 

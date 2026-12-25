@@ -54,6 +54,7 @@ fn app_state(db: Db, token: &str, include_dev: bool, data_dir: &std::path::Path)
         allowed_origins: allowed_origins(include_dev),
         events,
         ping_interval: Duration::from_secs(20),
+        clock: Default::default(),
     }
 }
 
@@ -133,6 +134,15 @@ async fn unknown_route_is_not_found() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(error_code(&body), "not_found");
     assert!(body["error"]["message"].is_string());
+}
+
+#[tokio::test]
+async fn unsupported_method_uses_the_uniform_error() {
+    let h = harness(false);
+    let req = authed(Request::builder().method(Method::DELETE).uri("/api/health"));
+    let (status, _, body) = send(&h, req.body(Body::empty()).unwrap()).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(error_code(&body), "not_found");
 }
 
 #[tokio::test]

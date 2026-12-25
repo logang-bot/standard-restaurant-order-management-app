@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { BackupInfo, BackupStatus } from '@/lib/backups'
+import type { Category, Menu, MenuItem } from '@/lib/menu'
 
 /** Dates without a year in the UI, whenever the tests run. */
 const THIS_YEAR = new Date().getFullYear()
@@ -36,6 +37,49 @@ export function backupStatus(changes: Partial<BackupStatus> = {}): BackupStatus 
   }
 }
 
+export function category(id: number, name: string, changes: Partial<Category> = {}): Category {
+  return { id, name, color: 'blue', active: true, ...changes }
+}
+
+export function menuItem(
+  id: number,
+  categoryId: number,
+  name: string,
+  changes: Partial<MenuItem> = {},
+): MenuItem {
+  return {
+    id,
+    categoryId,
+    name,
+    priceCentavos: 1500,
+    description: '',
+    shortName: '',
+    popular: false,
+    soldOut: false,
+    active: true,
+    ...changes,
+  }
+}
+
+/** *Platos* (1: Silpancho, Pique macho hidden, Majadito), *Sopas* (2: Chairo)
+ *  and *Desayunos* (3), hidden and without items. */
+export function sampleMenu(): Menu {
+  return {
+    businessDay: '2026-12-20',
+    categories: [
+      category(1, 'Platos', { color: 'orange' }),
+      category(2, 'Sopas', { color: 'red' }),
+      category(3, 'Desayunos', { color: 'mustard', active: false }),
+    ],
+    items: [
+      menuItem(11, 1, 'Silpancho', { priceCentavos: 3500, popular: true }),
+      menuItem(12, 1, 'Pique macho', { priceCentavos: 6000, active: false }),
+      menuItem(13, 1, 'Majadito', { priceCentavos: 3000, description: 'Arroz con charque.' }),
+      menuItem(21, 2, 'Chairo', { priceCentavos: 1800, soldOut: true }),
+    ],
+  }
+}
+
 interface Call {
   method: string
   path: string
@@ -45,14 +89,16 @@ interface Call {
 /** Answers `fetch` by method and path, and records every call. */
 export class FakeBackend {
   status = backupStatus()
+  menu = sampleMenu()
   readonly calls: Call[] = []
   private readonly answers = new Map<string, () => Response | Promise<Response>>()
 
   constructor() {
     this.answer('GET', '/api/health', () =>
-      json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 2 }),
+      json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 3 }),
     )
     this.answer('GET', '/api/backups', () => json(200, this.status))
+    this.answer('GET', '/api/menu', () => json(200, this.menu))
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET'
       const path = new URL(url).pathname
@@ -70,6 +116,19 @@ export class FakeBackend {
 
   refuse(method: string, path: string, status: number, code: string): void {
     this.answer(method, path, () => json(status, { error: { code, message: 'english detail' } }))
+  }
+
+  /** Accepts a menu change that turns the menu into `next`. */
+  acceptMenu(method: string, path: string, id: number, next: (menu: Menu) => Menu): void {
+    this.answer(method, path, () => {
+      this.menu = next(this.menu)
+      return json(method === 'POST' ? 201 : 200, { id, menu: this.menu })
+    })
+  }
+
+  /** Makes a request fail as if the backend were gone. */
+  unreachable(method: string, path: string): void {
+    this.answer(method, path, () => Promise.reject(new TypeError('fetch failed')))
   }
 
   /** Calls that change something. */

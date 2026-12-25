@@ -7,13 +7,7 @@ Last updated: 2026-12-25.
 ## Before you start
 
 - **Use a fresh build.** Installers built before 2026-12-25's last text-size change are slightly out of date. Take them from the CI run, or build with `npx tauri build`.
-- **Add some fake data for the restore checks.** Until `menu-catalog` exists every database counts as empty, so the app never offers *Restaurar la copia más reciente*. With the app open, run this on its database (paths in the README, "Where data lives"):
-
-  ```sh
-  sqlite3 <data folder>/pedidos.db "CREATE TABLE scratch (n); INSERT INTO scratch VALUES (1);"
-  ```
-
-  On the offline Windows PC, bring `sqlite3.exe` on a USB stick. Use a test computer: the extra table stays in that database and its backups.
+- **Create a category before the restore checks.** A database without categories, items or orders counts as empty, and the app never offers an empty backup as *Restaurar la copia más reciente*. In the app: *Administrar* → *Categorías* → *Nueva categoría*, for example *Sopas*.
 
 ## 1. CI (needs a push)
 
@@ -54,14 +48,14 @@ Uninstall:
 
 ## 4. Backups with a real USB stick
 
-*Part of tasks 10.1 and 10.2. Add the fake data first.*
+*Part of tasks 10.1 and 10.2. Create a category first (see "Before you start").*
 
 - [ ] Choose a folder on the stick with *Elegir carpeta…* and save.
 - [ ] Close the app: a backup appears on the stick.
 - [ ] Open it, unplug the stick, click *Hacer copia ahora*: an error in Spanish, and the app keeps working.
-- [ ] Plug it back in. Add another row (`INSERT INTO scratch VALUES (2);`) and restore the older backup: the app restarts by itself.
+- [ ] Plug it back in. Create a second category, for example *Bebidas*, and restore the older backup: the app restarts by itself.
 - [ ] The notice names that backup and offers the *Antes de restaurar* copy. `pedidos.before-restore.db` is in the data folder.
-- [ ] *Restaurar la copia más reciente*: the app restarts and both rows are back.
+- [ ] *Restaurar la copia más reciente*: the app restarts and both categories are back.
 - [ ] *Seguir con estos datos*: the notice goes away, and stays away after reopening.
 
 ## 5. Reduced motion
@@ -90,6 +84,21 @@ Windows, in the installed app, on the PC with no internet from section 2:
 - [ ] Outside fields, these do nothing: F5, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Ctrl+P, Ctrl+S, Ctrl+U, F3, F7, Ctrl and +, Ctrl and −, Ctrl+0, Ctrl+wheel.
 - [ ] In *Días que se guardan*: right-click opens the menu, and Ctrl+A, C, V, X and Z work. (On Linux Ctrl+Z does nothing in any field: the system's web engine doesn't support it.) F5 doesn't lose what was typed.
 - [ ] Tab through *Copias de seguridad* and a dialog: every button and field shows the teal ring.
+
+## 7. Menu screens on Windows
+
+*`menu-catalog`. All of it except the screen reader, which hasn't been tried anywhere, passed on Linux on 2026-12-25. Windows uses another web engine, and dragging is what differs most between them.*
+
+In the installed app, *Administrar*:
+
+- [ ] *Categorías*: create two or three. Drag one by its handle above another and drop it: it stays there, also after closing and reopening the app.
+- [ ] While dragging, the row follows the mouse up and down only, no text gets selected, and the page scrolls when the row reaches the edge of a long list.
+- [ ] Focus a handle with Tab, press Space, move with the arrows, press Space: the row stays there. Again with Esc instead of the last Space: it goes back.
+- [ ] *Productos*: create an item with the price `12,5`: the field changes to `12,50` and the list shows *Bs 12,50*.
+- [ ] Choose a category and drag an item. In *Todos* there are no handles.
+- [ ] The star, and the *Disponible* / *Agotado* switch, change with one click.
+- [ ] Open an item's form at 1366×768: the buttons at the bottom are in view, and the fields scroll above them.
+- [ ] A screen reader (Narrator: Ctrl+Win+Enter) says the steps in Spanish while a row is moved with the keyboard.
 
 ## Decisions to make
 
