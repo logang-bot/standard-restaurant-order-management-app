@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
+import { useAccess } from '@/lib/access'
 import { ApiError, errorMessage } from '@/lib/api'
 import { useBackupStatus, type BackupStatus } from '@/lib/backups'
 import { formatDateTime } from '@/lib/dates'
 import { es } from '@/strings/es'
 
-/** Says which backup the data came from, until someone accepts it. */
+/** Says which backup the data came from, until a manager accepts it. Only for
+ *  managers, and for everyone while there is none. */
 export function RestoreNotice({
   onOpenBackups,
 }: {
@@ -15,7 +17,9 @@ export function RestoreNotice({
   const { api } = useConnection()
   const { status, setStatus } = useBackupStatus()
   const [error, setError] = useState<string>()
-  const notice = status?.restoreNotice
+  const { data, user, manage } = useAccess()
+  const forManager = user?.role === 'manager' || manage === 'open' || data?.hasManager === false
+  const notice = forManager && status?.restoreNotice
   if (!notice) return null
   const { newest } = notice
   const text = es.backups.notice

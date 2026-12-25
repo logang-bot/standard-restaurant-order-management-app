@@ -4,7 +4,7 @@ import type { Menu, MenuItem } from '@/lib/menu'
 import { FakeBackend, json, menuItem, sampleMenu } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  button, click, layOutRows, moveWithKeys, nav, renderApp, row, rows, settle, type,
+  button, click, layOutRows, moveWithKeys, nav, openManage, renderApp, row, rows, settle, type,
 } from '@/test/renderApp'
 
 const POST = '/api/menu/items'
@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function open() {
   await renderApp(backend)
-  click('Administrar')
+  await openManage()
 }
 const dialog = () => screen.queryByRole('dialog')
 const inDialog = () => within(screen.getByRole('dialog'))

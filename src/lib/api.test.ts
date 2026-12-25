@@ -19,6 +19,34 @@ describe('createApi', () => {
     expect(init.headers.Authorization).toBe('Bearer secret')
   })
 
+  it('sends the current user and the manager access while there are any', async () => {
+    const fetchFn = vi.fn().mockImplementation(async () => jsonResponse(200, {}))
+    const api = createApi('http://x', 't', fetchFn)
+    const headers = async () => {
+      await api.get('/api/thing')
+      return fetchFn.mock.lastCall![1].headers
+    }
+    api.setAccess('session', 'ana')
+    api.setAccess('manage', 'marcelo')
+    expect(await headers()).toMatchObject({ 'X-Session': 'ana', 'X-Manage': 'marcelo' })
+    api.setAccess('manage', undefined)
+    expect(await headers()).toEqual({ Authorization: 'Bearer t', 'X-Session': 'ana' })
+  })
+
+  it('tells who listens that manager access is missing, and still fails', async () => {
+    const fetchFn = vi.fn().mockImplementation(async () =>
+      jsonResponse(403, { error: { code: 'manage_locked', message: 'x' } }),
+    )
+    const api = createApi('http://x', 't', fetchFn)
+    const listener = vi.fn()
+    const stop = api.onManageLocked(listener)
+    await expect(api.send('POST', '/api/thing')).rejects.toMatchObject({ code: 'manage_locked' })
+    expect(listener).toHaveBeenCalledTimes(1)
+    stop()
+    await expect(api.send('POST', '/api/thing')).rejects.toBeInstanceOf(ApiError)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('sends JSON bodies', async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     await createApi('http://x', 't', fetchFn).send('POST', '/api/thing', { a: 1 })

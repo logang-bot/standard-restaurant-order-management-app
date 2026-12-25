@@ -1,6 +1,9 @@
 import { PencilIcon, PlusIcon, StarIcon } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { EmptyState, ScreenHeading, Tag, useHighlight } from '@/components/manage/parts'
+import { CELL, HEAD, ROW, TABLE } from '@/components/manage/table'
 import { Button } from '@/components/ui/button'
+import { PILL, PILL_ON } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/components/ui/toast'
 import { errorText } from '@/lib/api'
@@ -9,18 +12,8 @@ import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 import { ItemForm } from './ItemForm'
-import {
-  CategoryDot,
-  EmptyState,
-  HiddenTag,
-  MenuLoadFailed,
-  PILL,
-  PILL_ON,
-  ScreenHeading,
-  useHighlight,
-} from './parts'
+import { CategoryDot, MenuLoadFailed } from './parts'
 import { SortableRow, SortableRows } from './SortableRows'
-import { CELL, HEAD, ROW, TABLE } from './table'
 
 const text = es.items
 
@@ -213,7 +206,7 @@ function FilterPill({
     >
       {category && <CategoryDot color={category.color} />}
       <span className="min-w-0 wrap-anywhere">{name}</span>
-      {category && !category.active && <HiddenTag>{es.categories.hidden}</HiddenTag>}
+      {category && !category.active && <Tag>{es.categories.hidden}</Tag>}
       <span className={cn('tabular-nums', !selected && 'text-muted-foreground')}>{count}</span>
     </button>
   )
@@ -271,7 +264,7 @@ function ItemCells({
       <td className={cn(CELL, 'w-full max-w-0', muted)}>
         <p className="font-semibold wrap-anywhere">
           {item.name}
-          {!item.active && <HiddenTag>{text.hidden}</HiddenTag>}
+          {!item.active && <Tag>{text.hidden}</Tag>}
         </p>
         {item.description && (
           <p className="truncate text-muted-foreground" title={item.description}>

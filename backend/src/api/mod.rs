@@ -1,7 +1,9 @@
 //! The HTTP API.
 
+pub mod access;
 pub mod auth;
 pub mod backups;
+pub mod employees;
 pub mod error;
 pub mod events_ws;
 pub mod health;
@@ -15,6 +17,7 @@ use axum::routing::{get, patch, post, put};
 
 use std::time::Duration;
 
+use crate::access::Access;
 use crate::backup::Backups;
 use crate::business_day::Clock;
 use crate::db::Db;
@@ -26,6 +29,7 @@ pub use error::{ApiError, ApiJson, ApiPath};
 #[derive(Clone)]
 pub struct AppState {
     pub db: Db,
+    pub access: Access,
     pub backups: Backups,
     pub token: String,
     pub allowed_origins: Vec<&'static str>,
@@ -45,19 +49,11 @@ pub fn router(state: AppState) -> Router {
 pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
     let cors = auth::cors_layer(&state.allowed_origins);
     Router::new()
-        .route("/api/health", get(health::health))
-        .route(auth::EVENTS_PATH, get(events_ws::events))
-        .route("/api/backups", get(backups::status).post(backups::take))
-        .route("/api/backups/settings", put(backups::save_settings))
-        .route("/api/backups/{name}/restore", post(backups::restore))
-        .route("/api/backups/restore-notice/dismiss", post(backups::dismiss_notice))
-        .route("/api/menu", get(menu::menu))
-        .route("/api/menu/categories", post(menu::create_category))
-        .route("/api/menu/categories/{id}", patch(menu::update_category))
-        .route("/api/menu/categories/{id}/move", post(menu::move_category))
-        .route("/api/menu/items", post(menu::create_item))
-        .route("/api/menu/items/{id}", patch(menu::update_item))
-        .route("/api/menu/items/{id}/move", post(menu::move_item))
+        .merge(open_routes())
+        .merge(management_routes().route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_manager,
+        )))
         .merge(extra)
         .fallback(error::not_found)
         .method_not_allowed_fallback(error::not_found)
@@ -68,6 +64,39 @@ pub fn router_with(state: AppState, extra: Router<AppState>) -> Router {
         .layer(middleware::from_fn(log_request))
         .layer(cors)
         .with_state(state)
+}
+
+/// Everything the app does without a manager's PIN.
+fn open_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/health", get(health::health))
+        .route(auth::EVENTS_PATH, get(events_ws::events))
+        .route("/api/access", get(access::data))
+        .route("/api/session", post(access::sign_in).delete(access::sign_out))
+        .route("/api/manage", post(access::open_manage).delete(access::close_manage))
+        .route("/api/manage/recover", post(access::recover))
+        .route("/api/menu", get(menu::menu))
+        .route("/api/backups", get(backups::status))
+        // Checks by itself who may do it.
+        .route("/api/backups/restore-notice/dismiss", post(backups::dismiss_notice))
+}
+
+/// Everything that needs manager access. A route added here is protected.
+fn management_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/employees", post(employees::create))
+        .route("/api/employees/{id}", patch(employees::update))
+        .route("/api/access/settings", put(access::save_settings))
+        .route("/api/access/recovery-code", post(access::new_recovery_code))
+        .route("/api/menu/categories", post(menu::create_category))
+        .route("/api/menu/categories/{id}", patch(menu::update_category))
+        .route("/api/menu/categories/{id}/move", post(menu::move_category))
+        .route("/api/menu/items", post(menu::create_item))
+        .route("/api/menu/items/{id}", patch(menu::update_item))
+        .route("/api/menu/items/{id}/move", post(menu::move_item))
+        .route("/api/backups", post(backups::take))
+        .route("/api/backups/settings", put(backups::save_settings))
+        .route("/api/backups/{name}/restore", post(backups::restore))
 }
 
 /// Logs method, path and status. Never the query string, which can carry the

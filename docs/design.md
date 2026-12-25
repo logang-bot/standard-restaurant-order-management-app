@@ -59,6 +59,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
   - *(Builder call)* When PIN login is on, an extra setting **"Lock after N minutes idle"** (off by default) returns to the name list after inactivity, so an unattended laptop isn't left open. The order draft in progress is kept.
   - *(Builder call)* After 5 wrong PINs in a row, that name is locked for 30 seconds.
 - **Manage always needs a manager PIN,** whatever the setting and even if a manager is the current user, so the area can't be left open by accident.
+  - **It also locks after 5 minutes without use (decided 2026-12-25),** with PIN login on or off. The PIN pad covers it, and what was half-typed is still there after the PIN. There is no lock, and no PIN is asked for, until the first manager exists.
 
 ## 4. Domain entities
 
@@ -138,8 +139,9 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 
 *(Builder call)* **Forgotten PINs.**
 - Any manager can reset another employee's PIN.
-- If every manager is locked out, first-time setup has generated a one-time **recovery code**, shown once with a prompt to print or write it down. That code resets a manager PIN and is then replaced with a new one.
-- Without this, the restaurant could be locked out of Manage permanently.
+- If every manager is locked out, first-time setup has generated a one-time **recovery code**, shown once with a prompt to write it down. That code resets a manager PIN and is then replaced with a new one. *(Changed 2026-12-25: it said "print or write it down", but the app can't print yet.)*
+- A manager can generate a new recovery code in Settings, which makes the old one stop working, in case the paper is lost *(decided 2026-12-25)*.
+- Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
 Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
@@ -220,7 +222,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
 ### 5.5 Manage area (items, categories, employees, backups, settings)
-- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
+- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3). It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
 - **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out. Hidden items stay in the list with an *Oculto* tag, and a filter shows or leaves them out.
 - **Categories:** create, rename, recolor, reorder, hide. A category with visible items can't be hidden until its items are moved or hidden.
 - **Reordering** categories and items is done by dragging a handle, and also works with the keyboard. It saves on drop.
@@ -231,6 +233,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - Duplicate-check window.
   - Queue order: Ready first (default) or New first. See §5.3.
   - **Require PIN to use the app**, and the idle lock.
+  - **Generate a new recovery code** (see §4).
   - Number of backups to keep.
   - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
 - **Exception:** "sold out today" is also reachable from the order screen (right-click / long-press on a tile, then confirm), without a PIN, because it changes during service. Sold-out marks end by themselves at the start of the next business day (see the catalog rules in §4).
@@ -324,7 +327,7 @@ The header and footer text are set in Settings.
 - Taken automatically when the app closes and once a day while running, using SQLite's online backup (safe while the app is in use).
 - File names include the date and time. The last 30 are kept (configurable).
 - The Backups screen shows the last successful backup time, a "Back up now" button, and **Restore** (choose a backup, confirm, the app restarts on it; the current database is itself backed up first).
-- If no backup folder is set, or the last backup is more than 2 days old, the header shows a visible warning to managers.
+- If no backup folder is set, or the last backup is more than 2 days old, the header shows a visible warning to **everyone** *(changed 2026-12-25, it was only for managers)*: the receptionist is the person most likely to be at the laptop when backups stop, and can tell the manager. Clicking it asks for a manager PIN.
 
 ## 7. Architecture
 
@@ -430,7 +433,7 @@ To confirm with the restaurant:
 1. `persistence-and-backups`: automatic backups, restore, the backup warnings, and checking that the uninstaller keeps the app data. (The database location and migrations moved to `app-foundation`, since migrations need the file.)
 2. `visual-theme`: the Nítido look in the app, light and dark, and the desktop behaviour (no browser menu or browser shortcuts).
 3. `menu-catalog`: categories and items, and the Manage area for them.
-4. `employees-and-access`: employees, current user, manager PIN, optional PIN login and idle lock, PIN recovery code.
+4. `employees-and-access`: employees, current user, manager PIN and its 5-minute lock, optional PIN login and idle lock, PIN recovery code and generating a new one.
 5. `first-time-setup`: start fresh or restore a copy, restaurant name, backup folder, first manager. It follows `employees-and-access` because it creates the first manager and their PIN.
 6. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
 7. `order-queue`: statuses, recent orders list, cancel, search.
@@ -441,4 +444,4 @@ To confirm with the restaurant:
 - `talonarios` comes after `order-queue`: the ticket document, "Ver ticket", "Generar PDF", and the Talonarios control screen.
 - `ticket-printing` is a **follow-up** once the printer is available: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS.
 
-*(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`.
+*(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.

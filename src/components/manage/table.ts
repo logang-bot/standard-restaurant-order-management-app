@@ -1,4 +1,4 @@
-/** Classes shared by the two tables of the menu. */
+/** Classes shared by the tables of Administrar. */
 export const TABLE =
   'w-full border-separate border-spacing-0 rounded-lg border bg-card shadow-sm [&_tbody_td]:border-t'
 /** For each row. Leaves room for the toast below a row brought into view. */

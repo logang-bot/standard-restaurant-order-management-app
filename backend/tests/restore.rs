@@ -9,6 +9,8 @@ use backend::backup::CopyFile;
 use backend::backup::list::BackupInfo;
 use backend::backup::status::Warning;
 use backend::db::{self, MIGRATIONS};
+use backend::employees::Role;
+use backend::secrets::Pin;
 use backend::settings::{self, CopyKind};
 use backend::start;
 use common::*;
@@ -376,7 +378,7 @@ async fn notice_without_a_newer_backup_and_its_dismissal() {
     assert_eq!(notice.newest, None);
 
     let (_, mut events) = running.events.subscribe();
-    let status = running.backups.dismiss_notice().await.unwrap();
+    let status = running.backups.dismiss_notice(None).await.unwrap();
     assert_eq!(status.restore_notice, None);
     let event = events.recv().await.unwrap();
     assert_eq!(event.kind, "backups.status_changed");
@@ -411,4 +413,37 @@ async fn restore_finishes_and_restarts_even_if_the_request_is_dropped() {
     request.abort();
 
     world.wait_for_restart(1).await;
+}
+
+// --- employees-and-access 8.2 ---
+
+#[tokio::test]
+async fn employees_pins_and_the_recovery_code_come_back_with_the_backup() {
+    let world = World::new();
+    let running = world.start_configured().await;
+    let pin = |text: &str| Pin::parse(text).unwrap();
+    let first = running
+        .access
+        .create_employee("Marcelo".into(), Role::Manager, Some(pin("1111")))
+        .await
+        .unwrap();
+    running.access.save_settings(true, Some(10)).await.unwrap();
+    let before = running.access.data().await.unwrap();
+    let backup = running.backups.take_backup().await.unwrap();
+
+    running.access.update_employee(1, None, None, None, Some(Some(pin("2222")))).await.unwrap();
+    running.access.create_employee("Ana".into(), Role::Receptionist, None).await.unwrap();
+    running.access.save_settings(false, None).await.unwrap();
+    let newer_code = running.access.new_recovery_code().await.unwrap();
+    running.backups.save_settings(world.folder(), 90).await.unwrap();
+    running.backups.restore(&backup.name).await.unwrap();
+    world.wait_for_restart(1).await;
+
+    let running = world.start().await;
+    assert_eq!(running.access.data().await.unwrap(), before);
+    assert!(running.access.open_manage(Some(pin("2222"))).await.is_err());
+    running.access.open_manage(Some(pin("1111"))).await.unwrap();
+    assert!(running.access.recover(newer_code, 1, pin("9999")).await.is_err());
+    running.access.recover(first.recovery_code.unwrap(), 1, pin("9999")).await.unwrap();
+    assert_eq!(running.backups.status().await.unwrap().keep_days, 90, "the backup settings stay");
 }

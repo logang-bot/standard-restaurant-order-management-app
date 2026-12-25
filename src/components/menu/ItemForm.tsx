@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { FormDialog, RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
 import { useToast } from '@/components/ui/toast'
 import { useMenu, type Category, type MenuItem } from '@/lib/menu'
 import { formatAmount, parseMoney } from '@/lib/money'
 import { es } from '@/strings/es'
-import { FormDialog, SwitchField, TextField, useMenuForm } from './MenuForm'
-import { RadioPills } from './parts'
+import { CategoryDot } from './parts'
 
 type Field = 'name' | 'category' | 'price' | 'visible'
 
@@ -55,7 +55,7 @@ export function ItemForm({
 }) {
   const { change } = useMenu()
   const { showDone } = useToast()
-  const { form, errors, saving, refuse, clearError, save } = useMenuForm<Field>()
+  const { form, errors, saving, refuse, clearError, save } = useForm<Field>()
   // As it was when the form opened: only what differs from it is sent, so a
   // change made meanwhile elsewhere, or a new business day, isn't undone.
   const [initial] = useState(() => draftOf(item, categoryId))
@@ -136,7 +136,7 @@ export function ItemForm({
         options={choices.map(({ id, name, color, active }) => ({
           value: id,
           label: active ? name : `${name} (${es.categories.hidden})`,
-          color,
+          mark: <CategoryDot color={color} />,
         }))}
         value={draft.categoryId}
         onChange={(id) => set({ categoryId: id }, 'category')}

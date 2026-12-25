@@ -221,11 +221,11 @@ impl Backups {
     }
 
     /// Clears the restored-data notice.
-    pub async fn dismiss_notice(&self) -> Result<Status, BackupError> {
-        self.blocking(|inner| {
+    pub async fn dismiss_notice(&self, by: Option<i64>) -> Result<Status, BackupError> {
+        self.blocking(move |inner| {
             inner.options.db.call_blocking(|conn| {
                 let tx = conn.transaction()?;
-                settings::dismiss_notice(&tx, settings::now())?;
+                settings::dismiss_notice(&tx, settings::now(), by)?;
                 tx.commit()
             })?;
             inner.publish_status();

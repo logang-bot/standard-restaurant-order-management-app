@@ -1,7 +1,7 @@
 //! Access control: allowed browser origins and the per-launch access token.
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use base64::Engine;
@@ -21,6 +21,11 @@ pub const DEV_ORIGIN: &str = "http://localhost:1420";
 /// Path of the WebSocket endpoint, the only place a token is accepted in the
 /// query string (browsers cannot set headers on WebSocket requests).
 pub const EVENTS_PATH: &str = "/api/events";
+
+/// Carries the current user's token.
+pub const SESSION_HEADER: HeaderName = HeaderName::from_static("x-session");
+/// Carries the manager access token.
+pub const MANAGE_HEADER: HeaderName = HeaderName::from_static("x-manage");
 
 /// The browser origins allowed to call the API.
 pub fn allowed_origins(include_dev: bool) -> Vec<&'static str> {
@@ -85,6 +90,22 @@ pub async fn require_origin_and_token(
     }
 }
 
+/// The value of [`SESSION_HEADER`] or [`MANAGE_HEADER`].
+pub fn access_token<'a>(headers: &'a HeaderMap, header: &HeaderName) -> Option<&'a str> {
+    headers.get(header)?.to_str().ok()
+}
+
+/// Rejects requests without the current manager access, before their body is
+/// read. Every management route has it.
+pub async fn require_manager(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    state.access.require_manager(access_token(request.headers(), &MANAGE_HEADER)).await?;
+    Ok(next.run(request).await)
+}
+
 /// CORS for the allowed origins. Outermost layer, so preflight requests and
 /// error responses carry the headers the window needs to read them.
 pub fn cors_layer(origins: &[&'static str]) -> CorsLayer {
@@ -101,7 +122,7 @@ pub fn cors_layer(origins: &[&'static str]) -> CorsLayer {
             Method::PATCH,
             Method::DELETE,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, SESSION_HEADER, MANAGE_HEADER])
 }
 
 #[cfg(test)]

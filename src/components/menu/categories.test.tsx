@@ -5,7 +5,7 @@ import { CATEGORY_COLORS } from '@/lib/menu'
 import { FakeBackend, category, json, sampleMenu } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  button, click, goTo, layOutRows, moveWithKeys, renderApp, row, rows, settle, type,
+  button, click, goTo, layOutRows, moveWithKeys, openManage, renderApp, row, rows, settle, type,
 } from '@/test/renderApp'
 
 const POST = '/api/menu/categories'
@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function open() {
   await renderApp(backend)
-  click('Administrar')
+  await openManage()
   goTo('Categorías')
 }
 const dialog = () => screen.queryByRole('dialog')

@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { AccessData, Employee } from '@/lib/access'
 import type { BackupInfo, BackupStatus } from '@/lib/backups'
 import type { Category, Menu, MenuItem } from '@/lib/menu'
 
@@ -80,18 +81,62 @@ export function sampleMenu(): Menu {
   }
 }
 
+export function employee(id: number, name: string, changes: Partial<Employee> = {}): Employee {
+  return { id, name, role: 'receptionist', active: true, hasPin: false, ...changes }
+}
+
+/** The PIN of every employee who has one, except *Marcelo*, the manager. */
+export const PIN = '3333'
+export const MANAGER_PIN = '1111'
+
+/** Receptionists *Ana* (2, with a PIN) and *Luis* (3, without), and the
+ *  manager *Marcelo* (1). */
+export function sampleAccess(changes: Partial<AccessData> = {}): AccessData {
+  return {
+    employees: [
+      employee(2, 'Ana', { hasPin: true }),
+      employee(3, 'Luis'),
+      employee(1, 'Marcelo', { role: 'manager', hasPin: true }),
+    ],
+    hasManager: true,
+    requirePin: false,
+    idleLockMinutes: null,
+    ...changes,
+  }
+}
+
+const NOBODY: AccessData = {
+  employees: [],
+  hasManager: false,
+  requirePin: false,
+  idleLockMinutes: null,
+}
+
 interface Call {
   method: string
   path: string
   body: unknown
 }
 
+type Answer = (body: unknown) => Response | Promise<Response>
+
+interface SignIn {
+  employeeId: number
+  pin?: string
+  newPin?: string
+}
+
 /** Answers `fetch` by method and path, and records every call. */
 export class FakeBackend {
   status = backupStatus()
   menu = sampleMenu()
+  /** Nobody by default, so nothing asks who is working or for a PIN. */
+  access = NOBODY
   readonly calls: Call[] = []
-  private readonly answers = new Map<string, () => Response | Promise<Response>>()
+  /** The headers of each call, in the same order. */
+  readonly headers: Record<string, string>[] = []
+  private tokens = 0
+  private readonly answers = new Map<string, Answer>()
 
   constructor() {
     this.answer('GET', '/api/health', () =>
@@ -99,23 +144,44 @@ export class FakeBackend {
     )
     this.answer('GET', '/api/backups', () => json(200, this.status))
     this.answer('GET', '/api/menu', () => json(200, this.menu))
+    this.answer('GET', '/api/access', () => json(200, this.access))
+    this.answer('POST', '/api/session', (body) => this.signIn(body as SignIn))
+    this.answer('DELETE', '/api/session', () => new Response(null, { status: 204 }))
+    this.answer('POST', '/api/manage', (body) => {
+      const { pin } = body as { pin?: string }
+      if (this.access.hasManager && pin === undefined) return refusal(403, 'pin_required')
+      if (this.access.hasManager && pin !== MANAGER_PIN) return refusal(403, 'pin_wrong')
+      return json(200, { token: `manage-${++this.tokens}` })
+    })
+    this.answer('DELETE', '/api/manage', () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET'
       const path = new URL(url).pathname
       const body = init.body ? (JSON.parse(String(init.body)) as unknown) : undefined
       this.calls.push({ method, path, body })
+      this.headers.push((init.headers ?? {}) as Record<string, string>)
       const answer = this.answers.get(`${method} ${path}`)
-      if (!answer) return json(404, { error: { code: 'not_found', message: '' } })
-      return answer()
+      if (!answer) return refusal(404, 'not_found')
+      return answer(body)
     })
   }
 
-  answer(method: string, path: string, answer: () => Response | Promise<Response>): void {
+  private signIn({ employeeId, pin, newPin }: SignIn): Response {
+    const found = this.access.employees.find((e) => e.id === employeeId)
+    if (!found?.active) return refusal(404, 'employee_not_found')
+    if (this.access.requirePin && !newPin) {
+      if (pin === undefined) return refusal(403, 'pin_required')
+      if (pin !== (found.role === 'manager' ? MANAGER_PIN : PIN)) return refusal(403, 'pin_wrong')
+    }
+    return json(200, { token: `session-${++this.tokens}`, employeeId })
+  }
+
+  answer(method: string, path: string, answer: Answer): void {
     this.answers.set(`${method} ${path}`, answer)
   }
 
   refuse(method: string, path: string, status: number, code: string): void {
-    this.answer(method, path, () => json(status, { error: { code, message: 'english detail' } }))
+    this.answer(method, path, () => refusal(status, code))
   }
 
   /** Accepts a menu change that turns the menu into `next`. */
@@ -131,11 +197,16 @@ export class FakeBackend {
     this.answer(method, path, () => Promise.reject(new TypeError('fetch failed')))
   }
 
-  /** Calls that change something. */
+  /** Calls that change something, without signing in or opening Administrar. */
   get writes(): Call[] {
-    return this.calls.filter((call) => call.method !== 'GET')
+    return this.calls.filter(
+      ({ method, path }) => method !== 'GET' && path !== '/api/session' && path !== '/api/manage',
+    )
   }
 }
+
+export const refusal = (status: number, code: string) =>
+  json(status, { error: { code, message: 'english detail' } })
 
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

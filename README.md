@@ -4,6 +4,7 @@ Offline desktop app for registering walk-in orders at a restaurant counter. Runs
 
 - Product design: [`docs/design.md`](docs/design.md)
 - Planned and in-progress changes: [`openspec/`](openspec/)
+- Lost PIN or recovery code: [`docs/lost-pin.md`](docs/lost-pin.md)
 - Checks still to do by hand: [`docs/pending-checks.md`](docs/pending-checks.md)
 
 ## How it fits together
@@ -143,7 +144,7 @@ Set up in the app under **Administrar → Copias de seguridad**. Until a folder 
 1. Install the app and open it.
 2. Connect the drive with the backups (or let the cloud folder finish syncing).
 3. In *Copias de seguridad*, click *Cambiar* and choose the folder with the backups.
-4. Restore the newest one.
+4. Restore the newest one. The employees and their PINs come back with it.
 
 **Development builds** name their backups `pedidos-dev-…` and ignore the installed app's, even in the same folder. To test with a real backup, copy it and rename the copy to `pedidos-dev-2026-12-20_220500.db`.
 

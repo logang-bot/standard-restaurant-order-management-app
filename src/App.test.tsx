@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backupStatus, json } from '@/test/fakeBackend'
+import { backupStatus, json, sampleAccess } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import App from './App'
 
@@ -13,8 +13,8 @@ beforeEach(() => {
   FakeSocket.reset()
   fetchMock = vi.fn().mockImplementation(
     async (url: string) =>
-      url.endsWith('/api/backups')
-        ? json(200, backupStatus())
+      url.endsWith('/api/backups') ? json(200, backupStatus())
+        : url.endsWith('/api/access') ? json(200, sampleAccess({ employees: [], hasManager: false }))
         : json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }),
   )
   vi.stubGlobal('fetch', fetchMock)
@@ -46,7 +46,7 @@ describe('App shell', () => {
   it('calls the health endpoint with the token and shows the version', async () => {
     render(<App info={ready} createSocket={createSocket} />)
     expect(await screen.findByText('v0.1.0')).toBeInTheDocument()
-    const [url, init] = fetchMock.mock.calls[0]!
+    const [url, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/health'))!
     expect(url).toBe('http://127.0.0.1:4000/api/health')
     expect(init.headers.Authorization).toBe('Bearer secret')
   })

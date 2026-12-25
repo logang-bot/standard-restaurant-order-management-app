@@ -35,16 +35,16 @@ const STATUSES = ['new', 'preparing', 'ready', 'delivered', 'cancelled']
 const TEXT: [string, string[]][] = [
   ['foreground', [...SURFACES, 'secondary', 'secondary-hover', 'muted', 'warning-soft']],
   ['card-foreground', ['card']],
-  ['popover-foreground', ['popover']],
-  ['muted-foreground', [...SURFACES, 'secondary', 'muted']],
+  ['popover-foreground', ['popover', 'pin-wrong', 'pin-right']],
+  ['muted-foreground', [...SURFACES, 'secondary', 'muted', 'pin-wrong', 'pin-right']],
   ['primary-foreground', ['primary', 'primary-hover']],
-  ['primary', SURFACES],
+  ['primary', [...SURFACES, 'pin-wrong']],
   ['secondary-foreground', ['secondary', 'secondary-hover']],
   ['accent-foreground', ['accent']],
   ['destructive-foreground', ['destructive', 'destructive-hover']],
-  ['destructive-text', [...SURFACES, 'warning-soft']],
+  ['destructive-text', [...SURFACES, 'warning-soft', 'pin-wrong']],
   ['warning-text', ['warning-soft', 'card']],
-  ['success-text', SURFACES],
+  ['success-text', [...SURFACES, 'pin-right']],
   ['toast-foreground', ['toast', 'toast-hover']],
   ...STATUSES.map((s): [string, string[]] => [`status-${s}-text`, [`status-${s}-bg`]]),
 ]
@@ -62,7 +62,7 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     expect(contrast(color(text), color(surface))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each([...SURFACES, 'secondary', 'accent', 'warning-soft'])(
+  it.each([...SURFACES, 'secondary', 'accent', 'warning-soft', 'pin-wrong'])(
     'the focus ring shows on %s',
     (surface) => {
       expect(contrast(color('ring'), color(surface))).toBeGreaterThanOrEqual(3)
@@ -90,6 +90,9 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     ['switch-knob', 'switch-off'],
     ['toast-success', 'toast'],
     ['toast-error', 'toast'],
+    // The dots of the PIN pad and its check.
+    ['input', 'popover'],
+    ['popover', 'success'],
   ])('%s shows on %s', (shape, surface) => {
     expect(contrast(color(shape), color(surface))).toBeGreaterThanOrEqual(3)
   })

@@ -23,19 +23,32 @@ export function errorText(err: unknown): string {
   return errorMessage(err instanceof ApiError ? err.code : 'unknown')
 }
 
+/** The current user and manager access, as headers (backend/src/api/auth.rs). */
+const ACCESS_HEADERS = { session: 'X-Session', manage: 'X-Manage' } as const
+export type AccessKind = keyof typeof ACCESS_HEADERS
+
 export interface Api {
   get<T>(path: string): Promise<T>
   send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>
+  /** What later requests carry. The `api` object stays the same, so a new user
+   *  doesn't make every view load its data again. */
+  setAccess(kind: AccessKind, token: string | undefined): void
+  /** Called whenever a request is refused for lack of manager access. */
+  onManageLocked(listener: () => void): () => void
 }
 
-/** HTTP client for the backend. Every request carries the access token. */
+/** HTTP client for the backend. Every request carries the app's token. */
 export function createApi(
   baseUrl: string,
   token: string,
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): Api {
+  const access = new Map<AccessKind, string>()
+  const lockedListeners = new Set<() => void>()
+
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+    for (const [kind, value] of access) headers[ACCESS_HEADERS[kind]] = value
     if (body !== undefined) headers['Content-Type'] = 'application/json'
 
     let response: Response
@@ -57,6 +70,7 @@ export function createApi(
       } catch {
         // not the uniform error body
       }
+      if (code === 'manage_locked') for (const listener of lockedListeners) listener()
       throw new ApiError(code, response.status)
     }
     if (response.status === 204) return undefined as T
@@ -66,5 +80,13 @@ export function createApi(
   return {
     get: (path) => request('GET', path),
     send: (method, path, body) => request(method, path, body),
+    setAccess: (kind, value) => {
+      if (value === undefined) access.delete(kind)
+      else access.set(kind, value)
+    },
+    onManageLocked: (listener) => {
+      lockedListeners.add(listener)
+      return () => lockedListeners.delete(listener)
+    },
   }
 }

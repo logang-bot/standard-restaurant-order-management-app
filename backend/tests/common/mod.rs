@@ -1,6 +1,7 @@
 //! Helpers shared by the integration tests.
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -180,12 +181,36 @@ pub async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
     panic!("timed out waiting for {what}");
 }
 
-/// One request on its own connection.
+/// Manager access for a backend without a manager, opened once per launch: a
+/// second one would end the first.
+async fn manage_token(running: &Running) -> String {
+    static OPENED: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+    if let Some(token) = OPENED.lock().unwrap().get(&running.token) {
+        return token.clone();
+    }
+    let token = running.access.open_manage(None).await.unwrap();
+    OPENED.lock().unwrap().entry(running.token.clone()).or_insert(token).clone()
+}
+
+/// One request with manager access, on its own connection.
 pub async fn request(running: &Running, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+    let manage = manage_token(running).await;
+    request_with(running, method, path, body, &[("X-Manage", &manage)]).await
+}
+
+/// One request with only the app token and `headers`.
+pub async fn request_with(
+    running: &Running,
+    method: &str,
+    path: &str,
+    body: Option<Value>,
+    headers: &[(&str, &str)],
+) -> (u16, Value) {
     let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
     let head = format!(
         "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
-         Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+         {headers}Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         running.token,
         body.len()
     );

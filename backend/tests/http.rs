@@ -7,6 +7,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::routing::{get, post};
+use backend::access::Access;
 use backend::api::auth::{DEV_ORIGIN, LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN, allowed_origins};
 use backend::api::{self, ApiError, ApiJson, AppState};
 use backend::backup::{self, Backups};
@@ -41,6 +42,7 @@ fn probe_routes() -> Router<AppState> {
 fn app_state(db: Db, token: &str, include_dev: bool, data_dir: &std::path::Path) -> AppState {
     let events = backend::events::EventBus::new(16);
     AppState {
+        access: Access::new(db.clone(), Duration::from_secs(30)),
         backups: Backups::new(backup::Options {
             db: db.clone(),
             events: events.clone(),
@@ -236,21 +238,23 @@ async fn app_window_origins_are_accepted_on_both_platforms() {
 }
 
 #[tokio::test]
-async fn preflight_from_app_window_allows_authorization_header() {
+async fn preflight_from_app_window_allows_every_header_it_sends() {
     let h = harness(false);
     let req = Request::builder()
         .method(Method::OPTIONS)
         .uri("/api/health")
         .header(header::ORIGIN, WINDOWS_APP_ORIGIN)
         .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
-        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization")
+        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,x-session,x-manage")
         .body(Body::empty())
         .unwrap();
     let (status, headers, _) = send(&h, req).await;
     assert!(status.is_success(), "{status}");
     assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], WINDOWS_APP_ORIGIN);
     let allowed = headers[header::ACCESS_CONTROL_ALLOW_HEADERS].to_str().unwrap().to_lowercase();
-    assert!(allowed.contains("authorization"), "{allowed}");
+    for name in ["authorization", "content-type", "x-session", "x-manage"] {
+        assert!(allowed.contains(name), "{name} in {allowed}");
+    }
 }
 
 #[tokio::test]

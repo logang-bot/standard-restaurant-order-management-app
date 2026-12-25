@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '@/strings/es'
 import { BEFORE_RESTORE, DEC_18, FakeBackend, backupStatus } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
-import { click, goTo, nav, renderApp } from '@/test/renderApp'
+import { click, goTo, nav, openManage, renderApp, settle } from '@/test/renderApp'
 
 let backend: FakeBackend
 beforeEach(() => {
@@ -22,7 +22,7 @@ const heading = () => screen.getByRole('heading', { level: 2 }).textContent
 describe('Manage area', () => {
   it('opens on Productos and returns to the orders', async () => {
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     expect(selected()).toEqual(['Productos'])
     expect(heading()).toBe('Productos')
     click('Volver a pedidos')
@@ -32,7 +32,7 @@ describe('Manage area', () => {
 
   it('switches section, with only the open one reachable', async () => {
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     goTo('Categorías')
     expect(selected()).toEqual(['Categorías'])
     // Finds a single heading, table and main button: the rest is hidden.
@@ -43,9 +43,9 @@ describe('Manage area', () => {
 
   it('stays on the open section when Administrar is clicked again', async () => {
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     goTo('Categorías')
-    click('Administrar')
+    await openManage()
     expect(selected()).toEqual(['Categorías'])
   })
 
@@ -59,6 +59,7 @@ describe('Manage area', () => {
     })
     await renderApp(backend)
     click(link)
+    await settle()
     expect(selected()).toEqual(['Copias de seguridad'])
     goTo('Categorías')
     click(link)
@@ -68,7 +69,7 @@ describe('Manage area', () => {
 
   it('keeps unsaved input while switching sections', async () => {
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     goTo('Copias de seguridad')
     click('Cambiar')
     fireEvent.change(screen.getByLabelText('Días que se guardan'), { target: { value: '90' } })
@@ -86,7 +87,7 @@ describe('Manage area', () => {
       },
     })
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     click(es.backups.notice.restoreNewest)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
     goTo('Productos')
@@ -97,7 +98,7 @@ describe('Manage area', () => {
 
   it('keeps the header with the connection state', async () => {
     await renderApp(backend)
-    click('Administrar')
+    await openManage()
     act(() => FakeSocket.latest().drop())
     expect(within(screen.getByRole('banner')).getByRole('status')).toHaveTextContent(
       'Sin conexión, reintentando…',

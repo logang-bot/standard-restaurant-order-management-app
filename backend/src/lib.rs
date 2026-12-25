@@ -2,13 +2,16 @@
 //! WebSocket API. Has no dependency on Tauri so it can be tested and run
 //! headless.
 
+pub mod access;
 pub mod api;
 pub mod backup;
 pub mod business_day;
 pub mod db;
+pub mod employees;
 pub mod events;
 pub mod logging;
 pub mod menu;
+pub mod secrets;
 pub mod settings;
 pub mod startup;
 pub mod text;
@@ -67,6 +70,8 @@ pub struct Config {
     pub clock: Clock,
     /// How often to check whether a new business day started.
     pub business_day_check_interval: Duration,
+    /// How long five wrong PINs in a row block the next try.
+    pub pin_lockout: Duration,
 }
 
 impl Config {
@@ -91,6 +96,7 @@ impl Config {
             copy_file: backup::CopyFile::default(),
             clock: Clock::default(),
             business_day_check_interval: Duration::from_secs(60),
+            pin_lockout: Duration::from_secs(30),
         }
     }
 }
@@ -105,6 +111,7 @@ pub struct Running {
     pub db: db::Db,
     pub events: events::EventBus,
     pub backups: backup::Backups,
+    pub access: access::Access,
 }
 
 impl Running {
@@ -145,8 +152,10 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
         restart: config.restart,
         copy_file: config.copy_file,
     });
+    let access = access::Access::new(db.clone(), config.pin_lockout);
     let state = api::AppState {
         db: db.clone(),
+        access: access.clone(),
         backups: backups.clone(),
         token: token.clone(),
         allowed_origins: api::auth::allowed_origins(config.allow_dev_origin),
@@ -188,6 +197,7 @@ pub async fn start(config: Config) -> Result<Running, StartupError> {
         db,
         events,
         backups,
+        access,
     })
 }
 

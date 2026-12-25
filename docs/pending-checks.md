@@ -6,7 +6,8 @@ Last updated: 2026-12-25.
 
 ## Before you start
 
-- **Use a fresh build.** Installers built before 2026-12-25's last text-size change are slightly out of date. Take them from the CI run, or build with `npx tauri build`.
+- **Use a fresh build.** Installers built before `employees-and-access` have no employees or PINs. Take them from the CI run, or build with `npx tauri build`.
+- **Create the first manager, and write the recovery code down.** In the app: *Administrar* → *Crear encargado*. From then on the app asks *¿Quién está atendiendo?* every time it opens, and *Administrar* asks for that PIN. It also asks again after 5 minutes without use.
 - **Create a category before the restore checks.** A database without categories, items or orders counts as empty, and the app never offers an empty backup as *Restaurar la copia más reciente*. In the app: *Administrar* → *Categorías* → *Nueva categoría*, for example *Sopas*.
 
 ## 1. CI (needs a push)
@@ -48,21 +49,22 @@ Uninstall:
 
 ## 4. Backups with a real USB stick
 
-*Part of tasks 10.1 and 10.2. Create a category first (see "Before you start").*
+*Part of tasks 10.1 and 10.2.* Create a manager and a category first (see "Before you start"). *Administrar* asks for the manager's PIN each time.
 
 - [ ] Choose a folder on the stick with *Elegir carpeta…* and save.
 - [ ] Close the app: a backup appears on the stick.
 - [ ] Open it, unplug the stick, click *Hacer copia ahora*: an error in Spanish, and the app keeps working.
 - [ ] Plug it back in. Create a second category, for example *Bebidas*, and restore the older backup: the app restarts by itself.
+- [ ] Choose the manager's name in *¿Quién está atendiendo?*. The notice is only shown to managers.
 - [ ] The notice names that backup and offers the *Antes de restaurar* copy. `pedidos.before-restore.db` is in the data folder.
-- [ ] *Restaurar la copia más reciente*: the app restarts and both categories are back.
-- [ ] *Seguir con estos datos*: the notice goes away, and stays away after reopening.
+- [ ] *Restaurar la copia más reciente*, and the manager's PIN: the app restarts and both categories are back.
+- [ ] *Seguir con estos datos*: the notice goes away, and stays away after reopening and choosing the manager's name.
 
 ## 5. Reduced motion
 
 *`app-foundation` tasks 6.7 and 9.1. Not urgent while there are few animations; do it by `order-registration`, which adds the order-screen ones.*
 
-Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade.
+Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*.
 
 - [ ] Linux: animations off in the desktop settings (on Hyprland it goes through the desktop portal: `gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards).
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
@@ -89,7 +91,7 @@ Windows, in the installed app, on the PC with no internet from section 2:
 
 *`menu-catalog`. All of it except the screen reader, which hasn't been tried anywhere, passed on Linux on 2026-12-25. Windows uses another web engine, and dragging is what differs most between them.*
 
-In the installed app, *Administrar*:
+In the installed app, *Administrar* (with the manager's PIN):
 
 - [ ] *Categorías*: create two or three. Drag one by its handle above another and drop it: it stays there, also after closing and reopening the app.
 - [ ] While dragging, the row follows the mouse up and down only, no text gets selected, and the page scrolls when the row reaches the edge of a long list.
@@ -99,6 +101,28 @@ In the installed app, *Administrar*:
 - [ ] The star, and the *Disponible* / *Agotado* switch, change with one click.
 - [ ] Open an item's form at 1366×768: the buttons at the bottom are in view, and the fields scroll above them.
 - [ ] A screen reader (Narrator: Ctrl+Win+Enter) says the steps in Spanish while a row is moved with the keyboard.
+
+## 8. PIN pad and locks
+
+*`employees-and-access`. On Linux, sleeping was only simulated, by pausing the app for more than 5 minutes.*
+
+In the installed app on Windows:
+
+- [ ] The pad works with the mouse, the number row and the numeric keypad. Backspace deletes a digit.
+- [ ] A wrong PIN: the card shakes, turns red for about a second and says *PIN incorrecto*. The right one: it turns green, the check draws itself, and *Administrar* opens.
+- [ ] *Administrar* → *Empleados* → *Nuevo empleado*, type a name, and don't touch anything for 5 minutes: the pad covers it. After the PIN, the name is still there.
+- [ ] Again, but put the PC to sleep for more than 5 minutes: on waking, the first click or key only shows the pad.
+- [ ] In a PIN field of the employee form, Windows doesn't offer to save the PIN as a password.
+- [ ] *Ajustes*: turn on *Pedir PIN para usar la aplicación* and a lock after 1 minute, and save. After a minute without use the app asks who is working, and then for that person's PIN.
+- [ ] With Narrator, the pad says how many digits are typed and whether the PIN was right, and never says the digits.
+
+- [ ] Follow the repair in [`lost-pin.md`](lost-pin.md) once, with test data. On Linux it was checked through the API, not in the screens.
+
+On the development laptop (Linux):
+
+- [ ] Open *Administrar*, suspend the laptop for more than 5 minutes and wake it: the pad is there before anything can be used.
+- [ ] In a fresh build of the desktop app, change a price and save it. The packaged window was only used to choose a name and open *Administrar*; saving was checked in the same web engine through the development server.
+- [ ] Click the name in the header: the list reads well. Its small text went from 14 to 16px after the last screenshots.
 
 ## Decisions to make
 
@@ -111,5 +135,26 @@ Found by the design audit of `visual-theme` (2026-12-25). They were there before
 
 - [ ] **The "versión más nueva" startup error also says to reopen the app,** which can't fix it.
 - [ ] Smaller ones: *Guardar* in «¿Guardar menos días?» could say *Guardar menos días*; *Hacer copia ahora* competes with *Guardar* while editing; *Guardar*, *Seguir con estos datos* and *Restaurando…* could show progress; Copias de seguridad stays blank if its data doesn't load; "servidor interno" is jargon.
+
+Found while finishing `employees-and-access` (2026-12-25):
+
+- [ ] **The PIN pad doesn't fit the smallest window.** It is about 660px tall and the window can be made 600px tall, so its top and *Olvidé mi PIN* would be cut off. It fits at 1366×768. Suggested: a more compact pad in short windows.
+- [ ] **A recovery code left on screen stays there** when *Administrar* or the app locks, partly visible behind the pad. Hiding it could lose a code nobody has written down. Decide whether that is acceptable.
+- [ ] Optional: run `/design-audit` on the new screens. Only the automatic lint has reviewed them.
+
+## For later changes
+
+Left open on purpose. Each one belongs in the proposal of the change it names.
+
+- [ ] **`first-time-setup`** (not proposed yet; the draft is in [`design.md` §5.1](design.md#51-first-time-setup)): guide the first start.
+  - Offer restoring a copy before any data is entered.
+  - Ask for the restaurant name and the backup folder.
+  - Create the first manager with the form and the recovery-code screen that already exist. Until then nothing asks for it at the start: a new installation opens on the orders, and the notice is only inside *Administrar*.
+- [ ] **`order-registration`**:
+  - Record the current user on each order.
+  - Let a receptionist mark an item sold out. Today that needs a manager's PIN.
+  - Keep the half-made order when the app locks.
+  - Do the reduced-motion check of section 5.
+- [ ] **The rest of *Ajustes***: restaurant name, business day start (from the next business day), duplicate-check window, queue order and ticket texts, each with the change that needs it.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

@@ -41,6 +41,8 @@ async fn token_never_appears_in_logs() {
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::TRACE)
         .with_ansi(false)
+        // Their digits could look like a PIN.
+        .without_time()
         .with_writer(captured.clone())
         .init();
 
@@ -65,9 +67,70 @@ async fn token_never_appears_in_logs() {
     .unwrap();
     assert!(responses[0].starts_with("HTTP/1.1 200"), "{}", responses[0]);
 
+    let secrets = use_every_secret(addr, running.token.clone()).await;
+
     let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
     assert!(log.contains("/api/health"), "requests are logged:\n{log}");
     assert!(log.contains("/api/events"), "requests are logged:\n{log}");
     assert!(!log.contains(&running.token), "token leaked into the log:\n{log}");
     assert!(!log.contains("token="), "query string leaked into the log:\n{log}");
+    assert!(log.contains("/api/manage/recover"), "requests are logged:\n{log}");
+    for secret in secrets {
+        assert!(!has_word(&log, &secret), "{secret} leaked into the log:\n{log}");
+    }
+}
+
+/// Whether `word` is in `text`, not counting it inside a longer number, such
+/// as a port.
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(start, _)| {
+        let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+        !digit(text[..start].chars().next_back()) && !digit(text[start + word.len()..].chars().next())
+    })
+}
+
+/// Creates PINs, enters them right, wrong and malformed, and uses the
+/// recovery code. Returns everything that must not be in the log.
+async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<String> {
+    tokio::task::spawn_blocking(move || {
+        let send = |method: &str, path: &str, manage: &str, body: &str| {
+            let response = raw_request(
+                addr,
+                &format!(
+                    "{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\n\
+                     X-Manage: {manage}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                     Connection: close\r\n\r\n{body}",
+                    body.len()
+                ),
+            );
+            let (_, body) = response.split_once("\r\n\r\n").unwrap();
+            serde_json::from_str::<serde_json::Value>(body).unwrap_or_default()
+        };
+        let text = |value: &serde_json::Value| value.as_str().unwrap().to_owned();
+
+        let manage = text(&send("POST", "/api/manage", "", "{}")["token"]);
+        let first = send("POST", "/api/employees", &manage, r#"{"name":"Marcelo","role":"manager","pin":"707172"}"#);
+        assert_eq!(first["error"]["code"], "bad_request");
+        let first = send("POST", "/api/employees", &manage, r#"{"name":"Marcelo","role":"manager","pin":"7071"}"#);
+        let code = text(&first["recoveryCode"]);
+        let session = text(&send("POST", "/api/session", "", r#"{"employeeId":1}"#)["token"]);
+        for body in [
+            r#"{"pin":"8081"}"#,
+            r#"{"pin":8082}"#,
+            r#"{"pin":["8083"]}"#,
+            r#"{"pin":"8084""#,
+            r#"{"clave":"8085"}"#,
+        ] {
+            assert!(send("POST", "/api/manage", "", body)["error"].is_object(), "{body}");
+        }
+        let body = format!(r#"{{"code":"{code}","employeeId":1,"newPin":"9091"}}"#);
+        let recovered = send("POST", "/api/manage/recover", "", &body);
+        let mut secrets: Vec<String> =
+            ["7071", "8081", "8082", "8083", "8084", "8085", "9091"].map(String::from).into();
+        secrets.extend([manage, session, code.replace('-', ""), code]);
+        secrets.extend([text(&recovered["token"]), text(&recovered["recoveryCode"])]);
+        secrets
+    })
+    .await
+    .unwrap()
 }

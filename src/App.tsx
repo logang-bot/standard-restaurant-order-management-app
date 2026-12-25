@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AccessProvider } from '@/components/access/AccessProvider'
+import { EmployeePad, ManagerPad } from '@/components/access/pads'
+import { RecoveryCodeDialog } from '@/components/access/RecoveryCodeDialog'
+import { WhoIsWorking } from '@/components/access/WhoIsWorking'
 import { BackupStatusProvider } from '@/components/backups/BackupStatusProvider'
 import { RestoreNotice } from '@/components/backups/RestoreNotice'
 import { RestoringScreen } from '@/components/backups/RestoringScreen'
@@ -6,10 +10,11 @@ import { ConnectionProvider, useConnection } from '@/components/ConnectionProvid
 import { Header } from '@/components/Header'
 import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
 import { MenuProvider } from '@/components/menu/MenuProvider'
-import { ToastProvider } from '@/components/ui/toast'
+import { ToastProvider, useToast } from '@/components/ui/toast'
+import { isCode, useAccess, type Employee } from '@/lib/access'
 import type { RestoreRequest } from '@/lib/backups'
 import { StartupError } from '@/components/StartupError'
-import { createApi } from '@/lib/api'
+import { createApi, errorText } from '@/lib/api'
 import { eventsUrl, readBackendInfo, type BackendInfo } from '@/lib/backend'
 import { EventClient, type SocketLike } from '@/lib/events'
 
@@ -19,26 +24,77 @@ interface Health {
   schemaVersion: number
 }
 
-type View =
-  | { name: 'orders' }
-  | { name: 'manage'; section: ManageSection; restore?: RestoreRequest }
+/** What to open in Administrar. Without one, it stays where it was, or opens on
+ *  the first section. */
+interface Target {
+  section: 'backups'
+  restore?: string
+}
+
+/** The pad on screen, and the current user when it was opened. It belongs to
+ *  that moment: once the app locks or someone else signs in, it's gone. */
+type Pad = { userId: number | undefined } & (
+  | { for: 'manage'; target?: Target }
+  | { for: 'signIn'; employee: Employee }
+)
 
 function Shell() {
   const { api, reloadCount } = useConnection()
   const [version, setVersion] = useState<string>()
-  const [view, setView] = useState<View>({ name: 'orders' })
+  const { showError } = useToast()
+  const access = useAccess()
+  const { data, user, manage } = access
+  /** Where Administrar is. Only matters while it isn't closed. */
+  const [place, setPlace] = useState<{ section: ManageSection; restore?: RestoreRequest }>({
+    section: 'items',
+  })
+  const [openedPad, setPad] = useState<Pad>()
+  const pad = openedPad?.userId === user?.id ? openedPad : undefined
+  if (openedPad && !pad) setPad(undefined)
 
-  /** The only way into Manage; the manager PIN will be asked here. Without a
-   *  target it stays where it is, or opens on the first section. */
-  function openManage(target?: { section: 'backups'; restore?: string }) {
-    setView((current) => {
-      const open = current.name === 'manage' ? current : undefined
-      if (!target) return open ?? { name: 'manage', section: 'items' }
+  // Administrar keeps its own pad when only it locked, also with nobody signed in.
+  const asking =
+    (manage === 'closed' || (manage === 'locked' && access.appLocked)) &&
+    (data ? !user && data.employees.some((employee) => employee.active) : access.failed)
+
+  function goTo(target?: Target) {
+    setPad(undefined)
+    setPlace((current) => {
+      const open = manage === 'closed' ? undefined : current
+      if (!target) return open ?? { section: 'items' }
       // The same request as before, unless a backup was asked for: a new one
       // opens its confirmation.
       const restore = target.restore ? { name: target.restore } : open?.restore
-      return { name: 'manage', section: target.section, restore }
+      return { section: target.section, restore }
     })
+  }
+
+  /** The only way into Administrar. Asks for the manager PIN if there is one. */
+  async function openManage(target?: Target) {
+    if (manage === 'open') return goTo(target)
+    const askPin = () => setPad({ for: 'manage', target, userId: user?.id })
+    if (data?.hasManager) return askPin()
+    try {
+      const enter = await access.openManage()
+      enter()
+      goTo(target)
+    } catch (err) {
+      if (isCode(err, 'pin_required')) askPin()
+      else showError(errorText(err))
+    }
+  }
+
+  /** Switches user. Asks for their PIN while PIN login is on. */
+  async function chooseUser(employee: Employee) {
+    const askPin = () => setPad({ for: 'signIn', employee, userId: user?.id })
+    if (data?.requirePin) return askPin()
+    try {
+      const enter = await access.signIn(employee.id)
+      enter()
+    } catch (err) {
+      if (!isCode(err, 'pin_required')) throw err
+      askPin()
+    }
   }
 
   // Reloaded after resync/reconnect, the pattern every data view follows.
@@ -61,18 +117,40 @@ function Shell() {
     <div className="flex h-screen flex-col">
       <Header
         version={version}
-        onManage={() => openManage()}
-        onOpenBackups={() => openManage({ section: 'backups' })}
+        onManage={() => void openManage()}
+        onOpenBackups={() => void openManage({ section: 'backups' })}
+        onChooseUser={chooseUser}
       />
-      <RestoreNotice onOpenBackups={(restore) => openManage({ section: 'backups', restore })} />
-      {view.name === 'orders' ? (
+      <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
+      {manage === 'closed' ? (
         <main className="flex-1" />
       ) : (
         <ManageArea
-          section={view.section}
-          restore={view.restore}
-          onSection={(section) => setView({ ...view, section })}
-          onClose={() => setView({ name: 'orders' })}
+          section={place.section}
+          restore={place.restore}
+          onSection={(section) => setPlace({ ...place, section })}
+          onClose={access.closeManage}
+        />
+      )}
+      <RecoveryCodeDialog />
+      {asking && (
+        <WhoIsWorking onChoose={chooseUser} onManage={() => void openManage()} />
+      )}
+      {(pad?.for === 'manage' || (manage === 'locked' && !asking)) && (
+        <ManagerPad
+          onOpened={() => goTo(pad?.for === 'manage' ? pad.target : undefined)}
+          // From the question it goes back there. Otherwise it leaves Administrar.
+          onCancel={() => {
+            setPad(undefined)
+            if (!asking) access.closeManage()
+          }}
+        />
+      )}
+      {pad?.for === 'signIn' && (
+        <EmployeePad
+          employee={pad.employee}
+          onSignedIn={() => setPad(undefined)}
+          onCancel={() => setPad(undefined)}
         />
       )}
       <RestoringScreen />
@@ -96,13 +174,15 @@ function ConnectedApp({
   )
   return (
     <ConnectionProvider api={api} client={client}>
-      <BackupStatusProvider>
-        <MenuProvider>
-          <ToastProvider>
-            <Shell />
-          </ToastProvider>
-        </MenuProvider>
-      </BackupStatusProvider>
+      <AccessProvider>
+        <BackupStatusProvider>
+          <MenuProvider>
+            <ToastProvider>
+              <Shell />
+            </ToastProvider>
+          </MenuProvider>
+        </BackupStatusProvider>
+      </AccessProvider>
     </ConnectionProvider>
   )
 }

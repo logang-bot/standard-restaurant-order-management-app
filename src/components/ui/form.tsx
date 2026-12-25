@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -6,13 +6,18 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ApiError, errorMessage } from '@/lib/api'
 import { es } from '@/strings/es'
-import { FieldError } from './parts'
+import { cn } from '@/lib/utils'
+
+/** Shared by the filter's buttons and the forms' radio buttons. */
+export const PILL =
+  'inline-flex min-h-10 max-w-full items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-left font-semibold text-card-foreground transition-colors hover:bg-secondary'
+export const PILL_ON = 'border-primary bg-accent text-accent-foreground hover:bg-accent'
 
 /** Error text by field, or under `form` when it belongs to none. */
 export type FormErrors<Field extends string> = Partial<Record<Field | 'form', string>>
 
-/** Errors and saving for the category and item forms. */
-export function useMenuForm<Field extends string>() {
+/** Errors and saving for a form. */
+export function useForm<Field extends string>() {
   const [errors, setErrors] = useState<FormErrors<Field>>({})
   const [saving, setSaving] = useState(false)
   // State is too late to stop a second submit before the next render.
@@ -23,11 +28,12 @@ export function useMenuForm<Field extends string>() {
 
   useEffect(() => {
     if (refusals === 0) return
-    const wrong = form.current?.querySelector<HTMLElement>(
-      '[aria-invalid="true"], [data-invalid="true"] :is(button, input:checked)',
-    )
+    const find = (selector: string) => form.current?.querySelector<HTMLElement>(selector)
+    const wrong =
+      find('[aria-invalid="true"], [data-invalid="true"] :is(button, input:checked)') ??
+      find('[data-invalid="true"] input')
     // The button lost the focus while it was disabled.
-    const save = form.current?.querySelector<HTMLElement>('[type="submit"]')
+    const save = find('[type="submit"]')
     ;(wrong ?? save)?.focus()
   }, [refusals])
 
@@ -167,22 +173,100 @@ export function TextField({
 /** A switch with its text and its error. */
 export function SwitchField({
   label,
+  hint,
   checked,
+  disabled,
   onChange,
   error,
 }: {
   label: string
+  hint?: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
   error?: string
 }) {
+  const id = useId()
   return (
     <div data-invalid={!!error}>
-      <label className="flex min-h-10 w-fit items-center gap-3 font-semibold">
-        <Switch checked={checked} onCheckedChange={onChange} />
+      <label
+        className={cn(
+          'flex min-h-10 w-fit items-center gap-3 font-semibold',
+          disabled && 'text-muted-foreground',
+        )}
+      >
+        <Switch
+          checked={checked}
+          disabled={disabled}
+          aria-describedby={hint ? id : undefined}
+          onCheckedChange={onChange}
+        />
         {label}
       </label>
+      {hint && (
+        <p id={id} className="measure text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && <FieldError>{error}</FieldError>}
     </div>
+  )
+}
+
+/** One choice of several, all in view. */
+export function RadioPills<T extends string | number>({
+  legend,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  legend: string
+  options: { value: T; label: string; mark?: ReactNode }[]
+  /** `undefined` until something is chosen. */
+  value: T | undefined
+  onChange: (value: T) => void
+  error?: string
+}) {
+  const id = useId()
+  return (
+    <fieldset
+      className="min-w-0 space-y-2"
+      data-invalid={!!error}
+      aria-describedby={error ? `${id}-error` : undefined}
+    >
+      <legend className="font-semibold">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className={cn(
+              PILL,
+              'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+              option.value === value && PILL_ON,
+            )}
+          >
+            <input
+              type="radio"
+              name={id}
+              className="sr-only"
+              checked={option.value === value}
+              onChange={() => onChange(option.value)}
+            />
+            {option.mark}
+            <span className="min-w-0 wrap-anywhere">{option.label}</span>
+          </label>
+        ))}
+      </div>
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+    </fieldset>
+  )
+}
+
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="measure text-destructive-text">
+      {children}
+    </p>
   )
 }

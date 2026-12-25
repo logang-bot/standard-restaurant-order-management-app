@@ -1,9 +1,9 @@
 import { useState } from 'react'
+import { FormDialog, PILL, RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
 import { useToast } from '@/components/ui/toast'
 import { CATEGORY_COLORS, useMenu, type Category } from '@/lib/menu'
 import { es } from '@/strings/es'
-import { FormDialog, SwitchField, TextField, useMenuForm } from './MenuForm'
-import { CategoryDot, PILL, RadioPills } from './parts'
+import { CategoryDot } from './parts'
 import { cn } from '@/lib/utils'
 
 /** Creates a category, or edits `category`. */
@@ -18,7 +18,7 @@ export function CategoryForm({
 }) {
   const { menu, change } = useMenu()
   const { showDone } = useToast()
-  const { form, errors, saving, refuse, clearError, save } = useMenuForm<'name' | 'visible'>()
+  const { form, errors, saving, refuse, clearError, save } = useForm<'name' | 'visible'>()
   // As it was when the form opened: only what differs from it is sent.
   const [initial] = useState(() => {
     const used = menu?.categories.map((other) => other.color) ?? []
@@ -90,7 +90,7 @@ export function CategoryForm({
       />
       <RadioPills
         legend={text.color}
-        options={CATEGORY_COLORS.map((value) => ({ value, label: text.colors[value], color: value }))}
+        options={CATEGORY_COLORS.map((value) => ({ value, label: text.colors[value], mark: <CategoryDot color={value} /> }))}
         value={color}
         onChange={setColor}
       />

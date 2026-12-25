@@ -91,7 +91,8 @@ fn notice_round_trips_and_dismissal_records_the_time() {
     settings::set_notice(&conn, &notice).unwrap();
     assert_eq!(settings::notice(&conn).unwrap(), Some(notice));
 
-    settings::dismiss_notice(&conn, at("2026-12-25T19:00:00Z")).unwrap();
+    settings::dismiss_notice(&conn, at("2026-12-25T19:00:00Z"), Some(7)).unwrap();
+    assert_eq!(settings::notice_dismissed_by(&conn).unwrap(), Some(7));
     assert_eq!(settings::notice(&conn).unwrap(), None);
     let raw: String = conn
         .query_row("SELECT value FROM settings WHERE key = 'restore.notice_dismissed_at'", [], |r| r.get(0))
@@ -120,4 +121,31 @@ fn carrying_over_replaces_every_backup_setting_and_nothing_else() {
         .query_row("SELECT value FROM settings WHERE key = 'restaurant.name'", [], |r| r.get(0))
         .unwrap();
     assert_eq!(name, "Sabor");
+}
+
+// --- employees-and-access 1.3: PIN settings ---
+
+#[test]
+fn pin_settings_are_off_by_default_and_round_trip() {
+    let (_tmp, conn) = open();
+    assert!(!settings::require_pin(&conn).unwrap());
+    assert_eq!(settings::idle_lock_minutes(&conn).unwrap(), None);
+    assert_eq!(settings::recovery_code_hash(&conn).unwrap(), None);
+    assert_eq!(settings::notice_dismissed_by(&conn).unwrap(), None);
+
+    settings::set_require_pin(&conn, true).unwrap();
+    settings::set_recovery_code_hash(&conn, "hash").unwrap();
+    assert!(settings::require_pin(&conn).unwrap());
+    assert_eq!(settings::recovery_code_hash(&conn).unwrap().as_deref(), Some("hash"));
+    settings::set_require_pin(&conn, false).unwrap();
+    assert!(!settings::require_pin(&conn).unwrap());
+
+    // Out of range counts as not set; saving it is refused before this.
+    for (minutes, read) in [(0, None), (1, Some(1)), (60, Some(60)), (61, None)] {
+        settings::set_idle_lock_minutes(&conn, Some(minutes)).unwrap();
+        assert_eq!(settings::idle_lock_minutes(&conn).unwrap(), read, "{minutes}");
+    }
+    settings::set_idle_lock_minutes(&conn, Some(5)).unwrap();
+    settings::set_idle_lock_minutes(&conn, None).unwrap();
+    assert_eq!(settings::idle_lock_minutes(&conn).unwrap(), None);
 }

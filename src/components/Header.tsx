@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { es } from '@/strings/es'
+import type { Employee } from '@/lib/access'
+import { UserMenu } from './access/UserMenu'
 import { BackupWarning } from './backups/BackupWarning'
 import { useConnection } from './ConnectionProvider'
 import { ThemeToggle } from './ThemeToggle'
@@ -8,10 +10,12 @@ export function Header({
   version,
   onManage,
   onOpenBackups,
+  onChooseUser,
 }: {
   version?: string
   onManage: () => void
   onOpenBackups: () => void
+  onChooseUser: (employee: Employee) => Promise<void>
 }) {
   const { status } = useConnection()
   // Not while 'connecting': that is only the first moment after starting.
@@ -39,6 +43,7 @@ export function Header({
           )}
         </div>
         <ThemeToggle />
+        <UserMenu onChoose={onChooseUser} />
         <Button variant="outline" onClick={onManage}>
           {es.manage.title}
         </Button>

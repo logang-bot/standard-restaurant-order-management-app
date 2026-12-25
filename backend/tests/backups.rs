@@ -115,6 +115,27 @@ async fn database_with_only_settings_counts_as_empty() {
     assert!(!running.backups.take_backup().await.unwrap().source_empty);
 }
 
+#[tokio::test]
+async fn an_employee_counts_as_data_and_the_pin_settings_do_not() {
+    let world = World::new();
+    let running = world.start_configured().await;
+    running
+        .db
+        .call(|c| {
+            settings::set_require_pin(c, true)?;
+            settings::set_recovery_code_hash(c, "hash")
+        })
+        .await
+        .unwrap();
+    assert!(running.backups.take_backup().await.unwrap().source_empty);
+    running
+        .db
+        .call(|c| c.execute_batch("INSERT INTO employees (name, name_key, role) VALUES ('Ana', 'ana', 'receptionist')"))
+        .await
+        .unwrap();
+    assert!(!running.backups.take_backup().await.unwrap().source_empty);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn backup_while_another_task_keeps_writing() {
     let world = World::new();

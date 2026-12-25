@@ -271,3 +271,45 @@ fn the_menu_tables_refuse_what_the_rules_forbid() {
     assert!(item(1, 0, 0).is_err(), "a price of 0");
     assert!(item(99, 1800, 0).is_err(), "a category that doesn't exist");
 }
+
+// --- employees-and-access 1.1: employees table ---
+
+#[test]
+fn version_3_database_gains_employees_and_keeps_its_menu_and_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..3]).unwrap();
+        backend::settings::set_folder(&conn, "/media/usb").unwrap();
+        conn.execute_batch(
+            "INSERT INTO categories (name, name_key, color, sort_order) VALUES ('Sopas', 'sopas', 'blue', 0);
+             INSERT INTO menu_items (category_id, name, name_key, price_centavos, sort_order)
+             VALUES (1, 'Chairo', 'chairo', 1800, 0);",
+        )
+        .unwrap();
+    }
+    let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..4]).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 4);
+    assert_eq!(backend::settings::folder(&conn).unwrap().as_deref(), Some("/media/usb"));
+    let count = |table: &str| -> i64 {
+        conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!((count("categories"), count("menu_items"), count("employees")), (1, 1, 0));
+}
+
+#[test]
+fn the_employees_table_refuses_what_the_rules_forbid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    let add = |key: &str, role: &str, pin: Option<&str>, active: i64| {
+        conn.execute(
+            "INSERT INTO employees (name, name_key, role, pin_hash, active) VALUES (?1, ?1, ?2, ?3, ?4)",
+            rusqlite::params![key, role, pin, active],
+        )
+    };
+    add("ana", "receptionist", None, 1).unwrap();
+    add("ana", "receptionist", None, 0).unwrap();
+    add("rosa", "manager", Some("hash"), 1).unwrap();
+    assert!(add("ana", "receptionist", None, 1).is_err(), "two active employees with the same name");
+    assert!(add("luis", "manager", None, 1).is_err(), "a manager without a PIN");
+    assert!(add("luis", "cook", None, 1).is_err(), "an unknown role");
+}

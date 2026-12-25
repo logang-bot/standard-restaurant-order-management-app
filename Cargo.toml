@@ -7,3 +7,8 @@ version = "0.1.0"
 edition = "2024"
 license = "UNLICENSED"
 publish = false
+
+# Without this, checking a PIN takes noticeably long in development and tests.
+[profile.dev.package]
+argon2.opt-level = 3
+blake2.opt-level = 3

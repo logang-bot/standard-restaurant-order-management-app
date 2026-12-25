@@ -76,6 +76,7 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
   | `pink` | `#d9468f` | `#ee74ae` |
 
 - **Star, switch and toast** (`--star`, `--switch-*`, `--toast*`): shapes are at least 3:1 on what is behind them, so the star and the switch's off state are darker than in the demo. The toast is dark on light and light on dark.
+- **PIN pad** (`--pin-wrong`, `--pin-right`): the card's whole background after a PIN, a 14% tint of the danger and the success colour. The result is always written too.
 - **Danger:** `#c4302b` in light and `#c93339` in dark, with white text (5.5:1 and 5.2:1). Error messages use the text version, `#b02a25` and `#ff9090`.
 - **Focus:** a solid 3px outline, 2px off the control, in `--ring` (3:1 or more on every surface). The gap is transparent, so it works on any background. The toast uses its own text colour.
 - **Field borders** (`--input`) are darker than other lines, 3:1 or more, so an empty field is easy to find.

@@ -42,6 +42,7 @@ async function renderApp() {
 async function renderScreen() {
   await renderApp()
   click('Administrar')
+  await act(async () => {})
   click('Copias de seguridad')
   await screen.findByRole('heading', { name: 'Copias de seguridad' })
 }
@@ -288,6 +289,7 @@ describe('restore dialog', () => {
     const dialog = await openDialog()
     expect(dialog).toHaveTextContent('18 dic, 14:30')
     expect(dialog).toHaveTextContent('se reemplazarán')
+    expect(dialog).toHaveTextContent('los empleados, los PIN y el código de recuperación')
     expect(dialog).toHaveTextContent('Antes de restaurar')
     expect(dialog).toHaveTextContent('se reiniciará')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
@@ -391,6 +393,7 @@ describe('restored-data notice', () => {
     backend.status = withNotice(true)
     await renderApp()
     if (from === 'manage') click('Administrar')
+    await act(async () => {})
     click('Restaurar la copia más reciente')
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('25 dic, 18:30')

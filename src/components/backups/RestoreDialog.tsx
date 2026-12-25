@@ -30,6 +30,7 @@ export function RestoreDialog({
           <DialogDescription asChild className="space-y-3">
             <div>
               <p>{es.backups.dialogReplace(when)}</p>
+              <p>{es.backups.dialogAccess}</p>
               <p>{es.backups.dialogSafety}</p>
               <p>{es.backups.dialogRestart}</p>
             </div>

@@ -14,6 +14,9 @@ pub const DEFAULT_KEEP_DAYS: u32 = 30;
 pub const MIN_KEEP_DAYS: u32 = 2;
 pub const MAX_KEEP_DAYS: u32 = 365;
 
+pub const MIN_IDLE_LOCK_MINUTES: u32 = 1;
+pub const MAX_IDLE_LOCK_MINUTES: u32 = 60;
+
 const FOLDER: &str = "backup.folder";
 const KEEP_DAYS: &str = "backup.keep_days";
 const LAST_SUCCESS_AT: &str = "backup.last_success_at";
@@ -25,6 +28,10 @@ const COPY_RESTORING_TAKEN_AT: &str = "backup_copy.restoring_taken_at";
 const COPY_SOURCE_EMPTY: &str = "backup_copy.source_empty";
 const NOTICE: &str = "restore.notice";
 const NOTICE_DISMISSED_AT: &str = "restore.notice_dismissed_at";
+const NOTICE_DISMISSED_BY: &str = "restore.notice_dismissed_by";
+const REQUIRE_PIN: &str = "access.require_pin";
+const IDLE_LOCK_MINUTES: &str = "access.idle_lock_minutes";
+const RECOVERY_CODE_HASH: &str = "access.recovery_code_hash";
 
 /// The current time at the precision settings are stored with.
 pub fn now() -> DateTime<Utc> {
@@ -171,13 +178,55 @@ pub fn set_notice(conn: &Connection, notice: &RestoreNotice) -> rusqlite::Result
     set(conn, NOTICE, &serde_json::to_string(notice).expect("a notice always serialises"))
 }
 
-/// Clears the notice and records when. Does nothing when none is pending.
-pub fn dismiss_notice(conn: &Connection, at: DateTime<Utc>) -> rusqlite::Result<()> {
+/// Clears the notice and records when, and which employee did it (`None`
+/// while there is no manager). Does nothing when none is pending.
+pub fn dismiss_notice(conn: &Connection, at: DateTime<Utc>, by: Option<i64>) -> rusqlite::Result<()> {
     if get(conn, NOTICE)?.is_none() {
         return Ok(());
     }
     delete(conn, NOTICE)?;
-    set(conn, NOTICE_DISMISSED_AT, &format_time(at))
+    set(conn, NOTICE_DISMISSED_AT, &format_time(at))?;
+    match by {
+        Some(id) => set(conn, NOTICE_DISMISSED_BY, &id.to_string()),
+        None => delete(conn, NOTICE_DISMISSED_BY),
+    }
+}
+
+/// The employee who dismissed the last notice.
+pub fn notice_dismissed_by(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+    Ok(get(conn, NOTICE_DISMISSED_BY)?.and_then(|text| text.parse().ok()))
+}
+
+/// Whether using the app needs a PIN.
+pub fn require_pin(conn: &Connection) -> rusqlite::Result<bool> {
+    Ok(get(conn, REQUIRE_PIN)?.as_deref() == Some("true"))
+}
+
+pub fn set_require_pin(conn: &Connection, on: bool) -> rusqlite::Result<()> {
+    set(conn, REQUIRE_PIN, if on { "true" } else { "false" })
+}
+
+/// Minutes without use before the app locks. `None` is never. Only counts
+/// while [`require_pin`] is on.
+pub fn idle_lock_minutes(conn: &Connection) -> rusqlite::Result<Option<u32>> {
+    Ok(get(conn, IDLE_LOCK_MINUTES)?
+        .and_then(|text| text.parse().ok())
+        .filter(|minutes| (MIN_IDLE_LOCK_MINUTES..=MAX_IDLE_LOCK_MINUTES).contains(minutes)))
+}
+
+pub fn set_idle_lock_minutes(conn: &Connection, minutes: Option<u32>) -> rusqlite::Result<()> {
+    match minutes {
+        Some(minutes) => set(conn, IDLE_LOCK_MINUTES, &minutes.to_string()),
+        None => delete(conn, IDLE_LOCK_MINUTES),
+    }
+}
+
+pub fn recovery_code_hash(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    get(conn, RECOVERY_CODE_HASH)
+}
+
+pub fn set_recovery_code_hash(conn: &Connection, hash: &str) -> rusqlite::Result<()> {
+    set(conn, RECOVERY_CODE_HASH, hash)
 }
 
 /// Every `backup.*` setting (not the `backup_copy.*` details), for carrying

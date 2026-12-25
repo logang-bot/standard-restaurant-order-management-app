@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import App from '@/App'
 import type { FakeBackend } from './fakeBackend'
 import { FakeSocket } from './fakeSocket'
@@ -22,6 +22,20 @@ export const button = (name: string | RegExp) => screen.getByRole('button', { na
 export const click = (name: string | RegExp) => fireEvent.click(button(name))
 export const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+/** Opens Administrar, which asks the backend first. */
+export async function openManage() {
+  click('Administrar')
+  await settle()
+}
+
+/** Types on the keyboard, digits or key names, and lets the answer arrive. */
+export async function press(...keys: string[]) {
+  for (const key of keys.flatMap((k) => (/^\d+$/.test(k) ? [...k] : [k]))) {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key })
+  }
+  await settle()
+}
 
 export const nav = () => screen.getByRole('navigation', { name: 'Administrar' })
 export const goTo = (section: string) =>
@@ -64,3 +78,10 @@ export async function moveWithKeys(name: string, steps: number, end = 'Space') {
   for (let i = 0; i < Math.abs(steps); i++) await press(steps > 0 ? 'ArrowDown' : 'ArrowUp')
   await press(end)
 }
+
+/** Turns on the system's reduce-motion setting, so a right PIN opens at once. */
+export const reduceMotion = () => vi.stubGlobal('matchMedia', () => ({ matches: true }))
+
+/** The dialog in front. */
+export const front = () => screen.getAllByRole('dialog').at(-1)!
+export const inFront = () => within(front())

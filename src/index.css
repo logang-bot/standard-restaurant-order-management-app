@@ -22,6 +22,14 @@
       background-color: var(--accent);
     }
   }
+
+  /* The check of a right PIN draws itself. */
+  --animate-draw: draw 0.35s ease-in-out;
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
 }
 
 @theme inline {
@@ -85,6 +93,9 @@
   --color-category-purple: var(--category-purple);
   --color-category-green: var(--category-green);
   --color-category-pink: var(--category-pink);
+
+  --color-pin-wrong: var(--pin-wrong);
+  --color-pin-right: var(--pin-right);
 
   --color-star: var(--star);
   --color-switch-on: var(--switch-on);
@@ -156,6 +167,9 @@
   --category-purple: #9a5bd0;
   --category-green: #1f9d77;
   --category-pink: #d9468f;
+
+  --pin-wrong: #f7e2e1;
+  --pin-right: #e0f1e7;
 
   --star: #c08300;
   --switch-on: #1f9d57;
@@ -231,6 +245,9 @@
   --category-purple: #b98be6;
   --category-green: #3fc096;
   --category-pink: #ee74ae;
+
+  --pin-wrong: #31232c;
+  --pin-right: #1b3432;
 
   --star: #f5b52e;
   --switch-on: #2a9d58;

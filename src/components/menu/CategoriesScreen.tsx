@@ -1,5 +1,7 @@
 import { PencilIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
+import { EmptyState, ScreenHeading, Tag, useHighlight } from '@/components/manage/parts'
+import { CELL, HEAD, ROW, TABLE } from '@/components/manage/table'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { errorText } from '@/lib/api'
@@ -7,9 +9,8 @@ import { useMenu, type Category } from '@/lib/menu'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 import { CategoryForm } from './CategoryForm'
-import { CategoryDot, EmptyState, HiddenTag, MenuLoadFailed, ScreenHeading, useHighlight } from './parts'
+import { CategoryDot, MenuLoadFailed } from './parts'
 import { SortableRow, SortableRows } from './SortableRows'
-import { CELL, HEAD, ROW, TABLE } from './table'
 
 /** Every category, hidden ones included, in the order of the menu. */
 export function CategoriesScreen() {
@@ -73,7 +74,7 @@ export function CategoriesScreen() {
                         <CategoryDot color={category.color} />
                         <span className="min-w-0 font-semibold wrap-anywhere">
                           {category.name}
-                          {!category.active && <HiddenTag>{text.hidden}</HiddenTag>}
+                          {!category.active && <Tag>{text.hidden}</Tag>}
                         </span>
                       </span>
                     </td>

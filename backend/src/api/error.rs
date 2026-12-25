@@ -9,8 +9,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
+use crate::access::AccessError;
 use crate::backup::BackupError;
 use crate::db::DbError;
+use crate::employees::EmployeeError;
 use crate::menu::MenuError;
 
 /// Every error code the API can return. Later changes add codes; existing
@@ -34,6 +36,16 @@ pub const ERROR_CODES: &[&str] = &[
     "category_has_visible_items",
     "category_hidden",
     "menu_entry_not_found",
+    "manage_locked",
+    "pin_required",
+    "pin_wrong",
+    "pin_locked",
+    "recovery_code_wrong",
+    "employee_name_taken",
+    "last_manager",
+    "first_manager_needed",
+    "manager_needs_pin",
+    "employee_not_found",
 ];
 
 #[derive(Debug)]
@@ -46,8 +58,9 @@ pub enum ApiError {
     Internal(String),
     /// A backup or restore failure. Its detail goes to the log.
     Backup(BackupError),
-    /// A change that breaks one of the menu's rules.
-    MenuRule { status: StatusCode, code: &'static str, message: String },
+    /// A request that breaks one of the rules for the menu, the employees or
+    /// access.
+    Rule { status: StatusCode, code: &'static str, message: String },
 }
 
 impl ApiError {
@@ -69,7 +82,7 @@ impl ApiError {
                     StatusCode::INTERNAL_SERVER_ERROR
                 }
             },
-            Self::MenuRule { status, .. } => *status,
+            Self::Rule { status, .. } => *status,
         }
     }
 
@@ -81,7 +94,7 @@ impl ApiError {
             Self::BadRequest(_) => "bad_request",
             Self::Internal(_) => "internal",
             Self::Backup(err) => err.code(),
-            Self::MenuRule { code, .. } => code,
+            Self::Rule { code, .. } => code,
         }
     }
 
@@ -93,7 +106,7 @@ impl ApiError {
             Self::BadRequest(detail) => detail.clone(),
             Self::Internal(_) => "internal error".into(),
             Self::Backup(_) => "backup operation refused or failed; see the log".into(),
-            Self::MenuRule { message, .. } => message.clone(),
+            Self::Rule { message, .. } => message.clone(),
         }
     }
 }
@@ -147,7 +160,39 @@ impl From<MenuError> for ApiError {
             MenuError::CategoryHidden => (StatusCode::CONFLICT, "category_hidden"),
             MenuError::NotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
         };
-        Self::MenuRule { status, code, message }
+        Self::Rule { status, code, message }
+    }
+}
+
+impl From<EmployeeError> for ApiError {
+    fn from(err: EmployeeError) -> Self {
+        let message = err.to_string();
+        let (status, code) = match err {
+            EmployeeError::Invalid(_) => return Self::BadRequest(message),
+            EmployeeError::Db(_) => return Self::Internal(message),
+            EmployeeError::NameTaken => (StatusCode::CONFLICT, "employee_name_taken"),
+            EmployeeError::LastManager => (StatusCode::CONFLICT, "last_manager"),
+            EmployeeError::FirstManagerNeeded => (StatusCode::CONFLICT, "first_manager_needed"),
+            EmployeeError::ManagerNeedsPin => (StatusCode::CONFLICT, "manager_needs_pin"),
+            EmployeeError::NotFound => (StatusCode::NOT_FOUND, "employee_not_found"),
+        };
+        Self::Rule { status, code, message }
+    }
+}
+
+impl From<AccessError> for ApiError {
+    fn from(err: AccessError) -> Self {
+        let message = err.to_string();
+        let (status, code) = match err {
+            AccessError::Employee(err) => return err.into(),
+            AccessError::Db(_) => return Self::Internal(message),
+            AccessError::ManageLocked => (StatusCode::FORBIDDEN, "manage_locked"),
+            AccessError::PinRequired => (StatusCode::FORBIDDEN, "pin_required"),
+            AccessError::PinWrong => (StatusCode::FORBIDDEN, "pin_wrong"),
+            AccessError::PinLocked => (StatusCode::TOO_MANY_REQUESTS, "pin_locked"),
+            AccessError::RecoveryCodeWrong => (StatusCode::FORBIDDEN, "recovery_code_wrong"),
+        };
+        Self::Rule { status, code, message }
     }
 }
 

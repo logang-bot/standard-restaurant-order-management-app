@@ -4,10 +4,11 @@ use std::path::PathBuf;
 
 use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
+use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token};
 use super::error::{ApiError, ApiJson};
 use crate::backup::list::BackupInfo;
 use crate::backup::status::Status;
@@ -63,7 +64,14 @@ pub async fn restore(
     Ok((StatusCode::ACCEPTED, Json(serde_json::json!({}))))
 }
 
-/// `POST /api/backups/restore-notice/dismiss`
-pub async fn dismiss_notice(State(state): State<AppState>) -> Result<Json<Status>, ApiError> {
-    Ok(Json(state.backups.dismiss_notice().await?))
+/// `POST /api/backups/restore-notice/dismiss`. For managers, and for anyone
+/// while there is none.
+pub async fn dismiss_notice(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Status>, ApiError> {
+    let session = access_token(&headers, &SESSION_HEADER);
+    let manage = access_token(&headers, &MANAGE_HEADER);
+    let by = state.access.require_notice_reader(session, manage).await?;
+    Ok(Json(state.backups.dismiss_notice(by).await?))
 }
