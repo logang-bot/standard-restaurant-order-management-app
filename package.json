@@ -14,6 +14,7 @@
     "dev:backend": "cargo run -p backend --bin dev-server --"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

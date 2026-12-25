@@ -10,7 +10,7 @@ export function RestoringScreen() {
       role="alert"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background p-8 text-center"
     >
-      <p className="text-2xl font-semibold">{es.backups.restoring}</p>
+      <p className="text-2xl font-bold">{es.backups.restoring}</p>
       <p className="text-muted-foreground">{es.backups.restoringHint}</p>
     </div>
   )

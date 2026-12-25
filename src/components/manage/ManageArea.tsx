@@ -13,16 +13,20 @@ export function ManageArea({
 }) {
   return (
     <div className="flex flex-1">
-      <nav aria-label={es.manage.title} className="flex w-60 shrink-0 flex-col gap-2 border-r p-4">
+      <nav aria-label={es.manage.title} className="flex w-60 shrink-0 flex-col gap-2 border-r bg-card p-4">
         <Button variant="ghost" className="justify-start" onClick={onClose}>
           <ArrowLeftIcon aria-hidden="true" />
           {es.manage.backToOrders}
         </Button>
-        <Button variant="secondary" className="justify-start" aria-current="page">
+        <Button
+          variant="ghost"
+          className="justify-start bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+          aria-current="page"
+        >
           {es.backups.title}
         </Button>
       </nav>
-      <main className="flex-1 p-8">
+      <main className="min-w-0 flex-1 p-8">
         <BackupsScreen selectBackup={selectBackup} />
       </main>
     </div>

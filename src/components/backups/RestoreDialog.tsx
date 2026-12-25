@@ -26,8 +26,8 @@ export function RestoreDialog({
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="leading-snug">{es.backups.dialogTitle(when)}</DialogTitle>
-          <DialogDescription asChild className="space-y-3 text-base text-foreground">
+          <DialogTitle>{es.backups.dialogTitle(when)}</DialogTitle>
+          <DialogDescription asChild className="space-y-3">
             <div>
               <p>{es.backups.dialogReplace(when)}</p>
               <p>{es.backups.dialogSafety}</p>

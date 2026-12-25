@@ -60,7 +60,7 @@ This change implements docs/design.md:
 
 ### Out of scope
 
-- First-time setup asking for the restaurant name and backup folder (`menu-catalog`).
+- First-time setup asking for the restaurant name and backup folder (`first-time-setup`).
 - The manager PIN gate on Administrar, and showing the warning only to managers (`employees-and-access`).
 - The Settings (Ajustes) screen.
 - Restoring from a file outside the configured backup folder. To restore onto a new laptop, the manager points the backup folder at the drive with the backups, which lists them.

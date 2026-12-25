@@ -4,8 +4,8 @@ import { es } from '@/strings/es'
 export function StartupError({ code }: { code: string }) {
   return (
     <main role="alert" className="flex min-h-screen items-center justify-center p-8">
-      <div className="max-w-lg space-y-3">
-        <h1 className="text-xl font-semibold">{es.startup.title}</h1>
+      <div className="max-w-lg space-y-3 rounded-lg border bg-card p-8 shadow-sm">
+        <h1 className="text-xl font-bold">{es.startup.title}</h1>
         <p>{es.startup.errors[code] ?? es.startup.unknownError}</p>
         <p className="text-muted-foreground">{es.startup.hint}</p>
       </div>

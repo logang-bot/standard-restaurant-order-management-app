@@ -73,11 +73,34 @@ Turn on the setting, then open a dialog in the app: it should appear with no zoo
 - [ ] Linux: animations off in the desktop settings (on Hyprland it goes through the desktop portal: `gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards).
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
 
+## 6. Look and shortcuts
+
+*`visual-theme` tasks 6.2 and 6.4.*
+
+Linux (everything else in this section passed there on 2026-12-25):
+
+- [ ] Turn the mouse wheel while holding Ctrl: the size doesn't change. It couldn't be simulated; the unit test passes.
+
+Windows, in the installed app, on the PC with no internet from section 2:
+
+- [ ] The text is in Inter, not Segoe UI, with the PC never connected. Compare it with the text in Windows' own Settings window: the letters should look different.
+- [ ] Set Windows to dark (Settings → Personalisation → Colours): the app stays light.
+- [ ] Click the moon in the header: everything turns dark. Close and reopen: still dark. Click the sun to go back.
+- [ ] Right-click a heading, a button and an empty area: no menu. Drag across text: nothing is selected.
+- [ ] Outside fields, these do nothing: F5, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Ctrl+P, Ctrl+S, Ctrl+U, F3, F7, Ctrl and +, Ctrl and −, Ctrl+0, Ctrl+wheel.
+- [ ] In *Días que se guardan*: right-click opens the menu, and Ctrl+A, C, V, X and Z work. (On Linux Ctrl+Z does nothing in any field: the system's web engine doesn't support it.) F5 doesn't lose what was typed.
+- [ ] Tab through *Copias de seguridad* and a dialog: every button and field shows the teal ring.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
 
 - [ ] **Undoing a restore offers to undo again.** After an undo, the newest file is the *Antes de restaurar* copy just made, so the notice calls it "más reciente" although its data is older. Suggested: stop offering that copy after an undo (small spec change).
 - [ ] **Laptop clock jumping far forward.** The next backup would delete the older history. Decide whether it needs a guard.
+
+Found by the design audit of `visual-theme` (2026-12-25). They were there before it and change behaviour or texts of the backups feature, so they weren't fixed in it:
+
+- [ ] **The "versión más nueva" startup error also says to reopen the app,** which can't fix it.
+- [ ] Smaller ones: *Guardar* in «¿Guardar menos días?» could say *Guardar menos días*; *Hacer copia ahora* competes with *Guardar* while editing; *Guardar*, *Seguir con estos datos* and *Restaurando…* could show progress; Copias de seguridad stays blank if its data doesn't load; "servidor interno" is jargon.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

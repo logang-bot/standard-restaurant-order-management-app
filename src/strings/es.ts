@@ -11,6 +11,11 @@ export const es = {
     reconnecting: 'Sin conexión, reintentando…',
   },
 
+  theme: {
+    useDark: 'Usar tema oscuro',
+    useLight: 'Usar tema claro',
+  },
+
   startup: {
     title: 'No se pudo iniciar la aplicación',
     hint: 'Cierre la aplicación y vuelva a abrirla. Si el problema continúa, avise al encargado.',

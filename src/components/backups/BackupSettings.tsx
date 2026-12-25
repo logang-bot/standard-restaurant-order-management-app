@@ -83,36 +83,36 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
   if (!draft) {
     return (
       <div className="space-y-4">
-        <dl className="space-y-3">
+        <dl className="space-y-6">
           <div>
             <dt className="text-sm text-muted-foreground">{text.folder}</dt>
-            <dd className="font-medium break-all">{status.folder ?? text.noFolder}</dd>
+            <dd className="font-semibold break-all">{status.folder ?? text.noFolder}</dd>
             {status.folder && !status.folderReachable && (
-              <dd className="mt-1 text-destructive">{text.folderUnreachable}</dd>
+              <dd className="measure mt-1 text-destructive-text">{text.folderUnreachable}</dd>
             )}
-            <dd className="mt-1 max-w-prose text-muted-foreground">{text.folderHint}</dd>
+            <dd className="mt-1 measure text-muted-foreground">{text.folderHint}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{text.keepDays}</dt>
-            <dd className="font-medium">{text.days(status.keepDays)}</dd>
+            <dd className="font-semibold tabular-nums">{text.days(status.keepDays)}</dd>
           </div>
         </dl>
         <div className="flex items-center gap-4">
           <Button variant="outline" onClick={startEditing}>
             {es.common.change}
           </Button>
-          {saved && <p role="status">{text.saved}</p>}
+          {saved && <p role="status" className="text-success-text">{text.saved}</p>}
         </div>
       </div>
     )
   }
 
   return (
-    <form noValidate className="space-y-4" onSubmit={(event) => submit(event, draft)}>
+    <form noValidate className="space-y-6" onSubmit={(event) => submit(event, draft)}>
       <div className="space-y-2">
         {isDesktopApp() ? (
           <>
-            <p className="font-medium">{text.folder}</p>
+            <p className="font-semibold">{text.folder}</p>
             <p className="break-all">{draft.folder || text.noFolder}</p>
             <Button type="button" variant="outline" onClick={() => void pickFolder(draft)}>
               {text.pickFolder}
@@ -128,7 +128,7 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
             />
           </>
         )}
-        <p className="max-w-prose text-muted-foreground">{text.folderHint}</p>
+        <p className="measure text-muted-foreground">{text.folderHint}</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="backup-days">{text.keepDays}</Label>
@@ -138,7 +138,7 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
           min={2}
           max={365}
           aria-describedby="backup-days-range"
-          className="w-28"
+          className="w-28 tabular-nums"
           value={draft.keepDays}
           onChange={(event) => setDraft({ ...draft, keepDays: event.target.value })}
         />
@@ -147,12 +147,12 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
         </p>
       </div>
       {error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="measure text-destructive-text">
           {error}
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving} aria-busy={saving}>
           {es.common.save}
         </Button>
         <Button type="button" variant="outline" disabled={saving} onClick={() => setDraft(undefined)}>
@@ -164,9 +164,7 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{text.lowerDaysTitle}</DialogTitle>
-            <DialogDescription className="text-base text-foreground">
-              {text.lowerDaysText(Number(draft.keepDays))}
-            </DialogDescription>
+            <DialogDescription>{text.lowerDaysText(Number(draft.keepDays))}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirming(false)}>

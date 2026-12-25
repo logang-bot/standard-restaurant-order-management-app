@@ -76,16 +76,22 @@ Everything below is stored in the local SQLite database.
 ### Menu item
 | Field | Notes |
 |---|---|
-| name | Required |
+| name | Required, unique among the visible items of its category (see the catalog rules below) |
 | category | Required, exactly one |
 | price | Required, in Bolivianos (BOB), stored as an integer number of centavos (no floating-point money) |
 | description | Optional, shown in Manage, not on the tile |
-| photo | Optional, stored in the app data folder (whether it's shown on the tile is decided in the visual style step) |
+| photo | **Deferred.** Not shown on tiles (the chosen style has no food photos). Backups copy only the database, so photos kept in the data folder would be lost on a restore; where to store them is decided if they are ever needed |
 | short name | Optional, a shorter label for the kitchen screen/tickets later |
-| display order | Order within its category |
+| display order | Order within its category. ★ Popular has no order of its own: it follows category order, then item order |
 | show in ★ Popular | Flag. Popular is the default tab on the order screen. |
-| available today | "Sold out" toggle, changed during service |
+| sold out on | The business day the item was marked sold out, if any. The item is sold out only while that day is today |
 | active | Hidden items disappear from ordering but are **never deleted**, because old orders refer to them |
+
+**Catalog rules (decided 2026-12-25)**
+- **Sold out** is stored as a business day, not as a yes/no. It ends by itself when the next business day starts (04:00 by default), even if the laptop was off at that moment. An item that is out for longer is hidden instead.
+- **Duplicate names:** two visible items in the same category can't have the same name, ignoring case and accents. This is checked when an item is created, renamed, moved to another category or shown again.
+- **Hiding:** a category with visible items can't be hidden, and an item can't be shown while its category is hidden. A hidden item keeps its Popular mark.
+- **Order:** new items, and items moved to another category, go last.
 
 **(open)** Modifiers/extras (for example "extra cheese +Bs 5") and allergens. To be confirmed with the restaurant.
 
@@ -158,13 +164,12 @@ Backup folder, number of backups to keep, duplicate-check window (default 15 min
 ## 5. Flows
 
 ### 5.1 First-time setup
-When the app starts with no employees and no menu, it opens a guided setup instead of the order screen:
-1. Restaurant name and backup folder.
-2. Create the first manager (name + PIN).
-3. Create categories.
-4. Create items. **(open)** Optionally import items from a spreadsheet (CSV), which would save a lot of typing for a 70+ item menu.
+*(Proposed 2026-12-25, to confirm when `first-time-setup` is proposed.)* The app opens a guided setup instead of the order screen while the restaurant name or the first manager is missing. There is no separate "setup finished" flag, so a setup that was interrupted continues where it stopped.
+1. **Start fresh or restore a copy.** This comes before any data is entered: once there is a category or an employee the database no longer counts as empty, and restoring over it would offer that nearly blank data as "la copia más reciente". Restoring asks for the folder with the backups and suggests the newest one that isn't empty.
+2. Restaurant name and backup folder. The folder can be skipped; the header warns while there isn't one.
+3. Create the first manager (name + PIN).
 
-After setup, the app opens on the order screen. The same screens remain available later from Manage.
+Setup then opens the normal Manage screens to add categories and items, instead of a separate wizard for a 70+ item menu. **(open)** Optionally import items from a spreadsheet (CSV), which would save a lot of typing.
 
 ### 5.2 Register an order (main flow)
 
@@ -216,8 +221,9 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 
 ### 5.5 Manage area (items, categories, employees, backups, settings)
 - **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
-- **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out.
-- **Categories:** create, rename, recolor, reorder, hide. A category with active items can't be hidden until its items are moved or hidden.
+- **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out. Hidden items stay in the list with an *Oculto* tag, and a filter shows or leaves them out.
+- **Categories:** create, rename, recolor, reorder, hide. A category with visible items can't be hidden until its items are moved or hidden.
+- **Reordering** categories and items is done by dragging a handle, and also works with the keyboard. It saves on drop.
 - **Employees:** add, rename, set role, set/reset PINs, deactivate.
 - **Backups:** see [§6](#6-data-safety).
 - **Settings:**
@@ -227,7 +233,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - **Require PIN to use the app**, and the idle lock.
   - Number of backups to keep.
   - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
-- **Exception:** "sold out today" is also reachable from the order screen (right-click / long-press on a tile, then confirm), without a PIN, because it changes during service. Sold-out flags reset automatically at the start of the next day.
+- **Exception:** "sold out today" is also reachable from the order screen (right-click / long-press on a tile, then confirm), without a PIN, because it changes during service. Sold-out marks end by themselves at the start of the next business day (see the catalog rules in §4).
 
 ### 5.6 Talonarios and ticket printing
 
@@ -378,9 +384,7 @@ The header and footer text are set in Settings.
 - Layout A2 (recent orders under the category pills): too few orders visible, and it splits the pills from the tiles they control.
 - A confirmation dialog on every order.
 
-**Still to do:** the **visual style** (palette, typography, tile photos/icons, logo). It's its own step, done before the UI is implemented: 2–3 style options on the prototype screen, one chosen, which then becomes the design system. The prototype's look is a placeholder.
-
-**Visual style, in progress:** two candidate themes, Nítido and Cálido, are recorded as tokens in [`DESIGN.md`](../DESIGN.md) and shown in the clickable demo (`docs/demo/`). The client picks one; `menu-catalog` adopts it.
+**Visual style (decided 2026-12-25): Nítido.** It was chosen over Cálido; both can still be seen in the clickable demo (`docs/demo/`). Its tokens are in [`DESIGN.md`](../DESIGN.md), and `visual-theme` brings them into the app. It also has a dark variant, chosen with a button in the header; light is the default. It reuses the dark surfaces of the demo's Nocturno option with Nítido's teal. The prototype's look was a placeholder. A logo is still to do.
 
 ## 9. Future: kitchen display
 
@@ -424,15 +428,17 @@ To confirm with the restaurant:
 **Proposals, in order:**
 0. `app-foundation`: the skeleton with no features. Tauri 2 app with the embedded axum server, React + Tailwind + shadcn/ui, the WebSocket event channel, the database file in the app-data folder with the migrations setup, the Spanish strings file, and the test setup.
 1. `persistence-and-backups`: automatic backups, restore, the backup warnings, and checking that the uninstaller keeps the app data. (The database location and migrations moved to `app-foundation`, since migrations need the file.)
-2. `menu-catalog`: categories and items, the Manage area for them, first-time setup.
-3. `employees-and-access`: employees, current user, manager PIN, optional PIN login and idle lock, PIN recovery code.
-4. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
-5. `order-queue`: statuses, recent orders list, cancel, search.
-6. *(later)* `kitchen-display`.
+2. `visual-theme`: the Nítido look in the app, light and dark, and the desktop behaviour (no browser menu or browser shortcuts).
+3. `menu-catalog`: categories and items, and the Manage area for them.
+4. `employees-and-access`: employees, current user, manager PIN, optional PIN login and idle lock, PIN recovery code.
+5. `first-time-setup`: start fresh or restore a copy, restaurant name, backup folder, first manager. It follows `employees-and-access` because it creates the first manager and their PIN.
+6. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
+7. `order-queue`: statuses, recent orders list, cancel, search.
+8. *(later)* `kitchen-display`.
 
 **Talonarios:**
 - The daily number (which is also the talonario number) is assigned in `order-registration`.
 - `talonarios` comes after `order-queue`: the ticket document, "Ver ticket", "Generar PDF", and the Talonarios control screen.
 - `ticket-printing` is a **follow-up** once the printer is available: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS.
 
-The visual style step happens before the first UI-heavy proposal (`menu-catalog`).
+*(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`.

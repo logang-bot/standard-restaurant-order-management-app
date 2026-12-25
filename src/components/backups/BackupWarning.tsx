@@ -11,7 +11,7 @@ export function BackupWarning({ onOpen }: { onOpen: () => void }) {
     <Button
       variant="outline"
       onClick={onOpen}
-      className="border-amber-500 bg-amber-50 text-amber-950 hover:bg-amber-100 hover:text-amber-950"
+      className="border-warning bg-warning-soft text-warning-text hover:border-warning-text hover:bg-warning-soft hover:text-warning-text"
     >
       <TriangleAlertIcon aria-hidden="true" />
       {es.backups.warning[status.warning]}

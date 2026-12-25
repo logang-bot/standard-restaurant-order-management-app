@@ -66,5 +66,6 @@
 ## Workflow follow-up
 
 - `employees-and-access`: add the manager PIN to `openManage`, show the backup warning and the restored-data notice only to managers, and record who dismissed the notice.
-- `menu-catalog`: ask for the backup folder in first-time setup, and add its sections to the Manage area.
+- `menu-catalog`: add its sections to the Manage area.
+- `first-time-setup`: ask for the backup folder, and offer restoring a copy before any data is entered.
 - Archive this change after the integration checks pass.

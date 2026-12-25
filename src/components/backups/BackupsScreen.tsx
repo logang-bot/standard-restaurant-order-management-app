@@ -24,8 +24,8 @@ function useMinuteTick() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4">
-      <h3 className="text-lg font-semibold">{title}</h3>
+    <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+      <h3 className="text-lg font-bold">{title}</h3>
       {children}
     </section>
   )
@@ -37,10 +37,10 @@ function BackupRow({ backup, onRestore }: { backup: BackupInfo; onRestore: () =>
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
         <p>
-          <span className="font-medium">{when}</span>
-          <span className="ml-3 text-sm text-muted-foreground">{formatBytes(backup.sizeBytes)}</span>
+          <span className="font-semibold tabular-nums">{when}</span>
+          <span className="ml-3 text-sm text-muted-foreground tabular-nums">{formatBytes(backup.sizeBytes)}</span>
           {backup.kind === 'before_restore' && (
-            <span className="ml-3 rounded-md bg-secondary px-2 py-0.5 text-sm">
+            <span className="ml-3 rounded-sm bg-secondary px-2 py-0.5 text-sm font-semibold text-secondary-foreground">
               {es.backups.beforeRestore}
             </span>
           )}
@@ -65,8 +65,8 @@ function BackupRow({ backup, onRestore }: { backup: BackupInfo; onRestore: () =>
 export function BackupsScreen({ selectBackup }: { selectBackup?: string }) {
   const { status } = useBackupStatus()
   return (
-    <div className="max-w-3xl space-y-10">
-      <h2 className="text-2xl font-semibold">{es.backups.title}</h2>
+    <div className="max-w-3xl space-y-6">
+      <h2 className="text-2xl font-bold">{es.backups.title}</h2>
       {status && <Loaded status={status} selectBackup={selectBackup} />}
     </div>
   )
@@ -120,13 +120,13 @@ function Loaded({ status, selectBackup }: { status: BackupStatus; selectBackup?:
       <Section title={text.statusTitle}>
         <dl>
           <dt className="text-sm text-muted-foreground">{text.lastSuccess}</dt>
-          <dd className="font-medium">
+          <dd className="font-semibold tabular-nums">
             {status.lastSuccessAt ? formatRelative(new Date(status.lastSuccessAt)) : text.never}
           </dd>
         </dl>
         {/* The message of a backup that just failed already says this. */}
         {status.lastError && message?.kind !== 'error' && (
-          <div className="text-destructive">
+          <div className="measure text-destructive-text">
             <p>{text.lastError(formatRelative(new Date(status.lastError.at)))}</p>
             <p>{errorMessage(status.lastError.code)}</p>
           </div>
@@ -138,7 +138,7 @@ function Loaded({ status, selectBackup }: { status: BackupStatus; selectBackup?:
           {message && (
             <p
               role={message.kind === 'done' ? 'status' : 'alert'}
-              className={message.kind === 'error' ? 'text-destructive' : undefined}
+              className={message.kind === 'error' ? 'measure text-destructive-text' : 'text-success-text'}
             >
               {message.text}
             </p>
@@ -147,14 +147,14 @@ function Loaded({ status, selectBackup }: { status: BackupStatus; selectBackup?:
       </Section>
 
       <Section title={text.listTitle}>
-        <p className="max-w-prose text-muted-foreground">{text.restoreHint}</p>
+        <p className="measure text-muted-foreground">{text.restoreHint}</p>
         {restoreError && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className="measure text-destructive-text">
             {restoreError}
           </p>
         )}
         {status.backups.length > 0 ? (
-          <ul aria-label={text.listTitle} className="divide-y border-y">
+          <ul aria-label={text.listTitle} className="divide-y">
             {status.backups.map((backup) => (
               <BackupRow
                 key={backup.name}
