@@ -54,7 +54,7 @@ The header SHALL show the current user's name. Clicking it SHALL list the active
 - **THEN** it closes and the current user doesn't change
 
 #### Scenario: Switching from Administrar
-- **GIVEN** Administrar is open
+- **GIVEN** Administrar is open and the PIN-free mode is off
 - **WHEN** someone switches to *Ana*
 - **THEN** the order view is shown, and opening Administrar asks for the PIN again
 
@@ -67,7 +67,7 @@ When the current user is deactivated, they SHALL stop being the current user, an
 - **THEN** the app asks who is working and *Ana* is not in the list
 
 ### Requirement: Administrar needs a manager PIN
-Opening Administrar SHALL ask for a PIN every time, whatever the settings and even when the current user is a manager. The PIN of any active manager SHALL open it. Closing Administrar SHALL end the access. Opening it SHALL NOT change the current user.
+Opening Administrar SHALL ask for a PIN every time, even when the current user is a manager, unless the PIN-free mode of `pin-free-mode` is on. The PIN of any active manager SHALL open it. Closing Administrar SHALL end the access. Opening it SHALL NOT change the current user.
 
 #### Scenario: Right PIN
 - **WHEN** someone clicks **Administrar** and enters an active manager's PIN
@@ -91,6 +91,11 @@ Opening Administrar SHALL ask for a PIN every time, whatever the settings and ev
 - **WHEN** someone closes the PIN pad with *Cancelar* or Esc
 - **THEN** the screen stays as it was and Administrar doesn't open
 
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** someone clicks **Administrar**
+- **THEN** it opens without asking for a PIN
+
 ### Requirement: No PIN until there is a manager
 While there is no active manager, the backend SHALL give manager access without a PIN, so that the setup can save its steps. The app SHALL show the setup instead of Administrar. Creating the manager SHALL leave Administrar open with that same access.
 
@@ -109,7 +114,7 @@ While there is no active manager, the backend SHALL give manager access without 
 - **THEN** the setup is shown and no PIN is asked for
 
 ### Requirement: The backend enforces manager access
-The backend SHALL refuse with status 403 and code `manage_locked` every request that changes the menu, the employees, the PIN settings or the backup settings, takes or restores a backup, or generates a recovery code, unless it carries the current manager access. Dismissing the restored-data notice has its own rule. Reading data needs no manager access.
+The backend SHALL refuse with status 403 and code `manage_locked` every request that changes the menu, the employees, the PIN settings or the backup settings, takes or restores a backup, or generates a recovery code, unless it carries the current manager access. Dismissing the restored-data notice has its own rule, and so does the PIN-free mode. Reading data needs no manager access.
 
 #### Scenario: Change without access
 - **WHEN** a request with a valid app token but no manager access changes a price
@@ -129,8 +134,14 @@ The backend SHALL refuse with status 403 and code `manage_locked` every request 
 - **WHEN** a request changes the menu without having opened manager access
 - **THEN** it is refused with `manage_locked`
 
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** a request without manager access changes a price
+- **THEN** it is saved
+- **AND** once the mode is off, the same request is refused with `manage_locked`
+
 ### Requirement: Administrar locks when it isn't used
-After 5 minutes without a click, a key or scrolling, Administrar SHALL lock: it can't be used until a manager's PIN is entered. What was open or half-typed SHALL still be there afterwards. This applies with PIN login on or off, but not while there is no active manager.
+After 5 minutes without a click, a key or scrolling, Administrar SHALL lock: it can't be used until a manager's PIN is entered. What was open or half-typed SHALL still be there afterwards. This applies with PIN login on or off, but not in the PIN-free mode or while there is no active manager.
 
 #### Scenario: Manager walks away
 - **GIVEN** a manager is editing an item and has typed a new price
@@ -157,7 +168,7 @@ After 5 minutes without a click, a key or scrolling, Administrar SHALL lock: it 
 - **THEN** the PIN pad appears, and after the PIN the form still has everything typed
 
 ### Requirement: PIN login
-*Ajustes* SHALL have *Pedir PIN para usar la aplicación*, off by default. While it is on, becoming the current user SHALL need that employee's PIN, when the app opens and at every switch. Turning it on or off SHALL NOT change the current user.
+*Ajustes* SHALL have *Pedir PIN para usar la aplicación*, off by default. While it is on, becoming the current user SHALL need that employee's PIN, when the app opens and at every switch. Turning it on or off SHALL NOT change the current user. It SHALL NOT be on together with the PIN-free mode: while that is on, turning PIN login on SHALL be refused with `bad_request`.
 
 #### Scenario: Sign in with the PIN
 - **GIVEN** PIN login is on
@@ -178,6 +189,11 @@ After 5 minutes without a click, a key or scrolling, Administrar SHALL lock: it 
 - **GIVEN** employees created PINs while PIN login was on
 - **WHEN** a manager turns it off and later on again
 - **THEN** the same PINs work
+
+#### Scenario: PIN-free mode is on
+- **GIVEN** the PIN-free mode is on
+- **WHEN** someone opens *Ajustes*
+- **THEN** PIN login is off and its switch can't be used, and a text says that the PIN-free mode has to be turned off first
 
 ### Requirement: Create a PIN on first sign-in
 While PIN login is on, an employee without a PIN SHALL be asked to create one, typing it twice, the first time they tap their name. It SHALL then make them the current user. This SHALL NOT be possible for an employee who already has a PIN, or while PIN login is off.
@@ -225,14 +241,19 @@ While PIN login is on, *Ajustes* SHALL allow locking the app after a number of m
 - **THEN** the app no longer asks who is working after 10 minutes
 
 ### Requirement: PIN settings are saved explicitly
-Changes to PIN login and the idle lock SHALL be saved only with *Guardar* in *Ajustes*. A failed save SHALL keep what was entered and show the error.
+Changes to PIN login and the idle lock SHALL be saved only with *Guardar* in *Ajustes*, except that turning on the PIN-free mode turns PIN login off. A failed save SHALL keep what was entered and show the error.
 
 #### Scenario: Not saved
 - **WHEN** a manager turns on PIN login and leaves Administrar without clicking *Guardar*
 - **THEN** PIN login is still off
 
+#### Scenario: Unsaved when the PIN-free mode is turned on
+- **GIVEN** a manager turned on PIN login and hasn't saved it
+- **WHEN** they turn on the PIN-free mode
+- **THEN** PIN login is off and that unsaved change is discarded
+
 ### Requirement: Wrong PINs lock for 30 seconds
-After 5 wrong PINs in a row for the same employee, signing in as that employee SHALL be refused with `pin_locked` for 30 seconds, even with the right PIN. The Administrar pad and the recovery code SHALL each have a count of their own. A right entry SHALL set its count back to zero.
+After 5 wrong PINs in a row for the same employee, signing in as that employee SHALL be refused with `pin_locked` for 30 seconds, even with the right PIN. The Administrar pad and the recovery code SHALL each have a count of their own. A manager's PIN for an action in the PIN-free mode SHALL count with the Administrar pad. A right entry SHALL set its count back to zero.
 
 #### Scenario: Fifth wrong PIN
 - **WHEN** a wrong PIN is entered for *Ana* for the fifth time in a row
@@ -255,6 +276,12 @@ After 5 wrong PINs in a row for the same employee, signing in as that employee S
 #### Scenario: Administrar pad
 - **WHEN** five wrong PINs in a row are entered in the Administrar pad
 - **THEN** that pad is locked for 30 seconds, and signing in by name still works
+
+#### Scenario: Actions in the PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** wrong PINs are entered five times in a row, for one action or for several
+- **THEN** a manager's PIN is refused for 30 seconds for every action, even the right one
+- **AND** the actions that need no PIN still work
 
 ### Requirement: PIN pad
 Signing in and opening Administrar SHALL use the same pad, with on-screen keys that also work from the keyboard. The fourth digit SHALL send it. The result SHALL be shown with text as well as color. A wrong PIN SHALL clear the digits and allow typing at once. With reduced motion, nothing SHALL move or wait.
@@ -292,7 +319,7 @@ Creating the first manager SHALL generate a random recovery code and show it onc
 - **THEN** no code is shown and the first one still works
 
 ### Requirement: Reset a manager's PIN with the recovery code
-The Administrar pad SHALL offer *Olvidé mi PIN*. With the right recovery code, it SHALL set a new PIN for an active manager and open Administrar. The code SHALL then stop working, and a new one SHALL be shown once. A wrong code SHALL be refused with `recovery_code_wrong` and change nothing.
+The Administrar pad, and the pad for an action in the PIN-free mode, SHALL offer *Olvidé mi PIN*. With the right recovery code, it SHALL set a new PIN for an active manager and open Administrar. The code SHALL then stop working, and a new one SHALL be shown once. A wrong code SHALL be refused with `recovery_code_wrong` and change nothing.
 
 #### Scenario: Every manager forgot the PIN
 - **WHEN** someone enters the recovery code, chooses *Marcelo* and types a new PIN twice
@@ -316,8 +343,13 @@ The Administrar pad SHALL offer *Olvidé mi PIN*. With the right recovery code, 
 - **WHEN** the app is opened
 - **THEN** *Olvidé mi PIN* isn't offered, because the setup is shown and no PIN is asked for
 
+#### Scenario: Forgotten in the PIN-free mode
+- **GIVEN** the PIN-free mode is on and the pad asks for a manager's PIN to turn it off
+- **WHEN** someone uses *Olvidé mi PIN* with the right code and writes the new one down
+- **THEN** the pad asks for the PIN again, and with the new one the mode is turned off
+
 ### Requirement: Generate a new recovery code
-A manager SHALL be able to generate a new recovery code in *Ajustes*, after a confirmation saying that the old one will stop working. The new code SHALL be shown once, like the first.
+A manager SHALL be able to generate a new recovery code in *Ajustes*, after a confirmation saying that the old one will stop working and, in the PIN-free mode, with a manager's PIN. The new code SHALL be shown once, like the first.
 
 #### Scenario: Lost paper
 - **WHEN** a manager generates a new code and confirms
@@ -326,3 +358,8 @@ A manager SHALL be able to generate a new recovery code in *Ajustes*, after a co
 #### Scenario: Cancel
 - **WHEN** a manager cancels the confirmation
 - **THEN** the old code still works
+
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** someone confirms, and then cancels the PIN pad
+- **THEN** no code is generated and the old one still works

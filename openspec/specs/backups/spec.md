@@ -47,7 +47,7 @@ A manager SHALL be able to set how many days of backups are kept, as a whole num
 - **THEN** the request is rejected with `bad_request` and the previous value stays in effect
 
 ### Requirement: Backup settings are changed explicitly
-The Backups screen SHALL show the folder and the days to keep as read-only values with a *Cambiar* button. *Cambiar* SHALL make them editable and show *Guardar* and *Cancelar*. *Guardar* SHALL save both, show *Cambios guardados* and return to read-only. *Cancelar* SHALL discard the edits without saving. Lowering the days to keep SHALL ask for confirmation before saving.
+The Backups screen SHALL show the folder and the days to keep as read-only values with a *Cambiar* button. *Cambiar* SHALL make them editable and show *Guardar* and *Cancelar*. *Guardar* SHALL save both, show *Cambios guardados* and return to read-only. *Cancelar* SHALL discard the edits without saving. Lowering the days to keep SHALL ask for confirmation before saving. In the PIN-free mode, saving SHALL also need a manager's PIN.
 
 #### Scenario: Save a change
 - **GIVEN** the settings are shown read-only
@@ -77,6 +77,16 @@ The Backups screen SHALL show the folder and the days to keep as read-only value
 #### Scenario: Save rejected
 - **WHEN** the backend rejects the save (for example with `backup_folder_invalid`)
 - **THEN** the fields stay editable with the manager's input, and the Spanish text for the error is shown
+
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** someone changes the days from 30 to 10, clicks *Guardar* and confirms
+- **THEN** a manager's PIN is asked for, and the value is saved only once it is entered
+
+#### Scenario: PIN cancelled
+- **GIVEN** the PIN-free mode is on and the pad asks for a manager's PIN for a new folder
+- **WHEN** someone cancels it
+- **THEN** nothing is saved, and the fields stay editable with what was typed
 
 ### Requirement: Guidance on the Backups screen
 The Backups screen SHALL show, next to the folder, a hint that backups must be kept off the laptop (a cloud-synced folder, or a USB stick that does not stay plugged into the laptop). Next to the restore action it SHALL state that restoring is for lost data or a lost laptop, and that orders are corrected from the order screen.
@@ -285,7 +295,7 @@ The backend SHALL record the time of the last successful backup and the time and
 - **THEN** it shows that the folder can't be reached, shows the last recorded status, and offers no backups to restore
 
 ### Requirement: Backup warning in the header
-The header SHALL show a visible warning when no backup folder is set, or when the last successful backup is more than 48 hours old (or none has ever succeeded). It SHALL be shown to every user, whatever their role, but not during the setup of `first-time-setup`. Clicking it SHALL open the Backups screen, after the manager PIN.
+The header SHALL show a visible warning when no backup folder is set, or when the last successful backup is more than 48 hours old (or none has ever succeeded). It SHALL be shown to every user, whatever their role, but not during the setup of `first-time-setup`. Clicking it SHALL open the Backups screen, after the manager PIN unless the PIN-free mode is on.
 
 #### Scenario: No folder set
 - **WHEN** no backup folder is set
@@ -320,6 +330,11 @@ The header SHALL show a visible warning when no backup folder is set, or when th
 - **WHEN** the setup is shown
 - **THEN** the header shows no backup warning
 
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on and the last successful backup is 49 hours old
+- **WHEN** a receptionist clicks the warning and then *Hacer copia ahora*
+- **THEN** no PIN is asked for, the backup is taken and the warning disappears
+
 ### Requirement: Backup status event
 Whenever the backup settings, the backup status or the restored-data notice change, the backend SHALL publish a `backups.status_changed` event on the live event channel. Its data SHALL carry the same status the Backups screen, the header warning and the notice use.
 
@@ -329,7 +344,7 @@ Whenever the backup settings, the backup status or the restored-data notice chan
 - **THEN** the client receives a `backups.status_changed` event whose data shows the new last-success time and no warning
 
 ### Requirement: Restore a backup
-A manager SHALL be able to choose one of the backups listed in the current folder and restore it after a confirmation. The app SHALL then restart and show the restored data. Only backups listed in the configured folder can be restored. Any other name SHALL be rejected with error code `backup_not_found`. A restore SHALL replace all current data with the backup's data; it never merges them.
+A manager SHALL be able to choose one of the backups listed in the current folder and restore it after a confirmation and, in the PIN-free mode, with a manager's PIN. The app SHALL then restart and show the restored data. Only backups listed in the configured folder can be restored. Any other name SHALL be rejected with error code `backup_not_found`. A restore SHALL replace all current data with the backup's data; it never merges them.
 
 #### Scenario: Successful restore
 - **GIVEN** the folder holds a valid backup from 20 December
@@ -354,11 +369,16 @@ A manager SHALL be able to choose one of the backups listed in the current folde
 - **WHEN** a manager restores the same backup again
 - **THEN** it succeeds the same way, and the data is again that backup's data
 
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** someone confirms a restore and cancels the PIN pad
+- **THEN** nothing is restored and no backup is taken
+
 ### Requirement: Restore confirmation explains the change
 Before replacing restaurant data, the confirmation SHALL state:
 - the date and time of the backup to be restored;
 - that the current data will be replaced, and that anything entered after that date and time will not be in the app;
-- that the employees, their PINs and the recovery code will also be the ones in that backup;
+- that the employees, their PINs, the PIN settings and the recovery code will also be the ones in that backup;
 - that a copy of the current data will be saved first (*Antes de restaurar*), from which the restore can be undone;
 - that the app will restart.
 
@@ -370,6 +390,11 @@ Before replacing restaurant data, the confirmation SHALL state:
 - **GIVEN** a manager's PIN was changed after the backup was taken
 - **WHEN** that backup is restored
 - **THEN** Administrar opens with the PIN from the backup and not with the newer one
+
+#### Scenario: PIN-free mode in the backup
+- **GIVEN** the PIN-free mode was on when the backup was taken, and it is off now
+- **WHEN** a manager chooses to restore it
+- **THEN** the confirmation says that the PIN settings will also be the ones from that backup
 
 ### Requirement: Restore checks the backup first
 Before changing anything, the backend SHALL check that the chosen backup:
@@ -474,7 +499,7 @@ After a restore, every screen SHALL show managers a notice until a manager click
 - **THEN** a new *Antes de restaurar* backup of the current data is taken, the app restarts on the selected backup, and the notice then names that backup
 
 ### Requirement: Who sees and dismisses the restored-data notice
-The restored-data notice SHALL be shown only while the current user is a manager or while Administrar is open, and not during the setup. The backend SHALL accept dismissing it only in those cases or while there is no active manager, and SHALL refuse it with `manage_locked` otherwise.
+The restored-data notice SHALL be shown only while the current user is a manager or while Administrar is open, and not during the setup. The backend SHALL accept dismissing it only in those cases, in the PIN-free mode or while there is no active manager, and SHALL refuse it with `manage_locked` otherwise. In the PIN-free mode, the current user SHALL be recorded as who dismissed it.
 
 #### Scenario: Receptionist is the current user
 - **GIVEN** a backup was restored and nobody has dismissed the notice
@@ -489,6 +514,11 @@ The restored-data notice SHALL be shown only while the current user is a manager
 - **GIVEN** the restored backup has no active manager
 - **WHEN** the app restarts
 - **THEN** the setup is shown without the notice, and the notice appears when the manager is created and Administrar opens
+
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on, a backup was restored and *Ana*, a receptionist, is the current user
+- **WHEN** she opens Administrar and clicks *Seguir con estos datos*
+- **THEN** the notice disappears and she is recorded as who dismissed it
 
 ### Requirement: Restore confirmation without data
 While the app holds no restaurant data, the restore confirmation SHALL state the date and time of the backup, that getting into Administrar will need a manager's PIN or the recovery code from that backup, and that the app will restart. It SHALL NOT mention current data or the *Antes de restaurar* copy.

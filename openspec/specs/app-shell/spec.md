@@ -79,7 +79,7 @@ When the operating system's "reduce motion" setting is on, the shell and every s
 - **THEN** short transitions may be shown, and none delays the user's next action
 
 ### Requirement: Manage area
-The header SHALL have an **Administrar** button that opens the Manage area in place of the order view. The area SHALL have its own navigation listing its sections, **Productos**, **Categorías**, **Empleados**, **Copias de seguridad** and **Ajustes**, and a *Volver a pedidos* button that returns to the order view. Switching sections SHALL keep unsaved input. Every way into the area SHALL ask for the manager PIN first, as `access-control` specifies.
+The header SHALL have an **Administrar** button that opens the Manage area in place of the order view. The area SHALL have its own navigation listing its sections, **Productos**, **Categorías**, **Empleados**, **Copias de seguridad** and **Ajustes**, and a *Volver a pedidos* button that returns to the order view. Switching sections SHALL keep unsaved input. Every way into the area SHALL ask for the manager PIN first, as `access-control` specifies, unless the PIN-free mode is on.
 
 #### Scenario: Open the Manage area
 - **WHEN** the user clicks **Administrar** in the header and enters a manager's PIN
@@ -119,6 +119,11 @@ The header SHALL have an **Administrar** button that opens the Manage area in pl
 - **GIVEN** there is no active manager
 - **WHEN** the setup is shown
 - **THEN** the header has no **Administrar** button, and it appears once the manager is created
+
+#### Scenario: PIN-free mode
+- **GIVEN** the PIN-free mode is on
+- **WHEN** the user clicks **Administrar**, the backup warning, or *Ver copias de seguridad* in the restored-data notice
+- **THEN** the area opens on the same section as with a PIN, without asking for one
 
 ### Requirement: Same look without internet
 The application SHALL show the same typeface and colors on Linux and Windows, using only files installed with it.
