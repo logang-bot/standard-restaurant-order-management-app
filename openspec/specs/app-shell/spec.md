@@ -115,6 +115,11 @@ The header SHALL have an **Administrar** button that opens the Manage area in pl
 - **WHEN** the connection to the backend drops
 - **THEN** the header with the connection indicator is still shown and shows *Sin conexión, reintentando…*
 
+#### Scenario: During the setup
+- **GIVEN** there is no active manager
+- **WHEN** the setup is shown
+- **THEN** the header has no **Administrar** button, and it appears once the manager is created
+
 ### Requirement: Same look without internet
 The application SHALL show the same typeface and colors on Linux and Windows, using only files installed with it.
 

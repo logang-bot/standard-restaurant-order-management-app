@@ -80,8 +80,8 @@ While there is no active manager, only a manager SHALL be accepted as a new empl
 
 #### Scenario: Form for the first employee
 - **GIVEN** there are no employees
-- **WHEN** someone opens the form in *Empleados*
-- **THEN** the role is *Encargado* and can't be changed, and the PIN is required
+- **WHEN** the setup reaches its last step
+- **THEN** it creates an *Encargado*, without offering another role, and the PIN is required
 
 #### Scenario: Receptionist first
 - **GIVEN** there are no employees

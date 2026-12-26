@@ -213,7 +213,7 @@ The Backups screen SHALL offer *Hacer copia ahora*, which takes a backup immedia
 - **THEN** the screen shows the Spanish error text for `backup_folder_unavailable`, and the failure is recorded as the last backup error
 
 ### Requirement: Keep backups by days
-After each successful backup, the backend SHALL delete backups in the current folder according to the days to keep (N):
+After each successful backup of a database that holds restaurant data, the backend SHALL delete backups in the current folder according to the days to keep (N):
 - every backup from the last 48 hours is kept;
 - for older days within the last N days, only the latest backup of each day is kept;
 - every *Antes de restaurar* backup within the last N days is kept;
@@ -285,7 +285,7 @@ The backend SHALL record the time of the last successful backup and the time and
 - **THEN** it shows that the folder can't be reached, shows the last recorded status, and offers no backups to restore
 
 ### Requirement: Backup warning in the header
-The header SHALL show a visible warning when no backup folder is set, or when the last successful backup is more than 48 hours old (or none has ever succeeded). It SHALL be shown to every user, whatever their role. Clicking it SHALL open the Backups screen, after the manager PIN.
+The header SHALL show a visible warning when no backup folder is set, or when the last successful backup is more than 48 hours old (or none has ever succeeded). It SHALL be shown to every user, whatever their role, but not during the setup of `first-time-setup`. Clicking it SHALL open the Backups screen, after the manager PIN.
 
 #### Scenario: No folder set
 - **WHEN** no backup folder is set
@@ -314,6 +314,11 @@ The header SHALL show a visible warning when no backup folder is set, or when th
 - **GIVEN** a receptionist is the current user and the last successful backup is 49 hours old
 - **WHEN** the header is shown
 - **THEN** it shows the warning, and clicking it asks for a manager's PIN
+
+#### Scenario: During the setup
+- **GIVEN** no backup folder is set and there is no active manager
+- **WHEN** the setup is shown
+- **THEN** the header shows no backup warning
 
 ### Requirement: Backup status event
 Whenever the backup settings, the backup status or the restored-data notice change, the backend SHALL publish a `backups.status_changed` event on the live event channel. Its data SHALL carry the same status the Backups screen, the header warning and the notice use.
@@ -350,7 +355,7 @@ A manager SHALL be able to choose one of the backups listed in the current folde
 - **THEN** it succeeds the same way, and the data is again that backup's data
 
 ### Requirement: Restore confirmation explains the change
-Before restoring, the confirmation SHALL state:
+Before replacing restaurant data, the confirmation SHALL state:
 - the date and time of the backup to be restored;
 - that the current data will be replaced, and that anything entered after that date and time will not be in the app;
 - that the employees, their PINs and the recovery code will also be the ones in that backup;
@@ -404,7 +409,7 @@ Before replacing the current database, the backend SHALL take an *Antes de resta
 - **THEN** the restore is refused with `restore_failed`, the current data is unchanged, and the app does not restart
 
 ### Requirement: Restore keeps the backup settings
-A restore SHALL keep the backup folder, the days to keep and the backup status that were in effect before it, instead of the values stored in the restored backup.
+A restore SHALL keep the backup folder, the days to keep and the backup status that were in effect before it, instead of the values stored in the restored backup. If nobody has set the days to keep on this laptop, the ones in the backup SHALL be used.
 
 #### Scenario: Restoring a backup made before the folder changed
 - **GIVEN** a backup made while the folder was A, and the current folder is B
@@ -414,6 +419,16 @@ A restore SHALL keep the backup folder, the days to keep and the backup status t
 #### Scenario: Status after a restore
 - **WHEN** a manager restores a backup from a week ago
 - **THEN** after the restart the last successful backup shown is the *Antes de restaurar* backup taken just before the restore, and the header shows no "old backup" warning
+
+#### Scenario: Days to keep on a new laptop
+- **GIVEN** a backup made while the days to keep were 90, and a new laptop where only the folder was chosen
+- **WHEN** that backup is restored
+- **THEN** after the restart the days to keep are 90
+
+#### Scenario: Days to keep changed on this laptop
+- **GIVEN** a manager set the days to keep to 60 on this laptop
+- **WHEN** a backup made while they were 90 is restored
+- **THEN** after the restart the days to keep are 60
 
 ### Requirement: Restored-data notice
 After a restore, every screen SHALL show managers a notice until a manager clicks *Seguir con estos datos*. The notice states the date of the restored backup and, if a backup with newer data exists in the folder, that backup's date. Its actions are *Seguir con estos datos*, *Ver copias de seguridad*, and, when a newer backup exists, *Restaurar la copia más reciente*. It SHALL never block or interrupt order entry.
@@ -459,7 +474,7 @@ After a restore, every screen SHALL show managers a notice until a manager click
 - **THEN** a new *Antes de restaurar* backup of the current data is taken, the app restarts on the selected backup, and the notice then names that backup
 
 ### Requirement: Who sees and dismisses the restored-data notice
-The restored-data notice SHALL be shown only while the current user is a manager, while Administrar is open, or while there is no active manager. The backend SHALL accept dismissing it only in those same cases, and SHALL refuse it with `manage_locked` otherwise.
+The restored-data notice SHALL be shown only while the current user is a manager or while Administrar is open, and not during the setup. The backend SHALL accept dismissing it only in those cases or while there is no active manager, and SHALL refuse it with `manage_locked` otherwise.
 
 #### Scenario: Receptionist is the current user
 - **GIVEN** a backup was restored and nobody has dismissed the notice
@@ -473,4 +488,35 @@ The restored-data notice SHALL be shown only while the current user is a manager
 #### Scenario: Restored data has no manager
 - **GIVEN** the restored backup has no active manager
 - **WHEN** the app restarts
-- **THEN** the notice is shown to everyone and anyone can dismiss it
+- **THEN** the setup is shown without the notice, and the notice appears when the manager is created and Administrar opens
+
+### Requirement: Restore confirmation without data
+While the app holds no restaurant data, the restore confirmation SHALL state the date and time of the backup, that getting into Administrar will need a manager's PIN or the recovery code from that backup, and that the app will restart. It SHALL NOT mention current data or the *Antes de restaurar* copy.
+
+#### Scenario: Restoring during the setup
+- **GIVEN** the app holds no restaurant data
+- **WHEN** someone chooses the backup of 24 December 22:05 in the setup
+- **THEN** the confirmation names 24 December 22:05, the PIN or recovery code that will be needed, and the restart, and says nothing about replacing data
+
+#### Scenario: With data
+- **GIVEN** the app holds a menu
+- **WHEN** a manager restores a backup from *Copias de seguridad*
+- **THEN** the confirmation says that the current data will be replaced and saved first
+
+### Requirement: Empty copies never displace data
+A backup of a database without restaurant data SHALL NOT delete any other backup, whether it is taken on demand, automatically or before a restore. When old backups are deleted, it SHALL never count as the latest backup of its day.
+
+#### Scenario: Restoring on a new laptop
+- **GIVEN** a folder holds backups of the last 90 days, made on a laptop that kept 90 days
+- **WHEN** one of them is restored on a new laptop without data
+- **THEN** every backup in the folder is still there after the restart
+
+#### Scenario: Closing the app during the setup
+- **GIVEN** the setup was given a folder with backups older than 30 days, and no data was entered yet
+- **WHEN** the app is closed and its backup succeeds
+- **THEN** no backup in the folder is deleted
+
+#### Scenario: Empty copy later on the same day
+- **GIVEN** a day five days ago has a backup with data at 12:10 and an empty one at 22:05
+- **WHEN** a new backup of a database with data succeeds
+- **THEN** the 12:10 backup is kept and the 22:05 one is deleted

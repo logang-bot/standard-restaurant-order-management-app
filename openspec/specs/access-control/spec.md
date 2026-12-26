@@ -7,7 +7,7 @@ Who is using the app at each moment, what needs a manager's PIN, and how a locke
 ## Requirements
 
 ### Requirement: Ask who is working at start
-Every time the app opens, it SHALL ask *¿Quién está atendiendo?* with the active employees' names and roles, before the order view can be used. It SHALL NOT remember the last user. While there are no active employees, it SHALL NOT ask.
+Every time the app opens, it SHALL ask *¿Quién está atendiendo?* with the active employees' names and roles, before the order view can be used. It SHALL NOT remember the last user. While there is no active manager, it SHALL NOT ask, and the setup is shown instead, as `first-time-setup` specifies.
 
 #### Scenario: Opening in the morning
 - **GIVEN** *Ana* was the current user when the app closed last night
@@ -22,10 +22,10 @@ Every time the app opens, it SHALL ask *¿Quién está atendiendo?* with the act
 #### Scenario: New database
 - **GIVEN** there are no employees
 - **WHEN** the app opens
-- **THEN** the order view is shown and no name is asked for
+- **THEN** the setup is shown and no name is asked for
 
 #### Scenario: First employee just created
-- **GIVEN** the first manager was just created in Administrar and nobody is the current user
+- **GIVEN** the first manager was just created in the setup and nobody is the current user
 - **WHEN** they click *Volver a pedidos*
 - **THEN** the app asks who is working
 
@@ -92,21 +92,21 @@ Opening Administrar SHALL ask for a PIN every time, whatever the settings and ev
 - **THEN** the screen stays as it was and Administrar doesn't open
 
 ### Requirement: No PIN until there is a manager
-While there is no active manager, Administrar SHALL open without a PIN, and every section SHALL show a notice that it isn't protected, with a button that opens the form for the first manager. Creating the manager SHALL remove the notice and leave Administrar open.
+While there is no active manager, the backend SHALL give manager access without a PIN, so that the setup can save its steps. The app SHALL show the setup instead of Administrar. Creating the manager SHALL leave Administrar open with that same access.
 
 #### Scenario: New database
 - **GIVEN** there are no employees
-- **WHEN** someone clicks **Administrar**
-- **THEN** it opens at once and shows the notice
+- **WHEN** the app opens
+- **THEN** the setup is shown and no PIN is asked for
 
 #### Scenario: Manager created
 - **WHEN** the first manager is created
-- **THEN** the notice disappears, the work in Administrar continues, and the next time it is opened it asks for the PIN
+- **THEN** Administrar opens without asking for the PIN, and the next time it is opened it asks for it
 
 #### Scenario: Restored backup without employees
 - **GIVEN** a backup from before employees existed was restored
-- **WHEN** someone clicks **Administrar**
-- **THEN** it opens without a PIN and shows the notice
+- **WHEN** the app restarts
+- **THEN** the setup is shown and no PIN is asked for
 
 ### Requirement: The backend enforces manager access
 The backend SHALL refuse with status 403 and code `manage_locked` every request that changes the menu, the employees, the PIN settings or the backup settings, takes or restores a backup, or generates a recovery code, unless it carries the current manager access. Dismissing the restored-data notice has its own rule. Reading data needs no manager access.
@@ -313,8 +313,8 @@ The Administrar pad SHALL offer *Olvidé mi PIN*. With the right recovery code, 
 
 #### Scenario: Before the first manager
 - **GIVEN** there is no active manager
-- **WHEN** Administrar is opened
-- **THEN** *Olvidé mi PIN* isn't offered, because no PIN is asked for
+- **WHEN** the app is opened
+- **THEN** *Olvidé mi PIN* isn't offered, because the setup is shown and no PIN is asked for
 
 ### Requirement: Generate a new recovery code
 A manager SHALL be able to generate a new recovery code in *Ajustes*, after a confirmation saying that the old one will stop working. The new code SHALL be shown once, like the first.
