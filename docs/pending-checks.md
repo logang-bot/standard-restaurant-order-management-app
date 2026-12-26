@@ -14,7 +14,7 @@ Last updated: 2026-12-26.
 
 *`persistence-and-backups` tasks 9.1 and 10.3*
 
-- [ ] The run is green on Linux and Windows.
+- [ ] The run is green on Linux and Windows. If the only failure is *explains why a category with visible items can not be hidden*, run it again: see "Decisions to make".
 - [ ] Its artifacts include the `.exe` (Windows), and the `.deb` and AppImage (Linux).
 
 ## 2. Windows PC with no internet
@@ -157,7 +157,7 @@ Not tried anywhere:
 
 ## 10. Mode without PINs on Windows
 
-*`pin-free-mode`. It passed on Linux on 2026-12-26, in the packaged app. Windows uses another web engine, and sleep wasn't tried on either.*
+*`pin-free-mode`. It passed on Linux on 2026-12-26, in the packaged app, before the design audit changed some layout and texts. Windows uses another web engine, and sleep wasn't tried on either.*
 
 In the installed app, *Administrar* → *Ajustes*:
 
@@ -175,6 +175,12 @@ In the installed app, *Administrar* → *Ajustes*:
 On the development laptop (Linux):
 
 - [ ] With the mode on, suspend the laptop for more than the minutes chosen and wake it: the first click or key only shows the screen.
+
+What the design audit changed after the run by hand, only covered by automated tests so far. In a fresh build, on Linux or Windows, in light and dark:
+
+- [ ] *Ajustes* → *Usar sin PIN*: the dialog shows two lists, and reads well. In an 800×600 window it scrolls down to its buttons.
+- [ ] With the mode on, *Modo sin PIN* has the tag *Activado*, *Volver a pedir PIN* comes right below the text, and the minutes come after it with *Un número entero de 1 a 60.*
+- [ ] *Volver a pedir PIN* → *Volver a pedir PIN* → *Olvidé mi PIN*: the button says *Cambiar PIN*. After *Ya lo anoté*, the pad says *PIN cambiado. Ingrese el PIN nuevo para terminar.*
 
 ## Decisions to make
 
@@ -201,6 +207,12 @@ Found while finishing `first-time-setup` (2026-12-26):
 Found while testing `pin-free-mode` (2026-12-26). It was there before:
 
 - [ ] **Closing any dialog loses the keyboard's place.** After *Cancelar* or Esc, Tab starts again from the top of the window instead of from the button that opened the dialog. Seen on Linux in the packaged app, for example with *Nueva categoría*. Radix gives the focus back only to its own `DialogTrigger`, which the app doesn't use. Fixing it in `src/components/ui/dialog.tsx` would cover every dialog.
+- [ ] **A test fails now and then.** *explains why a category with visible items can not be hidden*, in `src/components/menu/categories.test.tsx`, failed twice while the computer was busy, and in none of 363 repeats in a row. It seems to check the focus just before the form moves it. Waiting for the focus with `waitFor` should fix it.
+
+Found in `pin-free-mode` itself (2026-12-26):
+
+- [ ] **A screen reader can still read what is under *Pantalla oculta*.** The cover only hides it from view. The mode doesn't promise more, but decide whether that is acceptable.
+- [ ] Optional: run `/code-review` on it. It decides what needs a PIN, and only `/design-audit` has reviewed it.
 
 ## For later changes
 
