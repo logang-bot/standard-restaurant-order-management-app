@@ -175,7 +175,6 @@ Found while finishing `employees-and-access` (2026-12-25):
 
 Found while finishing `first-time-setup` (2026-12-26):
 
-- [ ] **Some tests will start failing around 17 January 2027.** `backend/tests/restore.rs` uses fixed dates of December 2026 with the real clock, so their backups become older than 30 days and are deleted, for example in `same_backup_can_be_restored_twice`. They need dates relative to today.
 - [ ] Optional: run `/code-review` and `/design-audit` on the setup. Neither has been done.
 
 ## For later changes

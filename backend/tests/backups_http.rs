@@ -14,9 +14,6 @@ use futures_util::StreamExt;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
-const DEC_18: &str = "pedidos-2026-12-18_143000.db";
-const DEC_18_AT: &str = "2026-12-18T18:30:00Z";
-
 /// The error code of a refused request. No error may reveal a path.
 async fn refused(running: &Running, world: &World, method: &str, path: &str, body: Option<Value>) -> (u16, String) {
     let (status, body) = request(running, method, path, body).await;
@@ -146,7 +143,7 @@ async fn backup_now_errors() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn busy_and_failed_backups() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let (started_tx, started_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel::<()>();
     let gate = Mutex::new((started_tx, release_rx));
@@ -165,7 +162,7 @@ async fn busy_and_failed_backups() {
         tokio::task::spawn_blocking(move || {
             started_rx.recv_timeout(Duration::from_secs(10)).expect("the first backup started");
         }).await.unwrap();
-        let restore = format!("/api/backups/{DEC_18}/restore");
+        let restore = format!("/api/backups/{}/restore", *OLD);
         for path in ["/api/backups", &restore] {
             let answer = refused(&running, &world, "POST", path, None).await;
             assert_eq!(answer, (409, "backup_in_progress".into()), "{path}");
@@ -176,18 +173,18 @@ async fn busy_and_failed_backups() {
     assert_eq!(slow, (500, "backup_failed".into()));
 
     drop(release_tx);
-    let answer = refused(&running, &world, "POST", &format!("/api/backups/{DEC_18}/restore"), None).await;
+    let answer = refused(&running, &world, "POST", &format!("/api/backups/{}/restore", *OLD), None).await;
     assert_eq!(answer, (500, "restore_failed".into()));
 }
 
 #[tokio::test]
 async fn restore_errors_and_success() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let damaged = "pedidos-2026-12-01_000000.db";
     std::fs::write(world.folder().join(damaged), b"not a database").unwrap();
     let newer = "pedidos-2026-12-02_000000.db";
-    std::fs::copy(world.folder().join(DEC_18), world.folder().join(newer)).unwrap();
+    std::fs::copy(world.folder().join(&*OLD), world.folder().join(newer)).unwrap();
     rusqlite::Connection::open(world.folder().join(newer))
         .unwrap()
         .execute_batch("PRAGMA user_version = 99")
@@ -204,13 +201,13 @@ async fn restore_errors_and_success() {
         assert_eq!(answer, (status, code.into()), "{name}");
     }
 
-    let (status, _) = request(&running, "POST", &format!("/api/backups/{DEC_18}/restore"), None).await;
+    let (status, _) = request(&running, "POST", &format!("/api/backups/{}/restore", *OLD), None).await;
     assert_eq!(status, 202);
     world.wait_for_restart(1).await;
 
     let running = world.start().await;
     let (_, body) = request(&running, "GET", "/api/backups", None).await;
-    assert_eq!(body["restoreNotice"], json!({ "restoredTakenAt": DEC_18_AT, "newest": null }));
+    assert_eq!(body["restoreNotice"], json!({ "restoredTakenAt": *OLD_AT, "newest": null }));
     let dismiss = "/api/backups/restore-notice/dismiss";
     let (status, body) = request(&running, "POST", dismiss, None).await;
     assert_eq!((status, &body["restoreNotice"]), (200, &Value::Null));

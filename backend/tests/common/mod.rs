@@ -4,17 +4,32 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use backend::backup::names::{self, RELEASE_PREFIX};
 use backend::db::{self, Db, MIGRATIONS};
 use backend::settings::{self, CopyDetails, CopyKind};
 use backend::{Clock, Config, Restart, Running, start};
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, Local, NaiveDateTime, SecondsFormat, Utc};
 use rusqlite::Connection;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+// Two backups made days ago: their names, and when they were taken. Relative to
+// today, because a restore deletes the ones older than the days to keep.
+pub static OLD: LazyLock<String> = LazyLock::new(|| backup_name(at(&OLD_AT)));
+pub static OLD_AT: LazyLock<String> = LazyLock::new(|| days_ago(8));
+pub static RECENT: LazyLock<String> = LazyLock::new(|| backup_name(at(&RECENT_AT)));
+pub static RECENT_AT: LazyLock<String> = LazyLock::new(|| days_ago(1));
+
+fn days_ago(days: i64) -> String {
+    (settings::now() - chrono::Duration::days(days)).to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+fn backup_name(taken_at: DateTime<Utc>) -> String {
+    names::build(RELEASE_PREFIX, taken_at.with_timezone(&Local).naive_local(), 1)
+}
 
 pub fn at(text: &str) -> DateTime<Utc> {
     text.parse().unwrap()
@@ -133,8 +148,7 @@ impl World {
         let mut names: Vec<String> = (0..days)
             .map(|day| {
                 let taken_at = newest - chrono::Duration::days(day);
-                let local = taken_at.with_timezone(&chrono::Local).naive_local();
-                let name = names::build(RELEASE_PREFIX, local, 1);
+                let name = backup_name(taken_at);
                 self.put_backup(&name, &taken_at.to_rfc3339(), CopyKind::Regular, &[1]);
                 name
             })

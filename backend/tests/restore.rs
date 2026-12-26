@@ -17,10 +17,6 @@ use common::*;
 use rusqlite::Connection;
 use serde_json::json;
 
-const DEC_18: &str = "pedidos-2026-12-18_143000.db";
-const DEC_18_AT: &str = "2026-12-18T18:30:00Z";
-const DEC_24: &str = "pedidos-2026-12-24_220500.db";
-const DEC_24_AT: &str = "2026-12-25T02:05:00Z";
 const PENDING: &str = "pedidos.restore-pending.db";
 const BEFORE: &str = "pedidos.before-restore.db";
 const CARRYOVER: &str = "restore-carryover.json";
@@ -49,8 +45,8 @@ fn read_orders(path: &Path) -> Vec<i64> {
 #[tokio::test]
 async fn invalid_choices_are_refused_and_change_nothing() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &(0..500).collect::<Vec<_>>());
-    let whole = std::fs::read(world.folder().join(DEC_18)).unwrap();
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &(0..500).collect::<Vec<_>>());
+    let whole = std::fs::read(world.folder().join(&*OLD)).unwrap();
     let write = |name: &str, bytes: &[u8]| std::fs::write(world.folder().join(name), bytes).unwrap();
     write("pedidos-2026-12-01_000001.db", &whole[..whole.len() / 2]);
     write("pedidos-2026-12-01_000002.db", b"this is not a database at all, just some text");
@@ -95,25 +91,25 @@ async fn invalid_choices_are_refused_and_change_nothing() {
 #[tokio::test]
 async fn restore_saves_the_current_data_stages_the_copy_and_restarts_once() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
     add_orders(&running.db, &[1, 2, 3]).await;
     let (_, mut events) = running.events.subscribe();
 
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
 
     assert_eq!(events.recv().await.unwrap().kind, "backups.restoring");
     let data = world.data_dir();
     assert_eq!(read_orders(&data.join(PENDING)), [1]);
     assert!(data.join(CARRYOVER_STAGED).is_file());
-    let safety: Vec<String> = world.files().into_iter().filter(|f| f != DEC_18).collect();
+    let safety: Vec<String> = world.files().into_iter().filter(|f| *f != *OLD).collect();
     assert_eq!(safety.len(), 1);
     let conn = Connection::open(world.folder().join(&safety[0])).unwrap();
     assert_eq!(orders(&conn), [1, 2, 3]);
     let details = settings::copy_details(&conn).unwrap().unwrap();
     assert_eq!(details.kind, CopyKind::BeforeRestore);
-    assert_eq!(details.restoring_taken_at, Some(at(DEC_18_AT)));
+    assert_eq!(details.restoring_taken_at, Some(at(&OLD_AT)));
 
     assert!(running.db.schema_version().await.is_err(), "the database is closed until the restart");
     running.backup_on_exit(std::time::Duration::from_secs(15)).await;
@@ -123,14 +119,14 @@ async fn restore_saves_the_current_data_stages_the_copy_and_restarts_once() {
 #[tokio::test]
 async fn failing_safety_backup_refuses_the_restore() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let mut config = world.config();
     config.copy_file = CopyFile::new(|_, _| Err(std::io::Error::other("disk full")));
     let running = start(config).await.unwrap();
     running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     add_orders(&running.db, &[7]).await;
 
-    let err = running.backups.restore(DEC_18).await.unwrap_err();
+    let err = running.backups.restore(&OLD).await.unwrap_err();
 
     assert_eq!(err.code(), "restore_failed");
     let data = files_in(&world.data_dir());
@@ -143,7 +139,7 @@ async fn failing_safety_backup_refuses_the_restore() {
 #[tokio::test]
 async fn failure_while_staging_leaves_the_app_running() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let mut config = world.config();
     // The safety backup works; copying the chosen file to the laptop fails.
     config.copy_file = CopyFile::new(|from, to| {
@@ -156,7 +152,7 @@ async fn failure_while_staging_leaves_the_app_running() {
     running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     add_orders(&running.db, &[7]).await;
 
-    assert_eq!(running.backups.restore(DEC_18).await.unwrap_err().code(), "restore_failed");
+    assert_eq!(running.backups.restore(&OLD).await.unwrap_err().code(), "restore_failed");
 
     let data = files_in(&world.data_dir());
     assert!(!data.iter().any(|f| f.contains("restore")), "{data:?}");
@@ -168,11 +164,11 @@ async fn failure_while_staging_leaves_the_app_running() {
 #[tokio::test]
 async fn restart_opens_the_restored_data_and_keeps_the_settings() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start().await;
     running.backups.save_settings(world.folder(), Some(90)).await.unwrap();
     add_orders(&running.db, &[7, 8]).await;
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
 
     let running = world.start().await;
@@ -206,10 +202,10 @@ async fn crash_at_any_point_of_the_swap_is_finished_by_the_next_start() {
     ];
     for done in 0..=steps.len() {
         let world = World::new();
-        world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+        world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
         let running = world.start_configured().await;
         add_orders(&running.db, &[7]).await;
-        running.backups.restore(DEC_18).await.unwrap();
+        running.backups.restore(&OLD).await.unwrap();
         world.wait_for_restart(1).await;
         for step in &steps[..done] {
             step(&world.data_dir());
@@ -221,7 +217,7 @@ async fn crash_at_any_point_of_the_swap_is_finished_by_the_next_start() {
         assert_eq!(read_orders(&world.data_dir().join(BEFORE)), [7], "after step {done}");
         let status = running.backups.status().await.unwrap();
         assert_eq!(status.folder.as_deref(), world.folder().to_str(), "after step {done}");
-        assert_eq!(status.restore_notice.unwrap().restored_taken_at, at(DEC_18_AT), "after step {done}");
+        assert_eq!(status.restore_notice.unwrap().restored_taken_at, at(&OLD_AT), "after step {done}");
     }
 }
 
@@ -247,7 +243,7 @@ async fn restore_that_never_reached_the_staged_copy_is_forgotten() {
 fn writes_left_in_the_wal_reach_the_before_restore_copy() {
     let world = World::new();
     let data = world.data_dir();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     // A copy of the files of an open database: its row is only in the WAL.
     let source = world.path("open");
     let conn = db::open_and_migrate(&source, MIGRATIONS).unwrap();
@@ -257,7 +253,7 @@ fn writes_left_in_the_wal_reach_the_before_restore_copy() {
         std::fs::copy(source.join(name), data.join(name)).unwrap();
     }
     assert!(std::fs::metadata(data.join("pedidos.db-wal")).unwrap().len() > 0);
-    std::fs::copy(world.folder().join(DEC_18), data.join(PENDING)).unwrap();
+    std::fs::copy(world.folder().join(&*OLD), data.join(PENDING)).unwrap();
 
     let restored = db::open_and_migrate(&data, MIGRATIONS).unwrap();
 
@@ -272,10 +268,10 @@ async fn backup_from_before_the_settings_table_is_migrated_and_keeps_the_folder(
     let conn = db::open_and_migrate(&old, &MIGRATIONS[..1]).unwrap();
     insert_orders(&conn, &[5]);
     close_as_single_file(conn);
-    std::fs::copy(db::db_path(&old), world.folder().join(DEC_18)).unwrap();
+    std::fs::copy(db::db_path(&old), world.folder().join(&*OLD)).unwrap();
 
     let running = world.start_configured().await;
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let running = world.start().await;
 
@@ -303,11 +299,11 @@ fn nothing_staged_leaves_every_file_untouched() {
 #[tokio::test]
 async fn same_backup_can_be_restored_twice() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let mut running = world.start_configured().await;
     for round in 1..=2 {
         add_orders(&running.db, &[7]).await;
-        running.backups.restore(DEC_18).await.unwrap();
+        running.backups.restore(&OLD).await.unwrap();
         world.wait_for_restart(round).await;
         running = world.start().await;
         assert_eq!(live_orders(&running.db).await, [1], "round {round}");
@@ -317,10 +313,10 @@ async fn same_backup_can_be_restored_twice() {
 #[tokio::test]
 async fn before_restore_backup_undoes_the_restore() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
     add_orders(&running.db, &[1, 2, 3]).await;
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let running = world.start().await;
     let safety = before_restore(running.backups.status().await.unwrap().backups.unwrap());
@@ -339,10 +335,10 @@ async fn before_restore_backup_undoes_the_restore() {
 #[tokio::test]
 async fn notice_on_the_same_laptop_offers_the_before_restore_copy() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
     add_orders(&running.db, &[1, 2]).await;
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
 
     // Still there after opening the database a second time.
@@ -350,29 +346,29 @@ async fn notice_on_the_same_laptop_offers_the_before_restore_copy() {
     let status = world.start().await.backups.status().await.unwrap();
 
     let notice = status.restore_notice.unwrap();
-    assert_eq!(notice.restored_taken_at, at(DEC_18_AT));
+    assert_eq!(notice.restored_taken_at, at(&OLD_AT));
     assert_eq!(notice.newest.unwrap().kind, CopyKind::BeforeRestore);
 }
 
 #[tokio::test]
 async fn notice_on_a_new_laptop_offers_the_newest_regular_backup() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
-    world.put_backup(DEC_24, DEC_24_AT, CopyKind::Regular, &[1, 2]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&RECENT, &RECENT_AT, CopyKind::Regular, &[1, 2]);
     let running = world.start_configured().await; // no restaurant data
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let running = world.start().await;
     let newest = running.backups.status().await.unwrap().restore_notice.unwrap().newest.unwrap();
-    assert_eq!((newest.name.as_str(), newest.taken_at), (DEC_24, at(DEC_24_AT)));
+    assert_eq!((newest.name.as_str(), newest.taken_at), (RECENT.as_str(), at(&RECENT_AT)));
 }
 
 #[tokio::test]
 async fn notice_without_a_newer_backup_and_its_dismissal() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await; // no restaurant data
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let running = world.start().await;
     let notice = running.backups.status().await.unwrap().restore_notice.unwrap();
@@ -390,7 +386,7 @@ async fn notice_without_a_newer_backup_and_its_dismissal() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn restore_finishes_and_restarts_even_if_the_request_is_dropped() {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let (started_tx, started_rx) = std::sync::mpsc::channel();
     let started_tx = std::sync::Mutex::new(started_tx);
     let mut config = world.config();
@@ -404,7 +400,7 @@ async fn restore_finishes_and_restarts_even_if_the_request_is_dropped() {
 
     let request = tokio::spawn({
         let backups = running.backups.clone();
-        async move { backups.restore(DEC_18).await }
+        async move { backups.restore(&OLD).await }
     });
     tokio::task::spawn_blocking(move || {
         started_rx.recv_timeout(std::time::Duration::from_secs(10)).expect("the restore started");
@@ -451,9 +447,9 @@ async fn restoring_over_data_follows_the_days_to_keep() {
 /// on a laptop where they are `here`. `None`: nobody ever set them.
 async fn days_after_restoring(in_backup: Option<u32>, here: Option<u32>) -> u32 {
     let world = World::new();
-    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     if let Some(days) = in_backup {
-        let conn = Connection::open(world.folder().join(DEC_18)).unwrap();
+        let conn = Connection::open(world.folder().join(&*OLD)).unwrap();
         settings::set_keep_days(&conn, days).unwrap();
     }
     let running = world.start().await;
@@ -464,7 +460,7 @@ async fn days_after_restoring(in_backup: Option<u32>, here: Option<u32>) -> u32 
     };
     let (status, _) = request(&running, "PUT", "/api/backups/settings", Some(body)).await;
     assert_eq!(status, 200);
-    running.backups.restore(DEC_18).await.unwrap();
+    running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let status = world.start().await.backups.status().await.unwrap();
     assert_eq!(status.folder.as_deref(), world.folder().to_str());
