@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use backend::backup::names::RELEASE_PREFIX;
+use backend::backup::names::{self, RELEASE_PREFIX};
 use backend::db::{self, Db, MIGRATIONS};
 use backend::settings::{self, CopyDetails, CopyKind};
 use backend::{Clock, Config, Restart, Running, start};
@@ -89,7 +89,7 @@ impl World {
     /// Starts with the backup folder already set.
     pub async fn start_configured(&self) -> Running {
         let running = self.start().await;
-        running.backups.save_settings(self.folder(), 30).await.unwrap();
+        running.backups.save_settings(self.folder(), Some(30)).await.unwrap();
         running
     }
 
@@ -124,6 +124,23 @@ impl World {
         .unwrap();
         close_as_single_file(conn);
         std::fs::copy(db::db_path(tmp.path()), self.folder().join(name)).unwrap();
+    }
+
+    /// Writes one backup with data for each of the last `days` days, the
+    /// newest an hour old. Gives the names, sorted.
+    pub fn put_daily_backups(&self, days: i64) -> Vec<String> {
+        let newest = settings::now() - chrono::Duration::hours(1);
+        let mut names: Vec<String> = (0..days)
+            .map(|day| {
+                let taken_at = newest - chrono::Duration::days(day);
+                let local = taken_at.with_timezone(&chrono::Local).naive_local();
+                let name = names::build(RELEASE_PREFIX, local, 1);
+                self.put_backup(&name, &taken_at.to_rfc3339(), CopyKind::Regular, &[1]);
+                name
+            })
+            .collect();
+        names.sort();
+        names
     }
 }
 

@@ -56,7 +56,8 @@ async fn development_and_release_builds_share_a_folder_without_mixing() {
     })
     .await
     .unwrap();
-    dev.backups.save_settings(world.folder(), 30).await.unwrap();
+    dev.backups.save_settings(world.folder(), Some(30)).await.unwrap();
+    add_orders(&dev.db, &[1]).await;
     let dev_name = dev.backups.take_backup().await.unwrap().name;
 
     assert!(parse(DEV_PREFIX, &dev_name).is_some());
@@ -208,7 +209,7 @@ async fn interrupted_copy_leaves_no_final_file_and_deletes_nothing() {
         Err(std::io::Error::other("the stick was pulled out"))
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
 
     let err = running.backups.take_backup().await.unwrap_err();
 
@@ -269,6 +270,7 @@ async fn listing_uses_the_recorded_time_and_falls_back_to_the_name() {
 async fn successful_backup_deletes_only_old_backups() {
     let world = World::new();
     let running = world.start_configured().await;
+    add_orders(&running.db, &[1]).await;
     world.put_backup("pedidos-2020-01-01_100000.db", "2020-01-01T14:00:00Z", CopyKind::Regular, &[1]);
     for other in ["fotos.zip", "pedidos-copia.db"] {
         std::fs::write(world.folder().join(other), b"x").unwrap();
@@ -277,6 +279,24 @@ async fn successful_backup_deletes_only_old_backups() {
     let mut expected = vec!["fotos.zip".to_owned(), "pedidos-copia.db".to_owned(), name];
     expected.sort();
     assert_eq!(world.files(), expected);
+}
+
+#[tokio::test]
+async fn backup_without_data_deletes_nothing_until_there_is_some() {
+    let world = World::new();
+    let old = world.put_daily_backups(90);
+    let running = world.start_configured().await;
+    let kept = || old.iter().filter(|name| world.files().contains(name)).count();
+
+    assert!(running.backups.take_backup().await.unwrap().source_empty);
+    assert_eq!(kept(), 90, "after a backup on demand");
+    running.backup_on_exit(Duration::from_secs(15)).await;
+    assert_eq!(kept(), 90, "after the one at close");
+    assert_eq!(world.files().len(), 92);
+
+    add_orders(&running.db, &[1]).await;
+    running.backups.take_backup().await.unwrap();
+    assert!((29..=31).contains(&kept()), "back to 30 days: {}", kept());
 }
 
 // --- 2.5 one at a time, recorded status ---
@@ -295,7 +315,7 @@ async fn second_backup_is_refused_while_the_first_completes() {
         std::fs::copy(from, to).map(drop)
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
 
     let first = tokio::spawn({
         let backups = running.backups.clone();
@@ -325,7 +345,7 @@ async fn success_and_failure_update_the_status() {
     assert_eq!(err.code(), "backup_folder_unavailable");
     assert_eq!(running.backups.status().await.unwrap().last_error, None, "nothing was attempted");
 
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     assert_eq!(running.backups.status().await.unwrap().warning, Warning::Stale);
 
     let taken = running.backups.take_backup().await.unwrap();
@@ -354,7 +374,7 @@ async fn changing_the_folder_leaves_the_old_one_alone() {
     let first = running.backups.take_backup().await.unwrap().name;
     let other = world.path("B");
     std::fs::create_dir(&other).unwrap();
-    running.backups.save_settings(other.clone(), 30).await.unwrap();
+    running.backups.save_settings(other.clone(), Some(30)).await.unwrap();
     assert_eq!(running.backups.status().await.unwrap().backups, Some(vec![]));
     let second = running.backups.take_backup().await.unwrap().name;
     assert_eq!(world.files(), [first]);
@@ -404,7 +424,7 @@ async fn scheduler_announces_a_backup_going_stale() {
     })
     .await
     .unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     running.backups.take_backup().await.unwrap();
     let (_, mut events) = running.events.subscribe();
     // The folder goes away and time passes.
@@ -448,7 +468,7 @@ async fn closing_never_waits_past_the_limit() {
         Err(std::io::Error::other("gave up"))
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
 
     let limit = Duration::from_millis(1500);
     let begun = Instant::now();

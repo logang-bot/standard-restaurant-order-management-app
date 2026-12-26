@@ -30,6 +30,7 @@ const MANAGEMENT: &[(&str, &str)] = &[
     ("POST", "/api/menu/items/1/move"),
     ("POST", "/api/backups"),
     ("PUT", "/api/backups/settings"),
+    ("PUT", "/api/restaurant"),
     ("POST", "/api/backups/pedidos-2026-12-18_143000.db/restore"),
 ];
 

@@ -2,11 +2,11 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '@/strings/es'
 import {
-  BEFORE_RESTORE, DEC_18, FakeBackend, MANAGER_PIN, PIN, backupStatus, employee, json, sampleAccess,
+  BEFORE_RESTORE, DEC_18, FakeBackend, MANAGER_PIN, NOBODY, PIN, backupStatus, employee, json, sampleAccess,
 } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  button, click, front, goTo, inFront, nav, openManage, press, reduceMotion, renderApp, settle, type,
+  askManage, button, click, front, goTo, inFront, nav, press, reduceMotion, settle, startApp, type,
 } from '@/test/renderApp'
 
 const QUESTION = '¿Quién está atendiendo?'
@@ -34,7 +34,7 @@ async function choose(name: RegExp) {
 }
 /** The app with *Ana* working. */
 async function withAna() {
-  await renderApp(backend)
+  await startApp(backend)
   await choose(/^Ana/)
   if (backend.access.requirePin) await press(PIN)
 }
@@ -48,7 +48,7 @@ const sent = (path: string) =>
 
 describe('who is working', () => {
   it('is asked every time the app opens, and one tap answers', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     expect(title()).toBe(QUESTION)
     expect(names()).toEqual(['AnaRecepción', 'LuisRecepción', 'MarceloEncargado'])
     // The header stays in the page behind it.
@@ -61,18 +61,12 @@ describe('who is working', () => {
 
   it('leaves inactive employees out', async () => {
     backend.access.employees.push(employee(4, 'Bruno', { active: false }))
-    await renderApp(backend)
+    await startApp(backend)
     expect(names()).toHaveLength(3)
   })
 
-  it('is not asked without employees', async () => {
-    backend = new FakeBackend()
-    await renderApp(backend)
-    expect(dialogs()).toHaveLength(0)
-  })
-
   it('can not be closed with Esc or a click outside', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     await press('Escape')
     fireEvent.pointerDown(document.body)
     expect(title()).toBe(QUESTION)
@@ -81,7 +75,7 @@ describe('who is working', () => {
 
   it('says that the names can not be loaded and tries again', async () => {
     backend.unreachable('GET', '/api/access')
-    await renderApp(backend)
+    await startApp(backend)
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar la lista de empleados.')
     backend.answer('GET', '/api/access', () => json(200, backend.access))
     click('Reintentar')
@@ -90,7 +84,7 @@ describe('who is working', () => {
   })
 
   it('shows why someone could not be chosen', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     backend.unreachable('POST', '/api/session')
     await choose(/^Ana/)
     expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión')
@@ -98,12 +92,12 @@ describe('who is working', () => {
   })
 
   it('offers Administrar, and asks again afterwards', async () => {
-    await renderApp(backend)
-    await openManage()
+    await startApp(backend)
+    await askManage()
     expect(title()).toBe('PIN de encargado')
     click('Cancelar')
     expect(title()).toBe(QUESTION)
-    await openManage()
+    await askManage()
     await press(MANAGER_PIN)
     expect(dialogs()).toHaveLength(0)
     expect(nav()).toBeInTheDocument()
@@ -132,12 +126,12 @@ describe('current user', () => {
 
   it('closes Administrar when switching to someone else', async () => {
     await withAna()
-    await openManage()
+    await askManage()
     await press(MANAGER_PIN)
     click('Ana')
     await choose(/^Luis/)
     expect(manageShown()).toBe(false)
-    await openManage()
+    await askManage()
     expect(title()).toBe('PIN de encargado')
   })
 
@@ -149,7 +143,7 @@ describe('current user', () => {
 
   it('stops being it when deactivated, and the app asks once Administrar is closed', async () => {
     await withAna()
-    await openManage()
+    await askManage()
     await press(MANAGER_PIN)
     const [ana, ...others] = backend.access.employees
     await changeAccess({ employees: [...others, { ...ana!, active: false }] })
@@ -167,7 +161,7 @@ describe('PIN login', () => {
   })
 
   it('asks for the PIN of the person chosen', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     await choose(/^Ana/)
     expect(title()).toBe('PIN de Ana')
     await press('9999')
@@ -192,7 +186,7 @@ describe('PIN login', () => {
   })
 
   it('makes someone without a PIN create one, twice', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     await choose(/^Luis/)
     expect(title()).toBe('Cree su PIN')
     await press('5555')
@@ -211,7 +205,7 @@ describe('PIN login', () => {
 
   it('asks for the PIN when it was turned on in another window', async () => {
     backend.access.requirePin = false
-    await renderApp(backend)
+    await startApp(backend)
     backend.access = { ...backend.access, requirePin: true }
     await choose(/^Ana/)
     expect(title()).toBe('PIN de Ana')
@@ -220,10 +214,10 @@ describe('PIN login', () => {
 
 describe('opening Administrar', () => {
   it('asks for a manager PIN every time, also from a manager', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     await choose(/^Marcelo/)
     for (let i = 0; i < 2; i++) {
-      await openManage()
+      await askManage()
       expect(title()).toBe('PIN de encargado')
       await press(PIN)
       expect(inFront().getAllByRole('status')[0]).toHaveTextContent('PIN incorrecto')
@@ -238,7 +232,7 @@ describe('opening Administrar', () => {
 
   it.each(['Cancelar', 'Escape'])('stays where it was with %s', async (how) => {
     await withAna()
-    await openManage()
+    await askManage()
     if (how === 'Escape') await press(how)
     else click(how)
     expect(dialogs()).toHaveLength(0)
@@ -247,10 +241,10 @@ describe('opening Administrar', () => {
 
   it('does not ask again while it is open', async () => {
     await withAna()
-    await openManage()
+    await askManage()
     await press(MANAGER_PIN)
     goTo('Categorías')
-    await openManage()
+    await askManage()
     expect(dialogs()).toHaveLength(0)
     expect(within(nav()).getByRole('button', { current: 'page' })).toHaveTextContent('Categorías')
   })
@@ -272,7 +266,7 @@ describe('opening Administrar', () => {
         newest: { ...BEFORE_RESTORE, kind: 'before_restore' },
       },
     })
-    await renderApp(backend)
+    await startApp(backend)
     await choose(/^Marcelo/)
     click('Restaurar la copia más reciente')
     await settle()
@@ -280,24 +274,16 @@ describe('opening Administrar', () => {
     expect(front()).toHaveTextContent('25 dic, 18:30')
   })
 
-  it('opens without a PIN while there is no manager, with a notice in every section', async () => {
-    backend = new FakeBackend()
-    await renderApp(backend)
-    await openManage()
-    expect(dialogs()).toHaveLength(0)
-    for (const section of ['Productos', 'Categorías', 'Empleados', 'Copias de seguridad', 'Ajustes']) {
-      goTo(section)
-      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(section)
-      expect(screen.getByText('Administrar no está protegido.')).toBeInTheDocument()
-    }
-  })
+})
 
-  it('shows why it could not open', async () => {
-    backend = new FakeBackend()
-    await renderApp(backend)
+describe('before the employees have loaded', () => {
+  it('Administrar says why it could not open', async () => {
+    backend.answer('GET', '/api/access', () => new Promise<Response>(() => {}))
     backend.unreachable('POST', '/api/manage')
-    await openManage()
+    await startApp(backend)
+    await askManage()
     expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión')
+    expect(manageShown()).toBe(false)
   })
 })
 
@@ -310,11 +296,11 @@ describe('restored-data notice', () => {
   })
 
   it('is only for managers', async () => {
-    await renderApp(backend)
+    await startApp(backend)
     expect(notice()).not.toBeInTheDocument()
     await choose(/^Ana/)
     expect(notice()).not.toBeInTheDocument()
-    await openManage()
+    await askManage()
     expect(notice()).not.toBeInTheDocument()
     await press(MANAGER_PIN)
     expect(notice()).toBeInTheDocument()
@@ -325,11 +311,6 @@ describe('restored-data notice', () => {
     expect(notice()).toBeInTheDocument()
   })
 
-  it('is for everyone while there is no manager', async () => {
-    backend.access = sampleAccess({ employees: [employee(2, 'Ana')], hasManager: false })
-    await withAna()
-    expect(notice()).toBeInTheDocument()
-  })
 })
 
 describe('locking', () => {
@@ -344,7 +325,7 @@ describe('locking', () => {
   /** Administrar with *Silpancho* open and a new price typed. */
   async function editing() {
     await withAna()
-    await openManage()
+    await askManage()
     await press(MANAGER_PIN)
     click('Editar Silpancho')
     type(/^Precio/, '42')
@@ -376,8 +357,8 @@ describe('locking', () => {
   })
 
   it('covers Administrar with the pad also when nobody is signed in', async () => {
-    await renderApp(backend)
-    await openManage()
+    await startApp(backend)
+    await askManage()
     await press(MANAGER_PIN)
     click('Editar Silpancho')
     type(/^Precio/, '42')
@@ -415,13 +396,23 @@ describe('locking', () => {
     expect(title()).toBe('PIN de encargado')
   })
 
-  it('does not lock while there is no manager', async () => {
-    backend = new FakeBackend()
-    await renderApp(backend)
-    await openManage()
+  it('does not lock during the setup', async () => {
+    backend.access = NOBODY
+    backend.restaurant = { name: null, hasData: true }
+    await startApp(backend)
+    type('Nombre del restaurante', 'Sabor')
+    click('Continuar')
+    // The access, the save and the next step.
+    for (let i = 0; i < 3; i++) await settle()
+    expect(backend.headers.at(-1)).toHaveProperty('X-Manage')
+    backend.answer('PUT', '/api/backups/settings', () => json(200, backend.status))
+    click('Continuar')
+    await settle()
+    type('Nombre', 'Marcelo')
     pass(60)
     expect(dialogs()).toHaveLength(0)
-    expect(nav()).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Marcelo')
+    expect(backend.calls.some((c) => c.method === 'DELETE')).toBe(false)
   })
 
   it('asks for the PIN when a save is refused with manage_locked, and keeps the form', async () => {
@@ -489,7 +480,7 @@ describe('locking', () => {
 
     it('puts a pad left open away', async () => {
       await withAna()
-      await openManage()
+      await askManage()
       pass(10)
       expect(title()).toBe(QUESTION)
       expect(dialogs()).toHaveLength(1)
@@ -500,7 +491,7 @@ describe('locking', () => {
 
     it('does not bring that pad back when PIN login was turned off meanwhile', async () => {
       await withAna()
-      await openManage()
+      await askManage()
       pass(10)
       await changeAccess({ requirePin: false })
       await choose(/^Ana/)
@@ -524,7 +515,7 @@ describe('recovery code', () => {
 
   async function forgot() {
     await withAna()
-    await openManage()
+    await askManage()
     click('Olvidé mi PIN')
     expect(title()).toBe('Recuperar el acceso')
   }

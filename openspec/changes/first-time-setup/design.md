@@ -40,6 +40,8 @@ After that, a local state follows *Continuar*, *Elegir más tarde* and *Atrás*.
 - *Atrás* goes through every step before the current one, except `start` when there is data.
 - *Paso N de 3* counts name, folder and manager. It is left out when only the manager is missing.
 - When the step changes, the focus goes to its first field, or to its heading if it has none.
+- The backup status now also tells `failed` and offers `retry`, as `src/lib/menu.ts` does. Setup needs the folder to choose its step, and a failed first load was silent.
+- **Administrar before the employees have loaded.** The backend then opens it without a PIN if there is no manager. `openManage` in `Shell` doesn't enter; it loads the employees again, which leads to the setup.
 - *Alternative:* a `setup.finished` setting, rejected in §5.1. It would have to be corrected after each restore and after the repair in `docs/lost-pin.md`.
 
 ### 2. Name and "has data" in one small endpoint

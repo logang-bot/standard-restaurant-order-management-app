@@ -8,7 +8,7 @@ import { formatDateTime } from '@/lib/dates'
 import { es } from '@/strings/es'
 
 /** Says which backup the data came from, until a manager accepts it. Only for
- *  managers, and for everyone while there is none. */
+ *  managers. */
 export function RestoreNotice({
   onOpenBackups,
 }: {
@@ -17,8 +17,8 @@ export function RestoreNotice({
   const { api } = useConnection()
   const { status, setStatus } = useBackupStatus()
   const [error, setError] = useState<string>()
-  const { data, user, manage } = useAccess()
-  const forManager = user?.role === 'manager' || manage === 'open' || data?.hasManager === false
+  const { user, manage } = useAccess()
+  const forManager = user?.role === 'manager' || manage === 'open'
   const notice = forManager && status?.restoreNotice
   if (!notice) return null
   const { newest } = notice

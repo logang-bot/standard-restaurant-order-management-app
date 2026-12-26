@@ -1,10 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccessData } from '@/lib/access'
-import { FakeBackend, MANAGER_PIN, json, sampleAccess } from '@/test/fakeBackend'
+import { FakeBackend, json, sampleAccess } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  click, front, goTo, inFront, openManage, press, reduceMotion, renderApp, settle, type,
+  click, front, goTo, inFront, openManage, renderApp, settle, type,
 } from '@/test/renderApp'
 
 const PATH = '/api/access/settings'
@@ -13,7 +13,6 @@ let backend: FakeBackend
 
 beforeEach(() => {
   FakeSocket.reset()
-  reduceMotion()
   backend = new FakeBackend()
   backend.access = sampleAccess()
   backend.answer('PUT', PATH, () => {
@@ -26,15 +25,95 @@ afterEach(() => vi.unstubAllGlobals())
 async function open() {
   await renderApp(backend)
   await openManage()
-  await press(MANAGER_PIN)
   goTo('Ajustes')
 }
 const requirePin = () => screen.getByLabelText('Pedir PIN para usar la aplicación')
 const idleLock = () => screen.getByLabelText('Bloquear cuando nadie la usa')
-const save = async () => {
-  click('Guardar')
+const saveIn = async (form: string) => {
+  fireEvent.click(within(screen.getByRole('form', { name: form })).getByRole('button', { name: 'Guardar' }))
   await settle()
 }
+const save = () => saveIn('PIN de los empleados')
+
+describe('restaurant name', () => {
+  const RESTAURANT = '/api/restaurant'
+  const field = () => screen.getByLabelText('Nombre del restaurante')
+  const saveName = () => saveIn('Restaurante')
+  const changedElsewhere = async (name: string) => {
+    backend.restaurant = { name, hasData: true }
+    await act(async () => FakeSocket.latest().receive({ seq: 1, type: 'restaurant.changed' }))
+    await settle()
+  }
+
+  it('is changed and confirmed', async () => {
+    await open()
+    await settle()
+    expect(field()).toHaveValue('Pensión Doña Rosa')
+    type('Nombre del restaurante', ' Sabor Paceño ')
+    await saveName()
+    expect(backend.writes).toEqual([{ method: 'PUT', path: RESTAURANT, body: { name: 'Sabor Paceño' } }])
+    expect(screen.getAllByRole('status').map((s) => s.textContent).join('')).toContain('Nombre guardado')
+    expect(field()).toHaveValue('Sabor Paceño')
+  })
+
+  it('is empty until one is saved, with data from before it existed', async () => {
+    backend.restaurant.name = null
+    await open()
+    await settle()
+    expect(field()).toHaveValue('')
+  })
+
+  it('is refused at its field when empty', async () => {
+    await open()
+    await settle()
+    type('Nombre del restaurante', '  ')
+    await saveName()
+    expect(field()).toHaveAccessibleDescription('Escriba el nombre del restaurante.')
+    expect(field()).toHaveFocus()
+    expect(backend.writes).toEqual([])
+  })
+
+  it('is saved without touching unsaved PIN settings', async () => {
+    await open()
+    await settle()
+    fireEvent.click(requirePin())
+    type('Nombre del restaurante', 'Sabor')
+    await saveName()
+    expect(backend.writes.map((c) => c.path)).toEqual([RESTAURANT])
+    expect(requirePin()).toBeChecked()
+  })
+
+  it('shows a change from another window, but not over something typed', async () => {
+    await open()
+    await settle()
+    await changedElsewhere('Sabor')
+    expect(field()).toHaveValue('Sabor')
+    type('Nombre del restaurante', 'Pensión')
+    await changedElsewhere('Otro')
+    expect(field()).toHaveValue('Pensión')
+  })
+
+  it('stays as typed when the save fails', async () => {
+    backend.unreachable('PUT', RESTAURANT)
+    await open()
+    await settle()
+    type('Nombre del restaurante', 'Sabor')
+    await saveName()
+    expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión')
+    expect(field()).toHaveValue('Sabor')
+  })
+
+  it('says when it can not be loaded, and tries again', async () => {
+    backend.unreachable('GET', RESTAURANT)
+    await open()
+    await settle()
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el nombre del restaurante.')
+    backend.answer('GET', RESTAURANT, () => json(200, backend.restaurant))
+    click('Reintentar')
+    await settle()
+    expect(field()).toHaveValue('Pensión Doña Rosa')
+  })
+})
 
 describe('Ajustes', () => {
   it('saves only with Guardar', async () => {
@@ -57,9 +136,7 @@ describe('Ajustes', () => {
     await open()
     fireEvent.click(requirePin())
     click('Volver a pedidos')
-    fireEvent.click(inFront().getByRole('button', { name: 'Administrar' }))
-    await settle()
-    await press(MANAGER_PIN)
+    await openManage()
     goTo('Ajustes')
     expect(requirePin()).not.toBeChecked()
     expect(backend.writes).toEqual([])
@@ -136,13 +213,5 @@ describe('new recovery code', () => {
     click('Cancelar')
     expect(backend.writes).toEqual([])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('is not offered without a manager', async () => {
-    backend = new FakeBackend()
-    await renderApp(backend)
-    await openManage()
-    goTo('Ajustes')
-    expect(screen.queryByRole('button', { name: 'Generar un código nuevo' })).not.toBeInTheDocument()
   })
 })

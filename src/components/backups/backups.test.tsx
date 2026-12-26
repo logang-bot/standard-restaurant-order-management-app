@@ -1,15 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '@/App'
 import { es } from '@/strings/es'
 import { BEFORE_RESTORE, DEC_18, FakeBackend, backupStatus, json } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
+import { button, click, enterPin, openManage, renderApp, settle } from '@/test/renderApp'
 
 const pickFolder = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: pickFolder }))
-
-const info = { kind: 'ready', baseUrl: 'http://127.0.0.1:4000', token: 'secret' } as const
-const createSocket = (url: string) => new FakeSocket(url)
 
 let backend: FakeBackend
 
@@ -23,8 +20,6 @@ afterEach(() => {
   delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
 })
 
-const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const click = (name: string | RegExp) => fireEvent.click(button(name))
 /** The live event carries the status without the list. */
 const statusEvent = (seq: number) => ({
   seq,
@@ -32,17 +27,9 @@ const statusEvent = (seq: number) => ({
   data: { ...backend.status, backups: undefined },
 })
 
-async function renderApp() {
-  render(<App info={info} createSocket={createSocket} />)
-  act(() => FakeSocket.latest().open())
-  await waitFor(() => expect(backend.calls.some((c) => c.path === '/api/backups')).toBe(true))
-  await act(async () => {})
-}
-
 async function renderScreen() {
-  await renderApp()
-  click('Administrar')
-  await act(async () => {})
+  await renderApp(backend)
+  await openManage()
   click('Copias de seguridad')
   await screen.findByRole('heading', { name: 'Copias de seguridad' })
 }
@@ -327,21 +314,23 @@ describe('restore dialog', () => {
 
 describe('header warning', () => {
   it('is absent while backups are fine', async () => {
-    await renderApp()
+    await renderApp(backend)
     expect(screen.queryByText(es.backups.warning.no_folder)).not.toBeInTheDocument()
     expect(screen.queryByText(es.backups.warning.stale)).not.toBeInTheDocument()
   })
 
   it('opens the Backups screen when no folder is set', async () => {
     backend.status = backupStatus({ folder: null, warning: 'no_folder', backups: [] })
-    await renderApp()
+    await renderApp(backend)
     click(es.backups.warning.no_folder)
+    await settle()
+    await enterPin()
     expect(await screen.findByRole('heading', { name: 'Copias de seguridad' })).toBeInTheDocument()
   })
 
   it('clears live after a backup', async () => {
     backend.status = backupStatus({ warning: 'stale' })
-    await renderApp()
+    await renderApp(backend)
     expect(button(es.backups.warning.stale)).toBeInTheDocument()
     backend.status = backupStatus()
     act(() => FakeSocket.latest().receive(statusEvent(1)))
@@ -350,7 +339,7 @@ describe('header warning', () => {
   })
 
   it('reloads after resync', async () => {
-    await renderApp()
+    await renderApp(backend)
     backend.status = backupStatus({ warning: 'stale' })
     act(() => FakeSocket.latest().receive({ seq: 9, type: 'resync' }))
     expect(await screen.findByText(es.backups.warning.stale)).toBeInTheDocument()
@@ -371,12 +360,14 @@ describe('restored-data notice', () => {
 
   it('shows on the order view and in Manage without blocking either', async () => {
     backend.status = withNotice(true)
-    await renderApp()
+    await renderApp(backend)
     expect(notice()).toHaveTextContent('18 dic, 14:30')
     expect(notice()).toHaveTextContent('25 dic, 18:30')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('main')).toBeInTheDocument()
     click('Ver copias de seguridad')
+    await settle()
+    await enterPin()
     expect(await screen.findByRole('heading', { name: 'Copias de seguridad' })).toBeInTheDocument()
     expect(notice()).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -384,17 +375,18 @@ describe('restored-data notice', () => {
 
   it('offers no newer backup when there is none', async () => {
     backend.status = withNotice(false)
-    await renderApp()
+    await renderApp(backend)
     expect(notice()).toHaveTextContent('18 dic, 14:30')
     expect(screen.queryByRole('button', { name: 'Restaurar la copia más reciente' })).not.toBeInTheDocument()
   })
 
   it.each(['orders', 'manage'])('opens the confirmation for the newest backup from %s', async (from) => {
     backend.status = withNotice(true)
-    await renderApp()
-    if (from === 'manage') click('Administrar')
-    await act(async () => {})
+    await renderApp(backend)
+    if (from === 'manage') await openManage()
     click('Restaurar la copia más reciente')
+    await settle()
+    await enterPin()
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('25 dic, 18:30')
     expect(backend.writes).toHaveLength(0)
@@ -402,7 +394,7 @@ describe('restored-data notice', () => {
 
   it('disappears after Seguir con estos datos', async () => {
     backend.status = withNotice(true)
-    await renderApp()
+    await renderApp(backend)
     const path = '/api/backups/restore-notice/dismiss'
     backend.answer('POST', path, () => {
       backend.status = backupStatus()

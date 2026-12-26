@@ -2,12 +2,12 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-25.
+Last updated: 2026-12-26.
 
 ## Before you start
 
-- **Use a fresh build.** Installers built before `employees-and-access` have no employees or PINs. Take them from the CI run, or build with `npx tauri build`.
-- **Create the first manager, and write the recovery code down.** In the app: *Administrar* → *Crear encargado*. From then on the app asks *¿Quién está atendiendo?* every time it opens, and *Administrar* asks for that PIN. It also asks again after 5 minutes without use.
+- **Use a fresh build.** Installers built before `first-time-setup` don't have the setup or the restaurant's name. Take them from the CI run, or build with `npx tauri build`.
+- **Go through the setup, and write the recovery code down.** A new installation opens in it: *Empezar de cero*, the restaurant's name, the backup folder (*Elegir más tarde* is fine, except for section 9) and the first *Encargado*. It ends in *Administrar*. From then on the app asks *¿Quién está atendiendo?* every time it opens, and *Administrar* asks for that PIN. It also asks again after 5 minutes without use.
 - **Create a category before the restore checks.** A database without categories, items or orders counts as empty, and the app never offers an empty backup as *Restaurar la copia más reciente*. In the app: *Administrar* → *Categorías* → *Nueva categoría*, for example *Sopas*.
 
 ## 1. CI (needs a push)
@@ -25,6 +25,7 @@ Install and start:
 
 - [ ] The installer works offline and without administrator rights.
 - [ ] The header doesn't show *Sin conexión, reintentando…*.
+- [ ] It opens in the setup: do the clean start of section 9 now, before entering anything else.
 - [ ] The database is in `%APPDATA%\bo.restaurante.pedidos\`.
 - [ ] Opening the app a second time focuses the open window.
 - [ ] No firewall prompt appears.
@@ -49,7 +50,7 @@ Uninstall:
 
 ## 4. Backups with a real USB stick
 
-*Part of tasks 10.1 and 10.2.* Create a manager and a category first (see "Before you start"). *Administrar* asks for the manager's PIN each time.
+*Part of tasks 10.1 and 10.2.* Finish the setup and create a category first (see "Before you start"). *Administrar* asks for the manager's PIN each time.
 
 - [ ] Choose a folder on the stick with *Elegir carpeta…* and save.
 - [ ] Close the app: a backup appears on the stick.
@@ -117,7 +118,7 @@ In the installed app on Windows:
 - [ ] *Ajustes*: turn on *Pedir PIN para usar la aplicación* and a lock after 1 minute, and save. After a minute without use the app asks who is working, and then for that person's PIN.
 - [ ] With Narrator, the pad says how many digits are typed and whether the PIN was right, and never says the digits.
 
-- [ ] Follow the repair in [`lost-pin.md`](lost-pin.md) once, with test data. On Linux it was checked through the API, not in the screens.
+- [x] Follow the repair in [`lost-pin.md`](lost-pin.md) once, with test data. Passed on Linux on 2026-12-25, in the packaged app, from closing it to getting in with the old *Encargado*'s new PIN.
 
 On the development laptop (Linux):
 
@@ -125,11 +126,41 @@ On the development laptop (Linux):
 - [ ] In a fresh build of the desktop app, change a price and save it. The packaged window was only used to choose a name and open *Administrar*; saving was checked in the same web engine through the development server.
 - [ ] Click the name in the header: the list reads well. Its small text went from 14 to 16px after the last screenshots.
 
+## 9. First-time setup on Windows
+
+*`first-time-setup`. It was checked on Linux on 2026-12-25; what differs on Windows is the folder picker, the restart and a real USB stick.*
+
+A clean start, on a PC where the app has never been used:
+
+- [ ] It opens on *¿Cómo quiere empezar?*, without *Administrar* in the header.
+- [ ] *Empezar de cero*, type the restaurant's name, *Continuar*. Close the app and open it again: it is at *¿Dónde se guardan las copias de seguridad?*, and *Atrás* shows the saved name.
+- [ ] *Elegir carpeta…* opens Windows' own picker. Choose an empty folder on the USB stick and click *Continuar*.
+- [ ] Create the *Encargado*: the recovery code appears, and after *Ya lo anoté*, *Administrar* is open on *Productos*. A backup is on the stick and the header shows no warning.
+
+Restoring, on a PC without data and with a stick that has backups made by the installed app on another PC:
+
+- [ ] *Restaurar una copia*, choose the folder on the stick, *Buscar copias*: it names the newest copy, with its date and time.
+- [ ] *Restaurar esta copia* → *Restaurar*: the app restarts by itself and asks *¿Quién está atendiendo?* with the employees of the copy. *Ajustes* shows the restaurant's name.
+- [ ] No file was deleted from the stick.
+
+Only covered by automated tests so far. On Windows or Linux, in the installed app without data:
+
+- [ ] Choose a folder on the stick, unplug it, and then create the *Encargado*: *Administrar* opens as usual, and the header shows the backup warning.
+- [ ] Put a file that isn't a backup in the folder, named like one (for example `pedidos-2026-12-25_100000.db`). *Restaurar una copia* → *Elegir otra copia*: it is listed as *No se puede leer; puede estar dañada*, without *Restaurar*.
+- [ ] In the folder picker, click *Cancel*: the setup stays as it was.
+- [ ] Double-click *Crear encargado*: only one is created.
+
+Not tried anywhere:
+
+- [ ] At 125% scale on a 1366×768 screen, choose a folder with older backups after *Empezar de cero*: *Restaurar esa copia* and *Continuar sin restaurar* can be reached by scrolling. In an 800×600 window they start below the edge.
+- [ ] With Narrator, each step says its title or first field when it appears, and errors are read out.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
 
 - [ ] **Undoing a restore offers to undo again.** After an undo, the newest file is the *Antes de restaurar* copy just made, so the notice calls it "más reciente" although its data is older. Suggested: stop offering that copy after an undo (small spec change).
+  The same happens with any backup taken after a restore: the notice then offers a copy of the data already in use. Seen on 2026-12-25 after restoring a backup from before employees, because the setup ends with a backup. Counting only backups from before the restore, and not the *Antes de restaurar* copy of an undo, would cover both.
 - [ ] **Laptop clock jumping far forward.** The next backup would delete the older history. Decide whether it needs a guard.
 
 Found by the design audit of `visual-theme` (2026-12-25). They were there before it and change behaviour or texts of the backups feature, so they weren't fixed in it:
@@ -142,19 +173,21 @@ Found while finishing `employees-and-access` (2026-12-25):
 - [ ] **A recovery code left on screen stays there** when *Administrar* or the app locks, partly visible behind the pad. Hiding it could lose a code nobody has written down. Decide whether that is acceptable.
 - [ ] Optional: run `/design-audit` on the new screens. Only the automatic lint has reviewed them.
 
+Found while finishing `first-time-setup` (2026-12-26):
+
+- [ ] **Some tests will start failing around 17 January 2027.** `backend/tests/restore.rs` uses fixed dates of December 2026 with the real clock, so their backups become older than 30 days and are deleted, for example in `same_backup_can_be_restored_twice`. They need dates relative to today.
+- [ ] Optional: run `/code-review` and `/design-audit` on the setup. Neither has been done.
+
 ## For later changes
 
 Left open on purpose. Each one belongs in the proposal of the change it names.
 
-- [ ] **`first-time-setup`** (not proposed yet; the draft is in [`design.md` §5.1](design.md#51-first-time-setup)): guide the first start.
-  - Offer restoring a copy before any data is entered.
-  - Ask for the restaurant name and the backup folder.
-  - Create the first manager with the form and the recovery-code screen that already exist. Until then nothing asks for it at the start: a new installation opens on the orders, and the notice is only inside *Administrar*.
 - [ ] **`order-registration`**:
   - Record the current user on each order.
   - Let a receptionist mark an item sold out. Today that needs a manager's PIN.
   - Keep the half-made order when the app locks.
   - Do the reduced-motion check of section 5.
-- [ ] **The rest of *Ajustes***: restaurant name, business day start (from the next business day), duplicate-check window, queue order and ticket texts, each with the change that needs it.
+- [ ] **`talonarios`**: print the restaurant's name on the ticket. Data from before `first-time-setup` can have none.
+- [ ] **The rest of *Ajustes***: business day start (from the next business day), duplicate-check window, queue order and ticket texts, each with the change that needs it.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

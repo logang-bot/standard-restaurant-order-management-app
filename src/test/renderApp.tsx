@@ -1,17 +1,26 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, vi } from 'vitest'
 import App from '@/App'
-import type { FakeBackend } from './fakeBackend'
+import { MANAGER_PIN, type FakeBackend } from './fakeBackend'
 import { FakeSocket } from './fakeSocket'
 
 const info = { kind: 'ready', baseUrl: 'http://127.0.0.1:4000', token: 'secret' } as const
 const createSocket = (url: string) => new FakeSocket(url)
 
-/** The whole app, connected to `backend` and with its data loaded. */
-export async function renderApp(backend: FakeBackend) {
+/** The whole app, connected to `backend` and with its data loaded, as it is
+ *  when it opens. */
+export async function startApp(backend: FakeBackend) {
   render(<App info={info} createSocket={createSocket} />)
   act(() => FakeSocket.latest().open())
   await waitFor(() => expect(backend.calls.some((c) => c.path === '/api/menu')).toBe(true))
+  await settle()
+}
+
+/** The same, with *Marcelo* working. */
+export async function renderApp(backend: FakeBackend) {
+  reduceMotion()
+  await startApp(backend)
+  fireEvent.click(inFront().getByRole('button', { name: /^Marcelo/ }))
   await settle()
 }
 
@@ -23,10 +32,21 @@ export const click = (name: string | RegExp) => fireEvent.click(button(name))
 export const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
-/** Opens Administrar, which asks the backend first. */
-export async function openManage() {
+/** Clicks *Administrar*, which asks for the PIN unless it is open. */
+export async function askManage() {
   click('Administrar')
   await settle()
+}
+
+/** Types the manager's PIN if the pad is there. */
+export async function enterPin() {
+  if (screen.queryByRole('heading', { name: 'PIN de encargado' })) await press(MANAGER_PIN)
+}
+
+/** Opens Administrar, with the PIN if it asks for it. */
+export async function openManage() {
+  await askManage()
+  await enterPin()
 }
 
 /** Types on the keyboard, digits or key names, and lets the answer arrive. */

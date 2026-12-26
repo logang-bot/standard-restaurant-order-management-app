@@ -83,6 +83,20 @@ async fn invalid_settings_are_refused_and_keep_the_previous_ones() {
     }
 }
 
+#[tokio::test]
+async fn leaving_out_the_days_keeps_them() {
+    let world = World::new();
+    let running = world.start().await;
+    let folder_only = || Some(json!({ "folder": world.folder() }));
+    let (status, body) = request(&running, "PUT", SETTINGS, folder_only()).await;
+    assert_eq!((status, &body["keepDays"]), (200, &json!(30)));
+    assert_eq!(body["folder"], world.folder().to_str().unwrap());
+
+    request(&running, "PUT", SETTINGS, settings_body(&world.folder(), json!(60))).await;
+    let (status, body) = request(&running, "PUT", SETTINGS, folder_only()).await;
+    assert_eq!((status, &body["keepDays"]), (200, &json!(60)));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn read_only_folder_is_invalid() {
@@ -119,7 +133,7 @@ async fn backup_now_errors() {
     let backup = || refused(&running, &world, "POST", "/api/backups", None);
     assert_eq!(backup().await, (409, "backup_folder_unavailable".into()), "no folder set");
 
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     std::fs::remove_dir_all(world.folder()).unwrap();
     assert_eq!(backup().await, (409, "backup_folder_unavailable".into()), "unreachable");
 
@@ -144,7 +158,7 @@ async fn busy_and_failed_backups() {
         Err(std::io::Error::other("disk full at /secret/path (os error 28)"))
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
 
     let slow = async { refused(&running, &world, "POST", "/api/backups", None).await };
     let others = async {

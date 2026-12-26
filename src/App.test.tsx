@@ -14,7 +14,7 @@ beforeEach(() => {
   fetchMock = vi.fn().mockImplementation(
     async (url: string) =>
       url.endsWith('/api/backups') ? json(200, backupStatus())
-        : url.endsWith('/api/access') ? json(200, sampleAccess({ employees: [], hasManager: false }))
+        : url.endsWith('/api/access') ? json(200, sampleAccess({ employees: [] }))
         : json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }),
   )
   vi.stubGlobal('fetch', fetchMock)

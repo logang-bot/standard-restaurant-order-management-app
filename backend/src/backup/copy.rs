@@ -131,7 +131,7 @@ fn failed(err: impl std::fmt::Display) -> BackupError {
 }
 
 /// No rows in any table except the settings.
-fn holds_no_restaurant_data(conn: &Connection) -> rusqlite::Result<bool> {
+pub(crate) fn holds_no_restaurant_data(conn: &Connection) -> rusqlite::Result<bool> {
     let tables: Vec<String> = conn
         .prepare(
             "SELECT name FROM sqlite_schema

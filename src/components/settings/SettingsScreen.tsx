@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ScreenHeading } from '@/components/manage/parts'
+import { LoadFailed, ScreenHeading } from '@/components/manage/parts'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,6 +13,7 @@ import { FieldError, SwitchField, TextField, useForm } from '@/components/ui/for
 import { useToast } from '@/components/ui/toast'
 import { useAccess, type AccessData } from '@/lib/access'
 import { errorText } from '@/lib/api'
+import { useRestaurant } from '@/lib/restaurant'
 import { es } from '@/strings/es'
 
 /** The backend checks the same range (backend/src/settings.rs). */
@@ -26,15 +27,72 @@ interface Draft {
   minutes: string
 }
 
-/** *Ajustes*: PIN login, the idle lock and the recovery code. */
+/** *Ajustes*: the restaurant's name, PIN login, the idle lock and the recovery code. */
 export function SettingsScreen() {
   const { data } = useAccess()
   return (
     <div className="max-w-3xl space-y-12">
       <ScreenHeading title={es.settings.title} />
+      <RestaurantName />
       {data && <PinSettings data={data} />}
-      {data?.hasManager && <RecoveryCode />}
+      {data && <RecoveryCode />}
     </div>
+  )
+}
+
+function RestaurantName() {
+  const { restaurant, failed, retry, saveName } = useRestaurant()
+  const { showDone } = useToast()
+  const { form, errors, saving, refuse, clearError, save } = useForm<'name'>()
+  /** What was typed and not saved yet. */
+  const [draft, setDraft] = useState<string>()
+  const text = es.restaurant
+  const name = draft ?? restaurant?.name ?? ''
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) return refuse({ name: text.nameMissing })
+    void save(
+      async () => {
+        await saveName(trimmed)
+        setDraft(undefined)
+        showDone(text.saved)
+      },
+      () => undefined,
+    )
+  }
+
+  if (failed) return <LoadFailed text={text.loadFailed} onRetry={retry} />
+  if (!restaurant) return null
+  return (
+    <form
+      ref={form}
+      noValidate
+      aria-labelledby="restaurant-title"
+      className="space-y-6"
+      onSubmit={submit}
+    >
+      <h3 id="restaurant-title" className="text-lg font-bold">
+        {text.title}
+      </h3>
+      <TextField
+        id="restaurant-name"
+        label={text.name}
+        maxLength={60}
+        placeholder={text.namePlaceholder}
+        error={errors.name}
+        value={name}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          clearError('name')
+        }}
+      />
+      {errors.form && <FieldError>{errors.form}</FieldError>}
+      <Button type="submit" disabled={saving} aria-busy={saving}>
+        {es.common.save}
+      </Button>
+    </form>
   )
 }
 
@@ -80,8 +138,16 @@ function PinSettings({ data }: { data: AccessData }) {
   }
 
   return (
-    <form ref={form} noValidate className="space-y-6" onSubmit={submit}>
-      <h3 className="text-lg font-bold">{text.pinTitle}</h3>
+    <form
+      ref={form}
+      noValidate
+      aria-labelledby="pin-settings-title"
+      className="space-y-6"
+      onSubmit={submit}
+    >
+      <h3 id="pin-settings-title" className="text-lg font-bold">
+        {text.pinTitle}
+      </h3>
       <SwitchField
         label={text.requirePin}
         hint={text.requirePinHint}

@@ -1,6 +1,6 @@
 import { PencilIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
-import { EmptyState, LoadFailed, ScreenHeading, Tag, useHighlight } from '@/components/manage/parts'
+import { LoadFailed, ScreenHeading, Tag, useHighlight } from '@/components/manage/parts'
 import { CELL, HEAD, ROW, TABLE } from '@/components/manage/table'
 import { Button } from '@/components/ui/button'
 import { useAccess, type Employee } from '@/lib/access'
@@ -19,7 +19,7 @@ export function EmployeesScreen() {
   return (
     <div className="max-w-3xl space-y-6">
       <ScreenHeading title={text.title} count={employees && text.count(employees.length)}>
-        {employees && employees.length > 0 && (
+        {employees && (
           <Button onClick={() => setForm({})}>
             <PlusIcon aria-hidden="true" />
             {text.new}
@@ -27,8 +27,7 @@ export function EmployeesScreen() {
         )}
       </ScreenHeading>
       {failed && <LoadFailed text={es.access.loadFailed} onRetry={retry} />}
-      {employees?.length === 0 && <EmptyState title={text.empty} hint={text.emptyHint} />}
-      {employees && employees.length > 0 && (
+      {employees && (
         <table className={TABLE} aria-label={text.title}>
           <thead>
             <tr>

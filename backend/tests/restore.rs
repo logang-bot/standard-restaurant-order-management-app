@@ -15,6 +15,7 @@ use backend::settings::{self, CopyKind};
 use backend::start;
 use common::*;
 use rusqlite::Connection;
+use serde_json::json;
 
 const DEC_18: &str = "pedidos-2026-12-18_143000.db";
 const DEC_18_AT: &str = "2026-12-18T18:30:00Z";
@@ -126,7 +127,7 @@ async fn failing_safety_backup_refuses_the_restore() {
     let mut config = world.config();
     config.copy_file = CopyFile::new(|_, _| Err(std::io::Error::other("disk full")));
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     add_orders(&running.db, &[7]).await;
 
     let err = running.backups.restore(DEC_18).await.unwrap_err();
@@ -152,7 +153,7 @@ async fn failure_while_staging_leaves_the_app_running() {
         std::fs::copy(from, to).map(drop)
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
     add_orders(&running.db, &[7]).await;
 
     assert_eq!(running.backups.restore(DEC_18).await.unwrap_err().code(), "restore_failed");
@@ -169,7 +170,7 @@ async fn restart_opens_the_restored_data_and_keeps_the_settings() {
     let world = World::new();
     world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
     let running = world.start().await;
-    running.backups.save_settings(world.folder(), 90).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(90)).await.unwrap();
     add_orders(&running.db, &[7, 8]).await;
     running.backups.restore(DEC_18).await.unwrap();
     world.wait_for_restart(1).await;
@@ -399,7 +400,7 @@ async fn restore_finishes_and_restarts_even_if_the_request_is_dropped() {
         std::fs::copy(from, to).map(drop)
     });
     let running = start(config).await.unwrap();
-    running.backups.save_settings(world.folder(), 30).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
 
     let request = tokio::spawn({
         let backups = running.backups.clone();
@@ -413,6 +414,68 @@ async fn restore_finishes_and_restarts_even_if_the_request_is_dropped() {
     request.abort();
 
     world.wait_for_restart(1).await;
+}
+
+// --- first-time-setup 1.1 ---
+
+#[tokio::test]
+async fn restoring_onto_an_empty_database_deletes_no_backup() {
+    let world = World::new();
+    let old = world.put_daily_backups(90);
+    let running = world.start_configured().await; // no restaurant data
+    running.backups.restore(old.last().unwrap()).await.unwrap();
+    world.wait_for_restart(1).await;
+    drop(world.start().await);
+    let files = world.files();
+    let missing: Vec<_> = old.iter().filter(|name| !files.contains(name)).collect();
+    assert!(missing.is_empty(), "{missing:?}");
+    assert_eq!(files.len(), 91, "and the copy from before the restore");
+}
+
+#[tokio::test]
+async fn restoring_over_data_follows_the_days_to_keep() {
+    let world = World::new();
+    let old = world.put_daily_backups(90);
+    let running = world.start_configured().await;
+    add_orders(&running.db, &[7]).await;
+    running.backups.restore(old.last().unwrap()).await.unwrap();
+    world.wait_for_restart(1).await;
+    let files = world.files();
+    assert!(files.contains(old.last().unwrap()));
+    assert!(!files.contains(&old[0]), "89 days old");
+}
+
+// --- first-time-setup 1.3 ---
+
+/// The days to keep after restoring a backup made while they were `in_backup`
+/// on a laptop where they are `here`. `None`: nobody ever set them.
+async fn days_after_restoring(in_backup: Option<u32>, here: Option<u32>) -> u32 {
+    let world = World::new();
+    world.put_backup(DEC_18, DEC_18_AT, CopyKind::Regular, &[1]);
+    if let Some(days) = in_backup {
+        let conn = Connection::open(world.folder().join(DEC_18)).unwrap();
+        settings::set_keep_days(&conn, days).unwrap();
+    }
+    let running = world.start().await;
+    let folder = json!(world.folder());
+    let body = match here {
+        Some(days) => json!({ "folder": folder, "keepDays": days }),
+        None => json!({ "folder": folder }),
+    };
+    let (status, _) = request(&running, "PUT", "/api/backups/settings", Some(body)).await;
+    assert_eq!(status, 200);
+    running.backups.restore(DEC_18).await.unwrap();
+    world.wait_for_restart(1).await;
+    let status = world.start().await.backups.status().await.unwrap();
+    assert_eq!(status.folder.as_deref(), world.folder().to_str());
+    status.keep_days
+}
+
+#[tokio::test]
+async fn days_to_keep_come_from_the_backup_unless_set_here() {
+    assert_eq!(days_after_restoring(Some(90), None).await, 90);
+    assert_eq!(days_after_restoring(Some(90), Some(60)).await, 60);
+    assert_eq!(days_after_restoring(None, None).await, 30);
 }
 
 // --- employees-and-access 8.2 ---
@@ -435,7 +498,7 @@ async fn employees_pins_and_the_recovery_code_come_back_with_the_backup() {
     running.access.create_employee("Ana".into(), Role::Receptionist, None).await.unwrap();
     running.access.save_settings(false, None).await.unwrap();
     let newer_code = running.access.new_recovery_code().await.unwrap();
-    running.backups.save_settings(world.folder(), 90).await.unwrap();
+    running.backups.save_settings(world.folder(), Some(90)).await.unwrap();
     running.backups.restore(&backup.name).await.unwrap();
     world.wait_for_restart(1).await;
 

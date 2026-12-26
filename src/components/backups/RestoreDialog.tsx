@@ -11,13 +11,16 @@ import type { BackupInfo } from '@/lib/backups'
 import { formatDateTime } from '@/lib/dates'
 import { es } from '@/strings/es'
 
-/** Explains what restoring `backup` does before doing it. */
+/** Explains what restoring `backup` does before doing it. With `noData` there
+ *  is nothing to replace, so it only says what will be needed afterwards. */
 export function RestoreDialog({
   backup,
+  noData = false,
   onCancel,
   onConfirm,
 }: {
   backup: BackupInfo
+  noData?: boolean
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -29,9 +32,15 @@ export function RestoreDialog({
           <DialogTitle>{es.backups.dialogTitle(when)}</DialogTitle>
           <DialogDescription asChild className="space-y-3">
             <div>
-              <p>{es.backups.dialogReplace(when)}</p>
-              <p>{es.backups.dialogAccess}</p>
-              <p>{es.backups.dialogSafety}</p>
+              {noData ? (
+                <p>{es.backups.dialogNoData}</p>
+              ) : (
+                <>
+                  <p>{es.backups.dialogReplace(when)}</p>
+                  <p>{es.backups.dialogAccess}</p>
+                  <p>{es.backups.dialogSafety}</p>
+                </>
+              )}
               <p>{es.backups.dialogRestart}</p>
             </div>
           </DialogDescription>
@@ -40,7 +49,7 @@ export function RestoreDialog({
           <Button variant="outline" onClick={onCancel}>
             {es.common.cancel}
           </Button>
-          <Button variant="destructive" onClick={onConfirm}>
+          <Button variant={noData ? 'default' : 'destructive'} onClick={onConfirm}>
             {es.backups.restore}
           </Button>
         </DialogFooter>

@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, SecondsFormat, SubsecRound, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub const DEFAULT_KEEP_DAYS: u32 = 30;
 pub const MIN_KEEP_DAYS: u32 = 2;
@@ -17,6 +18,9 @@ pub const MAX_KEEP_DAYS: u32 = 365;
 pub const MIN_IDLE_LOCK_MINUTES: u32 = 1;
 pub const MAX_IDLE_LOCK_MINUTES: u32 = 60;
 
+const MAX_RESTAURANT_NAME: usize = 60;
+
+const RESTAURANT_NAME: &str = "restaurant.name";
 const FOLDER: &str = "backup.folder";
 const KEEP_DAYS: &str = "backup.keep_days";
 const LAST_SUCCESS_AT: &str = "backup.last_success_at";
@@ -72,6 +76,29 @@ pub struct RestoreNotice {
     pub restored_at: DateTime<Utc>,
 }
 
+/// 1 to 60 characters, without spaces at its ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestaurantName(String);
+
+impl RestaurantName {
+    pub fn parse(text: &str) -> Option<Self> {
+        let name = text.trim();
+        (1..=MAX_RESTAURANT_NAME).contains(&name.chars().count()).then(|| Self(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for RestaurantName {
+    fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        Self::parse(&String::deserialize(input)?).ok_or_else(|| {
+            D::Error::custom(format!("name must have 1 to {MAX_RESTAURANT_NAME} characters"))
+        })
+    }
+}
+
 fn get(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
     conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| row.get(0))
         .optional()
@@ -98,6 +125,15 @@ fn format_time(at: DateTime<Utc>) -> String {
 /// A value that can't be parsed counts as not set.
 fn get_time(conn: &Connection, key: &str) -> rusqlite::Result<Option<DateTime<Utc>>> {
     Ok(get(conn, key)?.and_then(|text| text.parse().ok()))
+}
+
+/// `None` until one is saved.
+pub fn restaurant_name(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    get(conn, RESTAURANT_NAME)
+}
+
+pub fn set_restaurant_name(conn: &Connection, name: &RestaurantName) -> rusqlite::Result<()> {
+    set(conn, RESTAURANT_NAME, name.as_str())
 }
 
 pub fn folder(conn: &Connection) -> rusqlite::Result<Option<String>> {
@@ -237,12 +273,16 @@ pub fn export_backup_settings(conn: &Connection) -> rusqlite::Result<BTreeMap<St
         .collect()
 }
 
-/// Replaces every `backup.*` setting with `values`.
+/// Replaces every `backup.*` setting with `values`. The days to keep stay when
+/// `values` has none: nobody set them on this laptop.
 pub fn replace_backup_settings(
     conn: &Connection,
     values: &BTreeMap<String, String>,
 ) -> rusqlite::Result<()> {
-    conn.execute("DELETE FROM settings WHERE substr(key, 1, 7) = 'backup.'", [])?;
+    conn.execute(
+        "DELETE FROM settings WHERE substr(key, 1, 7) = 'backup.' AND key <> ?1",
+        [KEEP_DAYS],
+    )?;
     for (key, value) in values {
         set(conn, key, value)?;
     }

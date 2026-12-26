@@ -167,7 +167,7 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name, **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 
@@ -189,12 +189,19 @@ Backup folder, number of backups to keep, duplicate-check window (default 15 min
 ## 5. Flows
 
 ### 5.1 First-time setup
-*(Proposed 2026-12-25, to confirm when `first-time-setup` is proposed.)* The app opens a guided setup instead of the order screen while the restaurant name or the first manager is missing. There is no separate "setup finished" flag, so a setup that was interrupted continues where it stopped.
-1. **Start fresh or restore a copy.** This comes before any data is entered: once there is a category or an employee the database no longer counts as empty, and restoring over it would offer that nearly blank data as "la copia más reciente". Restoring asks for the folder with the backups and suggests the newest one that isn't empty.
-2. Restaurant name and backup folder. The folder can be skipped; the header warns while there isn't one.
-3. Create the first manager (name + PIN).
+*(Decided and built 2026-12-25.)* The app opens a guided setup instead of the order screen while there is no active manager. There is no separate "setup finished" flag: each step is saved as it is completed, and a setup that was interrupted continues at the first step whose data is missing.
+1. **Start fresh or restore a copy.** This is only offered before any data is entered: once there is a category or an employee the database no longer counts as empty, and restoring over it would offer that nearly blank data as "la copia más reciente". A name or a backup folder doesn't count as data. Restoring asks for the folder with the backups and suggests the newest one that isn't empty.
+2. **Restaurant name.**
+3. **Backup folder.** It can be left for later; the header warns once setup ends while there isn't one. If the folder already holds backups with data, setup says so and offers to restore them.
+4. **First manager** (name + PIN), and the recovery code.
 
-Setup then opens the normal Manage screens to add categories and items, instead of a separate wizard for a 70+ item menu. **(open)** Optionally import items from a spreadsheet (CSV), which would save a lot of typing.
+Setup then opens the normal Manage screens to add categories and items, instead of a separate wizard for a 70+ item menu.
+
+Two things changed from the draft:
+- **Only a missing manager opens the setup, not a missing name.** Otherwise, data with a manager and no name, such as a backup from before this change, would stop the receptionist until a manager came with their PIN. Setup creates the manager last, so it always leaves a name. Older data gets its name in Settings.
+- **A first backup is taken when setup ends,** if there is a folder. Otherwise the header would warn about missing backups right after the folder was chosen.
+
+**(open)** Optionally import items from a spreadsheet (CSV), which would save a lot of typing.
 
 ### 5.2 Register an order (main flow)
 
@@ -458,7 +465,7 @@ To confirm with the restaurant:
 2. `visual-theme`: the Nítido look in the app, light and dark, and the desktop behaviour (no browser menu or browser shortcuts).
 3. `menu-catalog`: categories and items, and the Manage area for them.
 4. `employees-and-access`: employees, current user, manager PIN and its 5-minute lock, optional PIN login and idle lock, PIN recovery code and generating a new one.
-5. `first-time-setup`: start fresh or restore a copy, restaurant name, backup folder, first manager. It follows `employees-and-access` because it creates the first manager and their PIN.
+5. `first-time-setup`: start fresh or restore a copy, restaurant name (also in Settings), backup folder, first manager, and safer backups on a laptop without data. It follows `employees-and-access` because it creates the first manager and their PIN.
 6. `pin-free-mode`: everyone can use the whole app without a PIN, except for what §3.1 lists. It follows `first-time-setup` because both change the same access rules, so that one is archived first.
 7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
 8. `order-queue`: statuses, recent orders list, cancel, search.

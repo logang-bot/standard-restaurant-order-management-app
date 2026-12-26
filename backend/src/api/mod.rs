@@ -8,6 +8,7 @@ pub mod error;
 pub mod events_ws;
 pub mod health;
 pub mod menu;
+pub mod restaurant;
 
 use axum::Router;
 use axum::extract::Request;
@@ -76,6 +77,7 @@ fn open_routes() -> Router<AppState> {
         .route("/api/manage", post(access::open_manage).delete(access::close_manage))
         .route("/api/manage/recover", post(access::recover))
         .route("/api/menu", get(menu::menu))
+        .route("/api/restaurant", get(restaurant::data))
         .route("/api/backups", get(backups::status))
         // Checks by itself who may do it.
         .route("/api/backups/restore-notice/dismiss", post(backups::dismiss_notice))
@@ -94,6 +96,7 @@ fn management_routes() -> Router<AppState> {
         .route("/api/menu/items", post(menu::create_item))
         .route("/api/menu/items/{id}", patch(menu::update_item))
         .route("/api/menu/items/{id}/move", post(menu::move_item))
+        .route("/api/restaurant", put(restaurant::save))
         .route("/api/backups", post(backups::take))
         .route("/api/backups/settings", put(backups::save_settings))
         .route("/api/backups/{name}/restore", post(backups::restore))

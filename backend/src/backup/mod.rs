@@ -161,11 +161,12 @@ impl Backups {
         self.blocking(|inner| inner.status()).await
     }
 
-    /// Checks and saves the folder and the days to keep.
+    /// Checks and saves the folder, and the days to keep. `None` leaves the
+    /// days as they are.
     pub async fn save_settings(
         &self,
         folder: PathBuf,
-        keep_days: u32,
+        keep_days: Option<u32>,
     ) -> Result<Status, BackupError> {
         self.blocking(move |inner| {
             check_folder(&folder)?;
@@ -175,7 +176,9 @@ impl Backups {
             inner.options.db.call_blocking(|conn| {
                 let tx = conn.transaction()?;
                 settings::set_folder(&tx, folder)?;
-                settings::set_keep_days(&tx, keep_days)?;
+                if let Some(days) = keep_days {
+                    settings::set_keep_days(&tx, days)?;
+                }
                 tx.commit()
             })?;
             inner.publish_status();
@@ -346,7 +349,7 @@ impl Inner {
                     .db
                     .call_blocking(|conn| settings::record_success(conn, settings::now()))?;
                 tracing::info!(name = %info.name, "backup taken");
-                self.delete_old(&folder, &info.name);
+                self.delete_old(&folder, info);
                 self.publish_status();
             }
             Err(BackupError::Db(DbError::Closed)) => {}
@@ -377,7 +380,7 @@ impl Inner {
     }
 
     /// Follows the days to keep. A failure here never fails the backup.
-    fn delete_old(&self, folder: &Path, just_written: &str) {
+    fn delete_old(&self, folder: &Path, just_written: &BackupInfo) {
         let keep_days = match self.options.db.call_blocking(|conn| settings::keep_days(conn)) {
             Ok(days) => days,
             Err(err) => {
@@ -388,14 +391,19 @@ impl Inner {
         self.delete_older_than(folder, just_written, keep_days);
     }
 
-    fn delete_older_than(&self, folder: &Path, just_written: &str, keep_days: u32) {
+    /// Does nothing after an empty copy: on a new laptop, the folder may hold
+    /// the only copies of the old one's data.
+    fn delete_older_than(&self, folder: &Path, just_written: &BackupInfo, keep_days: u32) {
+        if just_written.source_empty {
+            return;
+        }
         let backups = list::list(folder, self.options.prefix);
         let old = retention::select_to_delete(
             &backups,
             keep_days,
             settings::now(),
             &chrono::Local,
-            just_written,
+            &just_written.name,
         );
         for name in old {
             match std::fs::remove_file(folder.join(&name)) {

@@ -1,14 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccessData } from '@/lib/access'
-import { FakeBackend, MANAGER_PIN, employee, json, sampleAccess } from '@/test/fakeBackend'
+import { FakeBackend, employee, json, sampleAccess } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  button, click, front, goTo, inFront, openManage, press, reduceMotion, renderApp, row, rows, settle, type,
+  button, click, goTo, openManage, reduceMotion, row, rows, settle, startApp, type,
 } from '@/test/renderApp'
 
 const PATH = '/api/employees'
-const CODE = 'K7QF-9XHM-2RTW'
 let backend: FakeBackend
 
 beforeEach(() => {
@@ -20,9 +19,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 async function open() {
-  await renderApp(backend)
+  await startApp(backend)
   await openManage()
-  if (backend.access.hasManager) await press(MANAGER_PIN)
   goTo('Empleados')
 }
 const dialog = () => screen.queryByRole('dialog')
@@ -54,60 +52,14 @@ describe('Empleados', () => {
 
   it('says that the list can not be loaded and tries again', async () => {
     backend.unreachable('GET', '/api/access')
-    await renderApp(backend)
-    fireEvent.click(inFront().getByRole('button', { name: 'Administrar' }))
-    await settle()
-    await press(MANAGER_PIN)
+    await startApp(backend)
+    await openManage()
     goTo('Empleados')
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar la lista de empleados.')
     backend.answer('GET', '/api/access', () => json(200, backend.access))
     click('Reintentar')
     await settle()
     expect(rows()).toHaveLength(3)
-  })
-})
-
-describe('the first manager', () => {
-  beforeEach(() => {
-    backend = new FakeBackend()
-  })
-
-  it('has a fixed role, and creating them removes the notice and shows the code once', async () => {
-    await open()
-    expect(screen.getByText('Todavía no hay empleados.')).toBeInTheDocument()
-    click('Crear encargado')
-    expect(dialog()).toHaveTextContent('Encargado. El primer empleado siempre es un encargado.')
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
-    type('Nombre', ' Marcelo ')
-    fireEvent.click(inFront().getByRole('button', { name: 'Crear encargado' }))
-    expect(screen.getByLabelText(/^PIN/)).toHaveAccessibleDescription('Un encargado necesita un PIN.')
-
-    setPin('1111')
-    accept(
-      'POST', PATH, 1,
-      { employees: [employee(1, 'Marcelo', { role: 'manager', hasPin: true })], hasManager: true },
-      { recoveryCode: CODE },
-    )
-    fireEvent.click(inFront().getByRole('button', { name: 'Crear encargado' }))
-    await settle()
-    expect(backend.writes).toEqual([
-      { method: 'POST', path: PATH, body: { name: 'Marcelo', role: 'manager', pin: '1111' } },
-    ])
-    expect(front()).toHaveTextContent(CODE)
-    click('Ya lo anoté')
-    expect(dialog()).not.toBeInTheDocument()
-    expect(screen.queryByText('Administrar no está protegido.')).not.toBeInTheDocument()
-    expect(rows()).toHaveLength(1)
-
-    click('Volver a pedidos')
-    expect(front()).toHaveTextContent('¿Quién está atendiendo?')
-  })
-
-  it('can be created from any section', async () => {
-    await open()
-    goTo('Ajustes')
-    click('Crear encargado')
-    expect(within(front()).getByRole('heading')).toHaveTextContent('Crear encargado')
   })
 })
 

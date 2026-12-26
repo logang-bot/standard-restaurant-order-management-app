@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::AppState;
 use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token};
@@ -18,7 +18,13 @@ use crate::settings::{MAX_KEEP_DAYS, MIN_KEEP_DAYS};
 #[serde(rename_all = "camelCase")]
 pub struct BackupSettings {
     folder: PathBuf,
-    keep_days: u32,
+    /// Left out, the days stay as they are. `null` is refused.
+    #[serde(default, deserialize_with = "present")]
+    keep_days: Option<u32>,
+}
+
+fn present<'de, D: Deserializer<'de>>(input: D) -> Result<Option<u32>, D::Error> {
+    u32::deserialize(input).map(Some)
 }
 
 #[derive(Debug, Serialize)]
@@ -37,7 +43,8 @@ pub async fn save_settings(
     State(state): State<AppState>,
     ApiJson(body): ApiJson<BackupSettings>,
 ) -> Result<Json<Status>, ApiError> {
-    if !(MIN_KEEP_DAYS..=MAX_KEEP_DAYS).contains(&body.keep_days) {
+    let range = MIN_KEEP_DAYS..=MAX_KEEP_DAYS;
+    if body.keep_days.is_some_and(|days| !range.contains(&days)) {
         return Err(ApiError::BadRequest(format!(
             "keepDays must be from {MIN_KEEP_DAYS} to {MAX_KEEP_DAYS}"
         )));

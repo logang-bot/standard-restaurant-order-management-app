@@ -1,7 +1,7 @@
 //! persistence-and-backups 1.2: typed access to the `settings` table.
 
 use backend::db::{self, MIGRATIONS};
-use backend::settings::{self, CopyDetails, CopyKind, LastError, RestoreNotice};
+use backend::settings::{self, CopyDetails, CopyKind, LastError, RestaurantName, RestoreNotice};
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
@@ -148,4 +148,29 @@ fn pin_settings_are_off_by_default_and_round_trip() {
     settings::set_idle_lock_minutes(&conn, Some(5)).unwrap();
     settings::set_idle_lock_minutes(&conn, None).unwrap();
     assert_eq!(settings::idle_lock_minutes(&conn).unwrap(), None);
+}
+
+// --- first-time-setup 2.1: the restaurant's name ---
+
+#[test]
+fn a_restaurant_name_has_1_to_60_characters_without_the_spaces_around_it() {
+    let parsed = |text: &str| RestaurantName::parse(text).map(|name| name.as_str().to_owned());
+    let longest = "ñ".repeat(60);
+    assert_eq!(parsed("É").as_deref(), Some("É"));
+    assert_eq!(parsed(&longest).as_deref(), Some(longest.as_str()), "characters, not bytes");
+    assert_eq!(parsed(&format!("  {longest} ")).as_deref(), Some(longest.as_str()));
+    assert_eq!(parsed("  Pensión Doña Rosa  ").as_deref(), Some("Pensión Doña Rosa"));
+    for wrong in ["", "   ", &"ñ".repeat(61)] {
+        assert_eq!(parsed(wrong), None, "{wrong:?}");
+    }
+}
+
+#[test]
+fn the_restaurant_name_round_trips() {
+    let (_tmp, conn) = open();
+    assert_eq!(settings::restaurant_name(&conn).unwrap(), None);
+    for text in ["Pensión Doña Rosa", "Sabor"] {
+        settings::set_restaurant_name(&conn, &RestaurantName::parse(text).unwrap()).unwrap();
+        assert_eq!(settings::restaurant_name(&conn).unwrap().as_deref(), Some(text));
+    }
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '@/strings/es'
 import { BEFORE_RESTORE, DEC_18, FakeBackend, backupStatus } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
-import { click, goTo, nav, openManage, renderApp, settle } from '@/test/renderApp'
+import { click, enterPin, goTo, nav, openManage, renderApp, settle } from '@/test/renderApp'
 
 let backend: FakeBackend
 beforeEach(() => {
@@ -60,6 +60,7 @@ describe('Manage area', () => {
     await renderApp(backend)
     click(link)
     await settle()
+    await enterPin()
     expect(selected()).toEqual(['Copias de seguridad'])
     goTo('Categorías')
     click(link)

@@ -20,7 +20,7 @@ export interface Employee {
 export interface AccessData {
   /** Active ones first, each group by name. */
   employees: Employee[]
-  /** Without one, Administrar opens without a PIN. */
+  /** Without one, the setup is shown, and saving needs no PIN. */
   hasManager: boolean
   requirePin: boolean
   idleLockMinutes: number | null

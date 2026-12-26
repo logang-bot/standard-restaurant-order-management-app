@@ -105,7 +105,12 @@ export function sampleAccess(changes: Partial<AccessData> = {}): AccessData {
   }
 }
 
-const NOBODY: AccessData = {
+/** Only the manager *Marcelo* (1), which is how most tests start. */
+export const onlyMarcelo = (): AccessData =>
+  sampleAccess({ employees: [employee(1, 'Marcelo', { role: 'manager', hasPin: true })] })
+
+/** As in a new installation. */
+export const NOBODY: AccessData = {
   employees: [],
   hasManager: false,
   requirePin: false,
@@ -130,8 +135,8 @@ interface SignIn {
 export class FakeBackend {
   status = backupStatus()
   menu = sampleMenu()
-  /** Nobody by default, so nothing asks who is working or for a PIN. */
-  access = NOBODY
+  access = onlyMarcelo()
+  restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
   readonly headers: Record<string, string>[] = []
@@ -144,6 +149,11 @@ export class FakeBackend {
     )
     this.answer('GET', '/api/backups', () => json(200, this.status))
     this.answer('GET', '/api/menu', () => json(200, this.menu))
+    this.answer('GET', '/api/restaurant', () => json(200, this.restaurant))
+    this.answer('PUT', '/api/restaurant', (body) => {
+      this.restaurant = { ...this.restaurant, ...(body as { name: string }) }
+      return json(200, this.restaurant)
+    })
     this.answer('GET', '/api/access', () => json(200, this.access))
     this.answer('POST', '/api/session', (body) => this.signIn(body as SignIn))
     this.answer('DELETE', '/api/session', () => new Response(null, { status: 204 }))

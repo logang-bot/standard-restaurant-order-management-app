@@ -80,7 +80,7 @@ pub(super) fn prepare(inner: &Inner, name: &str) -> Result<(), BackupError> {
 
     match staged {
         Ok((safety, keep_days)) => {
-            inner.delete_older_than(&folder, &safety.name, keep_days);
+            inner.delete_older_than(&folder, &safety, keep_days);
             tracing::info!(name, safety = %safety.name, "restore staged");
             Ok(())
         }

@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog'
 import { useState, type FormEvent } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
@@ -15,9 +14,7 @@ import { Label } from '@/components/ui/label'
 import { ApiError, errorMessage } from '@/lib/api'
 import { useBackupStatus, type BackupStatus } from '@/lib/backups'
 import { es } from '@/strings/es'
-
-/** The native folder picker only exists in the desktop app. */
-const isDesktopApp = () => '__TAURI_INTERNALS__' in window
+import { FolderField } from './FolderField'
 
 /** The backend checks the same range (backend/src/settings.rs). */
 const MIN_DAYS = 2
@@ -53,17 +50,6 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
   function startEditing() {
     setDraft({ folder: status.folder ?? '', keepDays: String(status.keepDays) })
     setSaved(false)
-    setError(undefined)
-  }
-
-  async function pickFolder(current: Draft) {
-    const folder = await open({
-      directory: true,
-      title: text.pickFolder,
-      defaultPath: current.folder || undefined,
-    })
-    if (!folder) return
-    setDraft({ ...current, folder })
     setError(undefined)
   }
 
@@ -128,37 +114,14 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
 
   return (
     <form noValidate className="space-y-6" onSubmit={(event) => submit(event, draft)}>
-      <div className="space-y-2">
-        {isDesktopApp() ? (
-          <>
-            <p className="font-semibold">{text.folder}</p>
-            <p className="break-all">{draft.folder || text.noFolder}</p>
-            <Button type="button" variant="outline" onClick={() => void pickFolder(draft)}>
-              {text.pickFolder}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Label htmlFor="backup-folder">{text.folder}</Label>
-            <Input
-              id="backup-folder"
-              aria-invalid={error?.at === 'folder'}
-              aria-describedby={error?.at === 'folder' ? 'backup-folder-error' : undefined}
-              value={draft.folder}
-              onChange={(event) => {
-                setDraft({ ...draft, folder: event.target.value })
-                setError(undefined)
-              }}
-            />
-          </>
-        )}
-        {error?.at === 'folder' && (
-          <p id="backup-folder-error" role="alert" className="measure text-destructive-text">
-            {error.text}
-          </p>
-        )}
-        <p className="measure text-muted-foreground">{text.folderHint}</p>
-      </div>
+      <FolderField
+        folder={draft.folder}
+        error={error?.at === 'folder' ? error.text : undefined}
+        onChange={(folder) => {
+          setDraft({ ...draft, folder })
+          setError(undefined)
+        }}
+      />
       <div className="space-y-2">
         <Label htmlFor="backup-days">{text.keepDays}</Label>
         <Input

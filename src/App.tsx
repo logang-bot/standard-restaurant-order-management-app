@@ -9,6 +9,7 @@ import { RestoringScreen } from '@/components/backups/RestoringScreen'
 import { ConnectionProvider, useConnection } from '@/components/ConnectionProvider'
 import { Header } from '@/components/Header'
 import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
+import { SetupScreen } from '@/components/setup/SetupScreen'
 import { MenuProvider } from '@/components/menu/MenuProvider'
 import { ToastProvider, useToast } from '@/components/ui/toast'
 import { isCode, useAccess, type Employee } from '@/lib/access'
@@ -69,15 +70,16 @@ function Shell() {
     })
   }
 
-  /** The only way into Administrar. Asks for the manager PIN if there is one. */
+  /** The only way into Administrar. Asks for the manager PIN. */
   async function openManage(target?: Target) {
     if (manage === 'open') return goTo(target)
     const askPin = () => setPad({ for: 'manage', target, userId: user?.id })
-    if (data?.hasManager) return askPin()
+    if (data) return askPin()
+    // The employees haven't loaded, so there may be no manager yet.
     try {
-      const enter = await access.openManage()
-      enter()
-      goTo(target)
+      await access.openManage()
+      // No PIN needed: loading them again leads to the setup.
+      access.retry()
     } catch (err) {
       if (isCode(err, 'pin_required')) askPin()
       else showError(errorText(err))
@@ -113,13 +115,26 @@ function Shell() {
     }
   }, [api, reloadCount])
 
+  if (data?.hasManager === false) {
+    return (
+      <div className="flex h-screen flex-col">
+        <Header version={version} />
+        <SetupScreen />
+        <RecoveryCodeDialog />
+        <RestoringScreen />
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-screen flex-col">
       <Header
         version={version}
-        onManage={() => void openManage()}
-        onOpenBackups={() => void openManage({ section: 'backups' })}
-        onChooseUser={chooseUser}
+        actions={{
+          onManage: () => void openManage(),
+          onOpenBackups: () => void openManage({ section: 'backups' }),
+          onChooseUser: chooseUser,
+        }}
       />
       <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
       {manage === 'closed' ? (

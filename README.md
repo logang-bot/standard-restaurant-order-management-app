@@ -134,6 +134,7 @@ Set up in the app under **Administrar → Copias de seguridad**. Until a folder 
 - **Where they go.** To the folder the manager chooses, as `pedidos-2026-12-25_143005.db`. Keep that folder **off the laptop**: a cloud-synced folder, or a USB stick that isn't always plugged in. A backup on the same disk is lost with the laptop.
 - **When.** When the app closes, once every 24 hours while it runs, and with *Hacer copia ahora*.
 - **How long.** Everything from the last 48 hours, then the latest of each day for 30 days (adjustable). Other files in the folder are never touched.
+- **On a new laptop.** While the app has no data, its backups never delete older ones, and restoring one doesn't either. The restored data brings its own days to keep, unless they were already changed on the new laptop. From then on, old backups follow those days again.
 
 **Restoring** replaces all current data with the backup's, and restarts the app. The current data is saved first as an *Antes de restaurar* backup.
 
@@ -141,10 +142,10 @@ Set up in the app under **Administrar → Copias de seguridad**. Until a folder 
 
 **Moving to a new laptop:**
 
-1. Install the app and open it.
-2. Connect the drive with the backups (or let the cloud folder finish syncing).
-3. In *Copias de seguridad*, click *Cambiar* and choose the folder with the backups.
-4. Restore the newest one. The employees and their PINs come back with it.
+1. Connect the drive with the backups (or let the cloud folder finish syncing).
+2. Install the app and open it.
+3. Click *Restaurar una copia*, choose the folder with the backups and click *Buscar copias*.
+4. Restore the copy it suggests, the newest one with data. The employees and their PINs come back with it, and new backups go to that folder.
 
 **Development builds** name their backups `pedidos-dev-…` and ignore the installed app's, even in the same folder. To test with a real backup, copy it and rename the copy to `pedidos-dev-2026-12-20_220500.db`.
 

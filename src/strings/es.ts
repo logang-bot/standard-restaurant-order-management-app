@@ -79,9 +79,65 @@ export const es = {
   manage: {
     title: 'Administrar',
     backToOrders: 'Volver a pedidos',
-    unprotected: 'Administrar no está protegido.',
-    unprotectedHint: 'Cualquiera puede entrar hasta que cree al encargado y su PIN.',
+  },
+
+  /** The first start, until there is a manager. */
+  setup: {
+    loadFailed: 'No se pudieron cargar los datos de la aplicación.',
+    back: 'Atrás',
+    continue: 'Continuar',
+    stepOf: (n: number) => `Paso ${n} de 3`,
+
+    startTitle: '¿Cómo quiere empezar?',
+    startText: 'La aplicación todavía no tiene datos en esta laptop.',
+    fresh: 'Empezar de cero',
+    freshHint: 'Para un restaurante que todavía no usa la aplicación.',
+    restore: 'Restaurar una copia',
+    restoreHint: 'Para seguir con los datos de otra laptop. Necesita la carpeta o la memoria USB con las copias.',
+
+    searchTitle: '¿Dónde están las copias?',
+    searchText: 'Si están en una memoria USB, conéctela primero.',
+    searchHint: 'Las copias nuevas también se guardarán en esa carpeta.',
+    searchMissing: 'Elija la carpeta con las copias.',
+    search: 'Buscar copias',
+    foundTitle: 'Hay una copia para restaurar',
+    found: (when: string) => `La copia más reciente con datos es del ${when}.`,
+    restoreFound: 'Restaurar esta copia',
+    otherCopy: 'Elegir otra copia',
+    otherFolder: 'Elegir otra carpeta',
+    listTitle: 'Elija la copia',
+    nothingTitle: 'No hay copias con datos en esa carpeta',
+    nothingText: 'Elija otra carpeta o empiece de cero.',
+
+    nameTitle: '¿Cómo se llama el restaurante?',
+    nameText: 'Puede cambiarlo después en Ajustes.',
+
+    folderTitle: '¿Dónde se guardan las copias de seguridad?',
+    folderText: 'Con ellas se recuperan los datos si la laptop se daña o se pierde.',
+    folderMissing: 'Elija una carpeta, o déjela para más tarde.',
+    later: 'Elegir más tarde',
+    older: (when: string) => `Esa carpeta ya tiene copias con datos. La más reciente es del ${when}.`,
+    olderHint:
+      'Si son de este restaurante, puede restaurarlas. Para empezar de cero es mejor otra carpeta, porque las copias antiguas se irán borrando.',
+    restoreOlder: 'Restaurar esa copia',
+    skipOlder: 'Continuar sin restaurar',
+
+    managerTitle: 'Cree al encargado',
+    managerText: 'Con su PIN podrá cambiar el menú, los empleados y los ajustes en Administrar.',
+    noManager: 'No hay ningún encargado activo. Cree uno para seguir usando la aplicación.',
+    managerPlaceholder: 'Ej.: Marcelo Rojas',
+    managerNameMissing: 'Escriba el nombre del encargado.',
     createManager: 'Crear encargado',
+  },
+
+  /** What the restaurant says about itself, in the setup and in Ajustes. */
+  restaurant: {
+    title: 'Restaurante',
+    loadFailed: 'No se pudo cargar el nombre del restaurante.',
+    saved: 'Nombre guardado',
+    name: 'Nombre del restaurante',
+    namePlaceholder: 'Ej.: Pensión Doña Rosa',
+    nameMissing: 'Escriba el nombre del restaurante.',
   },
 
   access: {
@@ -131,17 +187,13 @@ export const es = {
     new: 'Nuevo empleado',
     edit: 'Editar empleado',
     create: 'Crear empleado',
-    createManager: 'Crear encargado',
     role: 'Rol',
-    firstRole: 'Encargado. El primer empleado siempre es un encargado.',
     pin: 'PIN',
     withPin: 'Con PIN',
     withoutPin: 'Sin PIN',
     inactive: 'Inactivo',
     active: 'Activo',
     activeHint: 'Los empleados inactivos no aparecen en la lista de nombres, y su PIN no abre nada.',
-    empty: 'Todavía no hay empleados.',
-    emptyHint: 'Empiece por el encargado, con el botón de arriba.',
     namePlaceholder: 'Ej.: Ana Quispe',
     nameMissing: 'Escriba el nombre del empleado.',
     pinHint: '(4 dígitos)',
@@ -320,6 +372,8 @@ export const es = {
       'También volverán los empleados, los PIN y el código de recuperación que había en esa fecha.',
     dialogSafety:
       'Primero se guardará una copia de los datos actuales, marcada «Antes de restaurar». Con ella puede deshacer este cambio.',
+    dialogNoData:
+      'Para entrar a Administrar hará falta el PIN de un encargado de esa copia, o su código de recuperación.',
     dialogRestart: 'La aplicación se reiniciará.',
     restoring: 'Restaurando…',
     restoringHint: 'No apague la laptop. La aplicación se reiniciará sola.',

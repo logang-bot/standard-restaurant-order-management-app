@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
 import { errorMessage, errorText } from '@/lib/api'
-import { useBackupStatus, type BackupInfo, type BackupStatus, type RestoreRequest } from '@/lib/backups'
-import { formatBytes } from '@/lib/bytes'
-import { formatDateTime, formatRelative } from '@/lib/dates'
+import { useBackupStatus, useRestore, type BackupStatus, type RestoreRequest } from '@/lib/backups'
+import { formatRelative } from '@/lib/dates'
 import { es } from '@/strings/es'
+import { BackupRow } from './BackupRow'
 import { BackupSettings } from './BackupSettings'
 import { RestoreDialog } from './RestoreDialog'
 
@@ -29,36 +29,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function BackupRow({ backup, onRestore }: { backup: BackupInfo; onRestore: () => void }) {
-  const when = formatDateTime(new Date(backup.takenAt))
-  return (
-    <li className="flex items-center justify-between gap-4 py-3">
-      <div>
-        <p>
-          <span className="font-semibold tabular-nums">{when}</span>
-          <span className="ml-3 text-sm text-muted-foreground tabular-nums">{formatBytes(backup.sizeBytes)}</span>
-          {backup.kind === 'before_restore' && (
-            <span className="ml-3 rounded-sm bg-secondary px-2 py-0.5 text-sm font-semibold text-secondary-foreground">
-              {es.backups.beforeRestore}
-            </span>
-          )}
-        </p>
-        {backup.restoringTakenAt && (
-          <p className="text-muted-foreground">
-            {es.backups.beforeRestoreNote(formatDateTime(new Date(backup.restoringTakenAt)))}
-          </p>
-        )}
-        {backup.kind === null && (
-          <p className="text-muted-foreground">{es.backups.unreadable}</p>
-        )}
-      </div>
-      <Button variant="outline" aria-label={es.backups.restoreBackup(when)} onClick={onRestore}>
-        {es.backups.restore}
-      </Button>
-    </li>
-  )
-}
-
 /** Backup settings, status, and the backups that can be restored. */
 export function BackupsScreen({ restore }: { restore?: RestoreRequest }) {
   const { status } = useBackupStatus()
@@ -72,10 +42,10 @@ export function BackupsScreen({ restore }: { restore?: RestoreRequest }) {
 
 function Loaded({ status, request }: { status: BackupStatus; request?: RestoreRequest }) {
   const { api } = useConnection()
-  const { setStatus, setRestoring } = useBackupStatus()
+  const { setStatus } = useBackupStatus()
+  const { error: restoreError, restore } = useRestore()
   const [backingUp, setBackingUp] = useState(false)
   const [message, setMessage] = useState<Message>()
-  const [restoreError, setRestoreError] = useState<string>()
   /** Name of the backup whose confirmation is open. */
   const [selected, setSelected] = useState(request?.name)
   const [handledRequest, setHandledRequest] = useState(request)
@@ -99,19 +69,6 @@ function Loaded({ status, request }: { status: BackupStatus; request?: RestoreRe
       setMessage({ kind: 'error', text: errorText(err) })
     } finally {
       setBackingUp(false)
-    }
-  }
-
-  async function restore(name: string) {
-    setSelected(undefined)
-    setRestoreError(undefined)
-    setRestoring(true)
-    try {
-      await api.send('POST', `/api/backups/${encodeURIComponent(name)}/restore`)
-      // Stays on "Restaurando…" until the app restarts.
-    } catch (err) {
-      setRestoring(false)
-      setRestoreError(errorText(err))
     }
   }
 
@@ -179,7 +136,10 @@ function Loaded({ status, request }: { status: BackupStatus; request?: RestoreRe
         <RestoreDialog
           backup={selectedBackup}
           onCancel={() => setSelected(undefined)}
-          onConfirm={() => void restore(selectedBackup.name)}
+          onConfirm={() => {
+            setSelected(undefined)
+            void restore(selectedBackup.name)
+          }}
         />
       )}
     </>

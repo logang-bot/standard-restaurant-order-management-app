@@ -22,8 +22,9 @@ pub fn select_to_delete<Z: TimeZone>(
     let day = |backup: &BackupInfo| backup.taken_at.with_timezone(zone).date_naive();
     let is_regular = |backup: &BackupInfo| backup.kind == Some(CopyKind::Regular);
 
+    // An empty copy never takes the place of one with data.
     let mut latest_of_day: HashMap<NaiveDate, &BackupInfo> = HashMap::new();
-    for backup in backups.iter().filter(|b| is_regular(b)) {
+    for backup in backups.iter().filter(|b| is_regular(b) && !b.source_empty) {
         latest_of_day
             .entry(day(backup))
             .and_modify(|latest| {
@@ -156,6 +157,30 @@ mod tests {
         let backups = [
             regular("2026-12-20 12:10"),
             backup("2026-12-20 22:05", None),
+            regular("2026-12-25 22:00"),
+        ];
+        assert!(deleted(&backups, 30, "2026-12-25 22:00").is_empty());
+    }
+
+    fn empty(taken: &str) -> BackupInfo {
+        BackupInfo { source_empty: true, ..regular(taken) }
+    }
+
+    #[test]
+    fn empty_copy_does_not_displace_one_with_data() {
+        let backups = [
+            regular("2026-12-20 12:10"),
+            empty("2026-12-20 22:05"),
+            regular("2026-12-25 22:00"),
+        ];
+        assert_eq!(deleted(&backups, 30, "2026-12-25 22:00"), ["2026-12-20 22:05"]);
+    }
+
+    #[test]
+    fn empty_copies_of_the_last_48_hours_are_kept() {
+        let backups = [
+            empty("2026-12-24 10:00"),
+            empty("2026-12-25 10:00"),
             regular("2026-12-25 22:00"),
         ];
         assert!(deleted(&backups, 30, "2026-12-25 22:00").is_empty());

@@ -20,21 +20,16 @@ export function EmployeeForm({
   onClose: () => void
   onSaved: (id: number) => void
 }) {
-  const { data, saveEmployee } = useAccess()
+  const { saveEmployee } = useAccess()
   const { showDone } = useToast()
   const { form, errors, saving, refuse, clearError, save } = useForm<Field>()
-  // As it was when the form opened: only what differs from it is sent. The
-  // first manager's form also stays one after another window creates them.
-  const [initial] = useState(() => {
-    const first = !employee && data?.hasManager === false
-    return {
-      first,
-      name: employee?.name ?? '',
-      role: employee?.role ?? (first ? 'manager' : 'receptionist'),
-      active: employee?.active ?? true,
-      hasPin: employee?.hasPin ?? false,
-    }
-  })
+  // As it was when the form opened: only what differs from it is sent.
+  const [initial] = useState(() => ({
+    name: employee?.name ?? '',
+    role: employee?.role ?? 'receptionist',
+    active: employee?.active ?? true,
+    hasPin: employee?.hasPin ?? false,
+  }))
   const [name, setName] = useState(initial.name)
   const [role, setRole] = useState<Role>(initial.role)
   const [active, setActive] = useState(initial.active)
@@ -79,15 +74,14 @@ export function EmployeeForm({
   function fieldOf(code: string): Field | undefined {
     if (code === 'employee_name_taken') return 'name'
     if (code === 'manager_needs_pin') return 'pin'
-    if (code === 'first_manager_needed') return 'role'
     if (code === 'last_manager') return active === initial.active ? 'role' : 'active'
     return undefined
   }
 
   return (
     <FormDialog
-      title={employee ? text.edit : initial.first ? text.createManager : text.new}
-      submitLabel={employee ? es.menu.saveChanges : initial.first ? text.createManager : text.create}
+      title={employee ? text.edit : text.new}
+      submitLabel={employee ? es.menu.saveChanges : text.create}
       form={form}
       saving={saving}
       error={errors.form}
@@ -106,23 +100,16 @@ export function EmployeeForm({
           clearError('name')
         }}
       />
-      {initial.first ? (
-        <div className="space-y-2">
-          <p className="font-semibold">{text.role}</p>
-          <p>{text.firstRole}</p>
-        </div>
-      ) : (
-        <RadioPills
-          legend={text.role}
-          options={ROLES.map((value) => ({ value, label: es.access.roles[value] }))}
-          value={role}
-          error={errors.role}
-          onChange={(next) => {
-            setRole(next)
-            clearError('role')
-          }}
-        />
-      )}
+      <RadioPills
+        legend={text.role}
+        options={ROLES.map((value) => ({ value, label: es.access.roles[value] }))}
+        value={role}
+        error={errors.role}
+        onChange={(next) => {
+          setRole(next)
+          clearError('role')
+        }}
+      />
       {!removePin && (
         <PinFields
           id="employee-pin"

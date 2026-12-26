@@ -8,14 +8,15 @@ import { ThemeToggle } from './ThemeToggle'
 
 export function Header({
   version,
-  onManage,
-  onOpenBackups,
-  onChooseUser,
+  actions,
 }: {
   version?: string
-  onManage: () => void
-  onOpenBackups: () => void
-  onChooseUser: (employee: Employee) => Promise<void>
+  /** What leads elsewhere in the app. Left out during the setup. */
+  actions?: {
+    onManage: () => void
+    onOpenBackups: () => void
+    onChooseUser: (employee: Employee) => Promise<void>
+  }
 }) {
   const { status } = useConnection()
   // Not while 'connecting': that is only the first moment after starting.
@@ -28,7 +29,7 @@ export function Header({
         {version && <span className="text-xs text-muted-foreground">{es.versionLabel(version)}</span>}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-        <BackupWarning onOpen={onOpenBackups} />
+        {actions && <BackupWarning onOpen={actions.onOpenBackups} />}
         {/* Always in the page, so screen readers announce the text when it appears.
             Empty while all is well; the margin then cancels the gap around it. */}
         <div
@@ -43,10 +44,14 @@ export function Header({
           )}
         </div>
         <ThemeToggle />
-        <UserMenu onChoose={onChooseUser} />
-        <Button variant="outline" onClick={onManage}>
-          {es.manage.title}
-        </Button>
+        {actions && (
+          <>
+            <UserMenu onChoose={actions.onChooseUser} />
+            <Button variant="outline" onClick={actions.onManage}>
+              {es.manage.title}
+            </Button>
+          </>
+        )}
       </div>
     </header>
   )

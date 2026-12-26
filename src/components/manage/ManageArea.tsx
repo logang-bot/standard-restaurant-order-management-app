@@ -3,11 +3,9 @@ import { useState } from 'react'
 import { BackupsScreen } from '@/components/backups/BackupsScreen'
 import { CategoriesScreen } from '@/components/menu/CategoriesScreen'
 import { ItemsScreen } from '@/components/menu/ItemsScreen'
-import { EmployeeForm } from '@/components/employees/EmployeeForm'
 import { EmployeesScreen } from '@/components/employees/EmployeesScreen'
 import { SettingsScreen } from '@/components/settings/SettingsScreen'
 import { Button } from '@/components/ui/button'
-import { useAccess } from '@/lib/access'
 import type { RestoreRequest } from '@/lib/backups'
 import { es } from '@/strings/es'
 
@@ -66,7 +64,6 @@ export function ManageArea({
         ))}
       </nav>
       <main className="flex min-w-0 flex-1 flex-col">
-        <Unprotected />
         {SECTIONS.filter(({ id }) => visited.includes(id)).map(({ id }) => (
           // Each scrolls by itself, so the header and the navigation stay in view.
           // The space at the end lets the last row scroll clear of the toast.
@@ -76,27 +73,5 @@ export function ManageArea({
         ))}
       </main>
     </div>
-  )
-}
-
-/** Until there is a manager, anyone can open Administrar. */
-function Unprotected() {
-  const { data } = useAccess()
-  const [creating, setCreating] = useState(false)
-  if (!data || data.hasManager) return null
-  return (
-    <section
-      aria-label={es.manage.unprotected}
-      className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-warning bg-warning-soft px-8 py-3 text-warning-text"
-    >
-      <div>
-        <p className="font-semibold">{es.manage.unprotected}</p>
-        <p>{es.manage.unprotectedHint}</p>
-      </div>
-      <Button onClick={() => setCreating(true)}>{es.manage.createManager}</Button>
-      {creating && (
-        <EmployeeForm onClose={() => setCreating(false)} onSaved={() => setCreating(false)} />
-      )}
-    </section>
   )
 }
