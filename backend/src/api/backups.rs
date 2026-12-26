@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::AppState;
-use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token};
+use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token, manager_pin};
 use super::error::{ApiError, ApiJson};
 use crate::backup::list::BackupInfo;
 use crate::backup::status::Status;
@@ -41,8 +41,10 @@ pub async fn status(State(state): State<AppState>) -> Result<Json<Status>, ApiEr
 /// `PUT /api/backups/settings`
 pub async fn save_settings(
     State(state): State<AppState>,
+    headers: HeaderMap,
     ApiJson(body): ApiJson<BackupSettings>,
 ) -> Result<Json<Status>, ApiError> {
+    state.access.approve(manager_pin(&headers)?).await?;
     let range = MIN_KEEP_DAYS..=MAX_KEEP_DAYS;
     if body.keep_days.is_some_and(|days| !range.contains(&days)) {
         return Err(ApiError::BadRequest(format!(
@@ -66,13 +68,15 @@ pub async fn take(
 pub async fn restore(
     State(state): State<AppState>,
     Path(name): Path<String>,
+    headers: HeaderMap,
 ) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
+    state.access.approve(manager_pin(&headers)?).await?;
     state.backups.restore(&name).await?;
     Ok((StatusCode::ACCEPTED, Json(serde_json::json!({}))))
 }
 
 /// `POST /api/backups/restore-notice/dismiss`. For managers, and for anyone
-/// while there is none.
+/// while there is none or in the PIN-free mode.
 pub async fn dismiss_notice(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -88,7 +88,7 @@ A new request header, `X-Manager-Pin`, read by one function in `api/auth.rs` int
 `Shell` renders the pad, a version of `ManagerPad` with its own text. Being opened last, it is above any dialog.
 
 - **Restoring.** With the mode on, *Restaurando…* isn't shown when the request is sent, but when the backend accepts it: `backups.restoring` is published before the answer. That also closes the pad for good, so it can't come back when a browser window outlives the restart.
-- ***Olvidé mi PIN*** reuses `RecoverForm`. While the new recovery code is on screen the pad waits, so it doesn't cover it. Then it asks for the PIN again.
+- ***Olvidé mi PIN*** reuses `RecoverForm`, with *Cambiar PIN* as its button. While the new recovery code is on screen the pad waits, so it doesn't cover it. Then it asks for the PIN again, saying that it was changed and that the new one finishes the action.
 - **A new code** is shown after `approve` returns, for the same reason.
 - `Shell.openManage` goes straight in when `pinFree`. If the backend says `pin_required`, because another window turned the mode off, it shows the usual pad.
 - *Alternative:* the UI works out by itself which changes need the PIN. The rule would exist twice and could disagree.
@@ -109,20 +109,32 @@ A new request header, `X-Manager-Pin`, read by one function in `api/auth.rs` int
 A new section, *Modo sin PIN*, between the PIN settings and the recovery code. It has a button, not a switch: a switch next to *Guardar* would look as if it waits for it, but this takes effect after the dialog and the PIN.
 
 - **Off:** one line of explanation and *Usar sin PIN*.
-- **On:** a line saying that the app is used without a PIN, *Minutos para ocultar la pantalla* with its own *Guardar*, and *Volver a pedir PIN*.
+- **On:** the tag *Activado*, a text saying that the app is used without a PIN and that some changes still need one, and *Volver a pedir PIN*. Below them, *Minutos para ocultar la pantalla* with its own *Guardar*: the button that turns the mode off comes first, next to the text it answers.
 - **PIN settings while it is on:** the switches and *Guardar* are disabled, with *Para usar estos ajustes, primero vuelva a pedir PIN en «Modo sin PIN».* Turning the mode on drops what was unsaved there.
 
-Text of the dialogs, from the draft in §3.1 with the backup settings added:
+Text of the dialogs, from the draft in §3.1 with the backup settings added, and as lists because one sentence with seven items was hard to read. The minutes are the ones saved:
 
 > **¿Usar la aplicación sin PIN?**
-> Cualquier persona frente a esta laptop podrá cambiar el menú, los precios, los nombres de los empleados y los ajustes.
-> Cuando nadie la use, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.
-> Seguirán necesitando el PIN de un encargado: los PIN, los encargados, el código de recuperación, la carpeta y los días de las copias de seguridad, restaurar una copia, y desactivar este modo.
+>
+> **Cualquier persona frente a esta laptop podrá:**
+> - Cambiar el menú, los precios y el nombre del restaurante
+> - Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres
+>
+> **Seguirán necesitando el PIN de un encargado:**
+> - Poner, cambiar o quitar un PIN
+> - Agregar o quitar encargados
+> - Generar un código de recuperación nuevo
+> - Restaurar una copia de seguridad
+> - Cambiar la carpeta o los días de las copias
+> - Desactivar este modo
+>
+> Después de 5 minutos sin uso, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.
+>
 > *(only with PIN login on)* También se apagará «Pedir PIN para usar la aplicación».
 
 > **¿Volver a pedir PIN?**
 > Administrar pedirá el PIN de un encargado cada vez que se abra, y se bloqueará después de 5 minutos sin uso. La pantalla ya no se ocultará.
-> Para elegir quién está atendiendo seguirá sin hacer falta un PIN. Puede cambiarlo en Ajustes.
+> Para elegir quién está atendiendo seguirá sin hacer falta un PIN. Si también lo quiere ahí, active después «Pedir PIN para usar la aplicación».
 
 The restore confirmation says *los PIN, los ajustes de PIN y el código de recuperación*.
 

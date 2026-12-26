@@ -245,14 +245,14 @@ async fn preflight_from_app_window_allows_every_header_it_sends() {
         .uri("/api/health")
         .header(header::ORIGIN, WINDOWS_APP_ORIGIN)
         .header(header::ACCESS_CONTROL_REQUEST_METHOD, "GET")
-        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,x-session,x-manage")
+        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type,x-session,x-manage,x-manager-pin")
         .body(Body::empty())
         .unwrap();
     let (status, headers, _) = send(&h, req).await;
     assert!(status.is_success(), "{status}");
     assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], WINDOWS_APP_ORIGIN);
     let allowed = headers[header::ACCESS_CONTROL_ALLOW_HEADERS].to_str().unwrap().to_lowercase();
-    for name in ["authorization", "content-type", "x-session", "x-manage"] {
+    for name in ["authorization", "content-type", "x-session", "x-manage", "x-manager-pin"] {
         assert!(allowed.contains(name), "{name} in {allowed}");
     }
 }

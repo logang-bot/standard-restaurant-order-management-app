@@ -4,6 +4,7 @@ use backend::db::{self, MIGRATIONS};
 use backend::employees::{
     self, AccessData, Employee, EmployeeChanges, EmployeeError, NewEmployee, Role, write,
 };
+use backend::settings;
 use rusqlite::Connection;
 
 use Role::{Manager, Receptionist};
@@ -171,4 +172,25 @@ fn the_first_employee_is_a_manager() {
 fn an_unknown_employee_is_not_found() {
     let (_tmp, mut conn) = staffed();
     refused!(conn, update(&mut conn, 999, renamed("Nadie")), EmployeeError::NotFound);
+}
+
+// --- pin-free-mode 1.1 ---
+
+#[test]
+fn the_pin_free_mode_has_no_effect_without_an_active_manager() {
+    let (_tmp, mut conn) = open();
+    settings::set_pin_free(&conn, true).unwrap();
+    settings::set_hide_after_minutes(&conn, 10).unwrap();
+    let data = employees::load(&conn).unwrap();
+    assert_eq!((data.pin_free, data.hide_after_minutes), (false, 10));
+    assert!(!employees::pin_free(&conn).unwrap());
+
+    // A saved mode works again once there is one.
+    create(&mut conn, "Marcelo", Manager, Some("m")).unwrap();
+    assert!(employees::load(&conn).unwrap().pin_free);
+    assert!(employees::pin_free(&conn).unwrap());
+
+    settings::set_pin_free(&conn, false).unwrap();
+    assert!(!employees::load(&conn).unwrap().pin_free);
+    assert!(!employees::pin_free(&conn).unwrap());
 }

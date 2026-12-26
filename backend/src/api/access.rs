@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::AppState;
-use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token};
+use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token, manager_pin};
 use super::error::{ApiError, ApiJson};
 use crate::employees::{ACCESS_CHANGED, AccessData};
 use crate::secrets::{Pin, RecoveryCode};
@@ -62,6 +62,21 @@ pub struct PinSettings {
     /// `null` is never. Required, so forgetting it isn't read as "never".
     #[serde(deserialize_with = "Option::deserialize")]
     idle_lock_minutes: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PinFree {
+    on: bool,
+    hide_after_minutes: u32,
+}
+
+#[derive(Serialize)]
+pub struct PinFreeSaved {
+    access: AccessData,
+    /// The new manager access, when the mode was turned off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -137,8 +152,24 @@ pub async fn save_settings(
     Ok(Json(data))
 }
 
+/// `PUT /api/access/pin-free`
+pub async fn save_pin_free(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiJson(body): ApiJson<PinFree>,
+) -> Result<Json<PinFreeSaved>, ApiError> {
+    let saved =
+        state.access.save_pin_free(body.on, body.hide_after_minutes, manager_pin(&headers)?).await?;
+    announce(&state);
+    Ok(Json(PinFreeSaved { access: saved.data, token: saved.token }))
+}
+
 /// `POST /api/access/recovery-code`
-pub async fn new_recovery_code(State(state): State<AppState>) -> Result<Json<NewCode>, ApiError> {
+pub async fn new_recovery_code(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<NewCode>, ApiError> {
+    state.access.approve(manager_pin(&headers)?).await?;
     let code = state.access.new_recovery_code().await?;
     Ok(Json(NewCode { recovery_code: code.grouped() }))
 }

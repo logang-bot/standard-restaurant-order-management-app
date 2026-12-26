@@ -1,14 +1,17 @@
 //! `/api/employees`: creating and changing employees. Reading them is part of
-//! `/api/access`. The rules are in [`crate::employees`].
+//! `/api/access`. The rules are in [`crate::employees`], and who may do it in
+//! [`crate::access`].
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
-use serde::{Deserialize, Deserializer, Serialize};
+use axum::http::{HeaderMap, StatusCode};
+use serde::{Deserialize, Serialize};
 
 use super::AppState;
 use super::access::announce;
+use super::auth::manager_pin;
 use super::error::{ApiError, ApiJson, ApiPath};
+use crate::access::Changes;
 use crate::employees::{AccessData, Role};
 use crate::secrets::Pin;
 
@@ -18,21 +21,6 @@ pub struct New {
     name: String,
     role: Role,
     pin: Option<Pin>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Changes {
-    name: Option<String>,
-    role: Option<Role>,
-    active: Option<bool>,
-    /// `null` removes the PIN; leaving it out doesn't touch it.
-    #[serde(default, deserialize_with = "present")]
-    pin: Option<Option<Pin>>,
-}
-
-fn present<'de, D: Deserializer<'de>>(input: D) -> Result<Option<Option<Pin>>, D::Error> {
-    Option::deserialize(input).map(Some)
 }
 
 #[derive(Serialize)]
@@ -49,9 +37,11 @@ pub struct Changed {
 /// `POST /api/employees`
 pub async fn create(
     State(state): State<AppState>,
+    headers: HeaderMap,
     ApiJson(new): ApiJson<New>,
 ) -> Result<(StatusCode, Json<Changed>), ApiError> {
-    let created = state.access.create_employee(new.name, new.role, new.pin).await?;
+    let manager_pin = manager_pin(&headers)?;
+    let created = state.access.create_employee(new.name, new.role, new.pin, manager_pin).await?;
     announce(&state);
     let recovery_code = created.recovery_code.map(|code| code.grouped());
     Ok((StatusCode::CREATED, Json(Changed { id: created.id, access: created.data, recovery_code })))
@@ -61,10 +51,10 @@ pub async fn create(
 pub async fn update(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<i64>,
+    headers: HeaderMap,
     ApiJson(changes): ApiJson<Changes>,
 ) -> Result<Json<Changed>, ApiError> {
-    let Changes { name, role, active, pin } = changes;
-    let access = state.access.update_employee(id, name, role, active, pin).await?;
+    let access = state.access.update_employee(id, changes, manager_pin(&headers)?).await?;
     announce(&state);
     Ok(Json(Changed { id, access, recovery_code: None }))
 }

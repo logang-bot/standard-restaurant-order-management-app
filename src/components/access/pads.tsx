@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useAccess, type Employee } from '@/lib/access'
+import { useAccess, type Approval, type Employee } from '@/lib/access'
 import { es } from '@/strings/es'
 import { PinPad, PinRefused } from './PinPad'
 import { RecoverForm } from './RecoverForm'
@@ -35,10 +35,49 @@ export function ManagerPad({
       }}
       onCancel={onCancel}
     >
-      <Button variant="link" onClick={() => setForgot(true)}>
-        {text.forgotPin}
-      </Button>
+      <ForgotPin onClick={() => setForgot(true)} />
     </PinPad>
+  )
+}
+
+/** Asks for a manager's PIN for one action, over whatever asked for it. */
+export function ApprovalPad({ approval }: { approval: Approval }) {
+  const { recoveryCode } = useAccess()
+  const [forgot, setForgot] = useState(false)
+  const [recovered, setRecovered] = useState(false)
+  const text = es.access
+
+  if (forgot) {
+    return (
+      <RecoverForm
+        submitLabel={text.recoverForAction}
+        onRecovered={() => {
+          setRecovered(true)
+          setForgot(false)
+        }}
+        onCancel={() => setForgot(false)}
+      />
+    )
+  }
+  // The new code is on screen, once. Then the PIN is asked for again.
+  if (recoveryCode) return null
+  return (
+    <PinPad
+      title={text.managerPin}
+      text={recovered ? text.recoveredForAction : text.actionPinHint}
+      onPin={approval.enter}
+      onCancel={approval.cancel}
+    >
+      <ForgotPin onClick={() => setForgot(true)} />
+    </PinPad>
+  )
+}
+
+function ForgotPin({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="link" onClick={onClick}>
+      {es.access.forgotPin}
+    </Button>
   )
 }
 

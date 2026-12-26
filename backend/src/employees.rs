@@ -72,6 +72,9 @@ pub struct AccessData {
     pub has_manager: bool,
     pub require_pin: bool,
     pub idle_lock_minutes: Option<u32>,
+    /// The PIN-free mode is in effect, as in [`pin_free`].
+    pub pin_free: bool,
+    pub hide_after_minutes: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -118,6 +121,8 @@ pub fn load(conn: &Connection) -> rusqlite::Result<AccessData> {
         employees,
         require_pin: settings::require_pin(conn)?,
         idle_lock_minutes: settings::idle_lock_minutes(conn)?,
+        pin_free: pin_free(conn)?,
+        hide_after_minutes: settings::hide_after_minutes(conn)?,
     })
 }
 
@@ -148,6 +153,12 @@ pub fn has_manager(conn: &Connection) -> rusqlite::Result<bool> {
         [],
         |row| row.get(0),
     )
+}
+
+/// Whether anyone can manage without a PIN. A saved mode has no effect while
+/// there is no active manager, whose PIN protects what isn't free.
+pub fn pin_free(conn: &Connection) -> rusqlite::Result<bool> {
+    Ok(settings::pin_free(conn)? && has_manager(conn)?)
 }
 
 pub fn pin_hash(conn: &Connection, id: i64) -> rusqlite::Result<Option<String>> {

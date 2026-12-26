@@ -89,6 +89,7 @@ fn management_routes() -> Router<AppState> {
         .route("/api/employees", post(employees::create))
         .route("/api/employees/{id}", patch(employees::update))
         .route("/api/access/settings", put(access::save_settings))
+        .route("/api/access/pin-free", put(access::save_pin_free))
         .route("/api/access/recovery-code", post(access::new_recovery_code))
         .route("/api/menu/categories", post(menu::create_category))
         .route("/api/menu/categories/{id}", patch(menu::update_category))

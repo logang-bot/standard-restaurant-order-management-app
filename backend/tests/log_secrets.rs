@@ -93,18 +93,23 @@ fn has_word(text: &str, word: &str) -> bool {
 /// recovery code. Returns everything that must not be in the log.
 async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<String> {
     tokio::task::spawn_blocking(move || {
-        let send = |method: &str, path: &str, manage: &str, body: &str| {
+        let send_with = |method: &str, path: &str, manage: &str, manager_pin: &str, body: &str| {
             let response = raw_request(
                 addr,
                 &format!(
                     "{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\n\
-                     X-Manage: {manage}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                     X-Manage: {manage}\r\nX-Manager-Pin: {manager_pin}\r\n\
+                     Content-Type: application/json\r\nContent-Length: {}\r\n\
                      Connection: close\r\n\r\n{body}",
                     body.len()
                 ),
             );
             let (_, body) = response.split_once("\r\n\r\n").unwrap();
             serde_json::from_str::<serde_json::Value>(body).unwrap_or_default()
+        };
+        // Sent and checked only by the actions that ask for it.
+        let send = |method: &str, path: &str, manage: &str, body: &str| {
+            send_with(method, path, manage, "9091", body)
         };
         let text = |value: &serde_json::Value| value.as_str().unwrap().to_owned();
 
@@ -125,10 +130,20 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
         }
         let body = format!(r#"{{"code":"{code}","employeeId":1,"newPin":"9091"}}"#);
         let recovered = send("POST", "/api/manage/recover", "", &body);
+        let access = text(&recovered["token"]);
+        let pin_free = r#"{"on":true,"hideAfterMinutes":5}"#;
+        assert_eq!(send("PUT", "/api/access/pin-free", &access, pin_free)["access"]["pinFree"], true);
+        let new_code = |manager_pin| send_with("POST", "/api/access/recovery-code", "", manager_pin, "");
+        for (manager_pin, code) in [("6061", "pin_wrong"), ("606263", "bad_request"), ("60a4", "bad_request")] {
+            assert_eq!(new_code(manager_pin)["error"]["code"], code, "{manager_pin}");
+        }
+        let new_code = text(&new_code("9091")["recoveryCode"]);
         let mut secrets: Vec<String> =
-            ["7071", "8081", "8082", "8083", "8084", "8085", "9091"].map(String::from).into();
+            ["7071", "8081", "8082", "8083", "8084", "8085", "9091", "6061", "606263", "60a4"]
+                .map(String::from)
+                .into();
         secrets.extend([manage, session, code.replace('-', ""), code]);
-        secrets.extend([text(&recovered["token"]), text(&recovered["recoveryCode"])]);
+        secrets.extend([text(&recovered["token"]), text(&recovered["recoveryCode"]), new_code]);
         secrets
     })
     .await

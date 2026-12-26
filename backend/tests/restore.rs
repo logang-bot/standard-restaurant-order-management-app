@@ -5,6 +5,7 @@ mod common;
 
 use std::path::Path;
 
+use backend::access::Changes;
 use backend::backup::CopyFile;
 use backend::backup::list::BackupInfo;
 use backend::backup::status::Warning;
@@ -483,15 +484,15 @@ async fn employees_pins_and_the_recovery_code_come_back_with_the_backup() {
     let pin = |text: &str| Pin::parse(text).unwrap();
     let first = running
         .access
-        .create_employee("Marcelo".into(), Role::Manager, Some(pin("1111")))
+        .create_employee("Marcelo".into(), Role::Manager, Some(pin("1111")), None)
         .await
         .unwrap();
     running.access.save_settings(true, Some(10)).await.unwrap();
     let before = running.access.data().await.unwrap();
     let backup = running.backups.take_backup().await.unwrap();
 
-    running.access.update_employee(1, None, None, None, Some(Some(pin("2222")))).await.unwrap();
-    running.access.create_employee("Ana".into(), Role::Receptionist, None).await.unwrap();
+    running.access.update_employee(1, Changes { pin: Some(Some(pin("2222"))), ..Default::default() }, None).await.unwrap();
+    running.access.create_employee("Ana".into(), Role::Receptionist, None, None).await.unwrap();
     running.access.save_settings(false, None).await.unwrap();
     let newer_code = running.access.new_recovery_code().await.unwrap();
     running.backups.save_settings(world.folder(), Some(90)).await.unwrap();
@@ -505,4 +506,29 @@ async fn employees_pins_and_the_recovery_code_come_back_with_the_backup() {
     assert!(running.access.recover(newer_code, 1, pin("9999")).await.is_err());
     running.access.recover(first.recovery_code.unwrap(), 1, pin("9999")).await.unwrap();
     assert_eq!(running.backups.status().await.unwrap().keep_days, 90, "the backup settings stay");
+}
+
+// --- pin-free-mode 1.1 ---
+
+#[tokio::test]
+async fn the_pin_free_mode_comes_back_with_the_backup() {
+    let world = World::new();
+    let running = world.start_configured().await;
+    let marcelo = Some(Pin::parse("1111").unwrap());
+    running.access.create_employee("Marcelo".into(), Role::Manager, marcelo, None).await.unwrap();
+    let set = async |on: bool, minutes: u32| {
+        let save = move |conn: &mut Connection| {
+            settings::set_pin_free(conn, on)?;
+            settings::set_hide_after_minutes(conn, minutes)
+        };
+        running.db.call(save).await.unwrap();
+    };
+    set(true, 10).await;
+    let backup = running.backups.take_backup().await.unwrap();
+    set(false, 20).await;
+    running.backups.restore(&backup.name).await.unwrap();
+    world.wait_for_restart(1).await;
+
+    let data = world.start().await.access.data().await.unwrap();
+    assert_eq!((data.pin_free, data.hide_after_minutes), (true, 10));
 }

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
-import { errorText, type Api } from './api'
-import type { EventClient } from './events'
+import { useAccess } from './access'
+import { Cancelled, errorText, type Api } from './api'
+import { RESTORING, type EventClient } from './events'
 
 /** Shapes of `/api/backups` (see backend/src/backup/status.rs). */
 export type BackupKind = 'regular' | 'before_restore'
@@ -36,7 +37,6 @@ export interface BackupStatus {
 }
 
 const STATUS_CHANGED = 'backups.status_changed'
-const RESTORING = 'backups.restoring'
 
 export interface BackupStatusValue {
   /** `undefined` until the first load. */
@@ -130,18 +130,30 @@ export const newestWithData = (backups: BackupInfo[]) =>
 export function useRestore() {
   const { api } = useConnection()
   const { setRestoring } = useBackupStatus()
+  const { data, approve } = useAccess()
   /** Why the last one was refused. */
   const [error, setError] = useState<string>()
 
   /** `before` runs first, and its failure also counts as one of the restore. */
   async function restore(name: string, before?: () => Promise<void>) {
     setError(undefined)
-    setRestoring(true)
+    // In the PIN-free mode the pad comes first, so it waits for the answer.
+    setRestoring(!data?.pinFree)
     try {
       await before?.()
-      await api.send('POST', `/api/backups/${encodeURIComponent(name)}/restore`)
-      // Stays on "Restaurando…" until the app restarts.
+      await approve(async (pin) => {
+        try {
+          await api.send('POST', `/api/backups/${encodeURIComponent(name)}/restore`, undefined, pin)
+          // Stays on "Restaurando…" until the app restarts.
+          setRestoring(true)
+        } catch (err) {
+          setRestoring(false)
+          throw err
+        }
+      })
     } catch (err) {
+      // Also when the restore began: then nothing is left to ask.
+      if (err instanceof Cancelled) return
       setRestoring(false)
       setError(errorText(err))
     }

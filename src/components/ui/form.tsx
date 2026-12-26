@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { ApiError, errorMessage } from '@/lib/api'
+import { ApiError, Cancelled, errorMessage } from '@/lib/api'
 import { es } from '@/strings/es'
 import { cn } from '@/lib/utils'
 
@@ -59,6 +59,8 @@ export function useForm<Field extends string>() {
     try {
       await request()
     } catch (err) {
+      // Only gives the focus back to the button.
+      if (err instanceof Cancelled) return refuse({})
       const code = err instanceof ApiError ? err.code : 'unknown'
       refuse({ [fieldOf(code) ?? 'form']: errorMessage(code) } as FormErrors<Field>)
     } finally {
@@ -191,7 +193,9 @@ export function SwitchField({
     <div data-invalid={!!error}>
       <label
         className={cn(
-          'flex min-h-10 w-fit items-center gap-3 font-semibold',
+          // `relative` holds the switch's hidden checkbox, which would
+          // otherwise make the page taller than a short window.
+          'relative flex min-h-10 w-fit items-center gap-3 font-semibold',
           disabled && 'text-muted-foreground',
         )}
       >

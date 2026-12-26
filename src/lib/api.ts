@@ -13,6 +13,10 @@ export class ApiError extends Error {
   }
 }
 
+/** The PIN pad of an action was left. Nothing was done, and there is nothing to
+ *  say about it. */
+export class Cancelled extends Error {}
+
 /** Spanish text for an error code; a generic text for unknown codes. */
 export function errorMessage(code: string): string {
   return es.errors[code] ?? es.genericError
@@ -26,10 +30,17 @@ export function errorText(err: unknown): string {
 /** The current user and manager access, as headers (backend/src/api/auth.rs). */
 const ACCESS_HEADERS = { session: 'X-Session', manage: 'X-Manage' } as const
 export type AccessKind = keyof typeof ACCESS_HEADERS
+/** A manager's PIN, for the request that carries it and no other. */
+const MANAGER_PIN_HEADER = 'X-Manager-Pin'
 
 export interface Api {
   get<T>(path: string): Promise<T>
-  send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T>
+  send<T>(
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+    managerPin?: string,
+  ): Promise<T>
   /** What later requests carry. The `api` object stays the same, so a new user
    *  doesn't make every view load its data again. */
   setAccess(kind: AccessKind, token: string | undefined): void
@@ -46,9 +57,15 @@ export function createApi(
   const access = new Map<AccessKind, string>()
   const lockedListeners = new Set<() => void>()
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    managerPin?: string,
+  ): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
     for (const [kind, value] of access) headers[ACCESS_HEADERS[kind]] = value
+    if (managerPin !== undefined) headers[MANAGER_PIN_HEADER] = managerPin
     if (body !== undefined) headers['Content-Type'] = 'application/json'
 
     let response: Response
@@ -79,7 +96,7 @@ export function createApi(
 
   return {
     get: (path) => request('GET', path),
-    send: (method, path, body) => request(method, path, body),
+    send: (method, path, body, managerPin) => request(method, path, body, managerPin),
     setAccess: (kind, value) => {
       if (value === undefined) access.delete(kind)
       else access.set(kind, value)

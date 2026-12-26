@@ -10,6 +10,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use super::AppState;
 use super::error::ApiError;
+use crate::secrets::Pin;
 
 /// Origin of the app window on Linux (and macOS).
 pub const LINUX_APP_ORIGIN: &str = "tauri://localhost";
@@ -26,6 +27,8 @@ pub const EVENTS_PATH: &str = "/api/events";
 pub const SESSION_HEADER: HeaderName = HeaderName::from_static("x-session");
 /// Carries the manager access token.
 pub const MANAGE_HEADER: HeaderName = HeaderName::from_static("x-manage");
+/// Carries a manager's PIN for one action, in the PIN-free mode.
+pub const MANAGER_PIN_HEADER: HeaderName = HeaderName::from_static("x-manager-pin");
 
 /// The browser origins allowed to call the API.
 pub fn allowed_origins(include_dev: bool) -> Vec<&'static str> {
@@ -95,6 +98,21 @@ pub fn access_token<'a>(headers: &'a HeaderMap, header: &HeaderName) -> Option<&
     headers.get(header)?.to_str().ok()
 }
 
+/// The PIN in [`MANAGER_PIN_HEADER`]. The error doesn't quote a malformed one:
+/// it could be a real PIN with a typo.
+pub fn manager_pin(headers: &HeaderMap) -> Result<Option<Pin>, ApiError> {
+    headers
+        .get(MANAGER_PIN_HEADER)
+        .map(|value| {
+            value
+                .to_str()
+                .ok()
+                .and_then(Pin::parse)
+                .ok_or_else(|| ApiError::BadRequest("X-Manager-Pin must have 4 digits".into()))
+        })
+        .transpose()
+}
+
 /// Rejects requests without the current manager access, before their body is
 /// read. Every management route has it.
 pub async fn require_manager(
@@ -122,7 +140,13 @@ pub fn cors_layer(origins: &[&'static str]) -> CorsLayer {
             Method::PATCH,
             Method::DELETE,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, SESSION_HEADER, MANAGE_HEADER])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            SESSION_HEADER,
+            MANAGE_HEADER,
+            MANAGER_PIN_HEADER,
+        ])
 }
 
 #[cfg(test)]
@@ -136,6 +160,23 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(a.len(), 43, "32 bytes in unpadded base64");
         assert!(a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    }
+
+    #[test]
+    fn a_managers_pin_is_4_digits_or_a_bad_request_that_does_not_quote_it() {
+        let read = |value: &[u8]| {
+            let mut headers = HeaderMap::new();
+            headers.insert(MANAGER_PIN_HEADER, HeaderValue::from_bytes(value).unwrap());
+            manager_pin(&headers)
+        };
+        assert_eq!(manager_pin(&HeaderMap::new()).unwrap(), None);
+        assert_eq!(read(b"0042").unwrap(), Pin::parse("0042"));
+        for wrong in [&b"123"[..], b"12345", b"12a4", b"", "12\u{e9}".as_bytes()] {
+            let err = read(wrong).unwrap_err();
+            assert_eq!(err.code(), "bad_request");
+            let shown = String::from_utf8_lossy(wrong);
+            assert!(wrong.is_empty() || !format!("{err:?}").contains(&*shown), "{err:?}");
+        }
     }
 
     #[test]

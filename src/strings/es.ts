@@ -156,12 +156,16 @@ export const es = {
     pinsDiffer: 'Los PIN no coinciden. Empiece de nuevo.',
     managerPin: 'PIN de encargado',
     managerPinHint: 'Administrar necesita el PIN de un encargado.',
+    actionPinHint: 'Esta acción necesita el PIN de un encargado.',
     lockedHint: 'Administrar se bloqueó por falta de uso. Todo sigue como lo dejó.',
     typed: (n: number) => `${n} de 4 dígitos`,
     checking: 'Comprobando…',
     deleteDigit: 'Borrar',
     pinRight: 'PIN correcto',
     openingManage: 'Abriendo Administrar…',
+
+    hiddenTitle: 'Pantalla oculta',
+    hiddenHint: 'Toque cualquier tecla o haga clic para seguir donde estaba.',
 
     forgotPin: 'Olvidé mi PIN',
     recoverTitle: 'Recuperar el acceso',
@@ -173,6 +177,8 @@ export const es = {
     manager: 'Encargado',
     managerMissing: 'Elija al encargado que tendrá el PIN nuevo.',
     recoverSubmit: 'Cambiar PIN y entrar',
+    recoverForAction: 'Cambiar PIN',
+    recoveredForAction: 'PIN cambiado. Ingrese el PIN nuevo para terminar.',
 
     codeTitle: 'Anote el código de recuperación',
     codeText:
@@ -220,8 +226,49 @@ export const es = {
     idleLock: 'Bloquear cuando nadie la usa',
     idleLockHint: 'Vuelve a preguntar quién está atendiendo. No se pierde nada de lo que esté en pantalla.',
     idleMinutes: 'Minutos sin uso',
+    minutesRange: 'Un número entero de 1 a 60.',
     idleMinutesInvalid: 'Escriba un número entero de 1 a 60.',
     saved: 'Ajustes guardados',
+
+    pinFree: {
+      title: 'Modo sin PIN',
+      isOff:
+        'Con este modo, Administrar se abre sin PIN. Úselo solo si confía en todas las personas que atienden.',
+      isOn: 'La aplicación se usa sin PIN. Solo algunos cambios, como restaurar una copia, piden el de un encargado. Cuando nadie la usa, la pantalla se oculta, y cualquier tecla o clic la muestra de nuevo.',
+      on: 'Activado',
+      turnOn: 'Usar sin PIN',
+      turnOff: 'Volver a pedir PIN',
+      turnedOn: 'Modo sin PIN activado',
+      turnedOff: 'Modo sin PIN desactivado',
+      minutes: 'Minutos para ocultar la pantalla',
+      pinSettings: 'Para usar estos ajustes, primero vuelva a pedir PIN en «Modo sin PIN».',
+
+      onTitle: '¿Usar la aplicación sin PIN?',
+      onAnyone: 'Cualquier persona frente a esta laptop podrá:',
+      onAnyoneList: [
+        'Cambiar el menú, los precios y el nombre del restaurante',
+        'Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres',
+      ],
+      onStillNeeded: 'Seguirán necesitando el PIN de un encargado:',
+      onStillNeededList: [
+        'Poner, cambiar o quitar un PIN',
+        'Agregar o quitar encargados',
+        'Generar un código de recuperación nuevo',
+        'Restaurar una copia de seguridad',
+        'Cambiar la carpeta o los días de las copias',
+        'Desactivar este modo',
+      ],
+      onHides: (minutes: number) =>
+        `Después de ${minutes === 1 ? '1 minuto' : `${minutes} minutos`} sin uso, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.`,
+      onPinLogin: 'También se apagará «Pedir PIN para usar la aplicación».',
+
+      offTitle: '¿Volver a pedir PIN?',
+      offManage:
+        'Administrar pedirá el PIN de un encargado cada vez que se abra, y se bloqueará después de 5 minutos sin uso. La pantalla ya no se ocultará.',
+      offNames:
+        'Para elegir quién está atendiendo seguirá sin hacer falta un PIN. Si también lo quiere ahí, active después «Pedir PIN para usar la aplicación».',
+    },
+
     codeTitle: 'Código de recuperación',
     codeText:
       'Sirve para entrar a Administrar si ningún encargado recuerda su PIN. Si perdió el papel, genere uno nuevo.',
@@ -369,7 +416,7 @@ export const es = {
     dialogReplace: (when: string) =>
       `Los datos actuales se reemplazarán por los de esa copia. Lo registrado después del ${when} ya no estará en la aplicación.`,
     dialogAccess:
-      'También volverán los empleados, los PIN y el código de recuperación que había en esa fecha.',
+      'También volverán los empleados, los PIN, los ajustes de PIN y el código de recuperación que había en esa fecha.',
     dialogSafety:
       'Primero se guardará una copia de los datos actuales, marcada «Antes de restaurar». Con ella puede deshacer este cambio.',
     dialogNoData:

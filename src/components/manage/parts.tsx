@@ -1,11 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { es } from '@/strings/es'
+import { cn } from '@/lib/utils'
 
-/** After a name: *Oculto*, *Inactivo*. */
-export function Tag({ children }: { children: ReactNode }) {
+/** After a name: *Oculto*, *Inactivo*. In amber, something to be aware of. */
+export function Tag({ warning = false, children }: { warning?: boolean; children: ReactNode }) {
   return (
-    <span className="ml-2 inline-block rounded-sm bg-secondary px-2 py-0.5 text-sm font-semibold text-secondary-foreground">
+    <span
+      className={cn(
+        'ml-2 inline-block rounded-sm px-2 py-0.5 text-sm font-semibold',
+        warning ? 'bg-warning-soft text-warning-text' : 'bg-secondary text-secondary-foreground',
+      )}
+    >
       {children}
     </span>
   )

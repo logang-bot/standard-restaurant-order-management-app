@@ -1,9 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '@/strings/es'
-import { BEFORE_RESTORE, DEC_18, FakeBackend, backupStatus, json } from '@/test/fakeBackend'
+import {
+  BEFORE_RESTORE, DEC_18, FakeBackend, MANAGER_PIN, backupStatus, json,
+} from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
-import { button, click, enterPin, openManage, renderApp, settle } from '@/test/renderApp'
+import {
+  button, click, enterPin, front, inFront, openManage, press, renderApp, settle,
+} from '@/test/renderApp'
 
 const pickFolder = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: pickFolder }))
@@ -276,7 +280,7 @@ describe('restore dialog', () => {
     const dialog = await openDialog()
     expect(dialog).toHaveTextContent('18 dic, 14:30')
     expect(dialog).toHaveTextContent('se reemplazarán')
-    expect(dialog).toHaveTextContent('los empleados, los PIN y el código de recuperación')
+    expect(dialog).toHaveTextContent('los empleados, los PIN, los ajustes de PIN y el código de recuperación')
     expect(dialog).toHaveTextContent('Antes de restaurar')
     expect(dialog).toHaveTextContent('se reiniciará')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
@@ -405,5 +409,137 @@ describe('restored-data notice', () => {
       expect(screen.queryByRole('region', { name: 'Datos restaurados' })).not.toBeInTheDocument(),
     )
     expect(backend.writes.map((c) => c.path)).toEqual([path])
+  })
+})
+
+describe('in the PIN-free mode', () => {
+  const SETTINGS = '/api/backups/settings'
+  const RESTORE = `/api/backups/${DEC_18.name}/restore`
+  const dialogs = () => screen.queryAllByRole('dialog', { hidden: true })
+  const padShown = () =>
+    dialogs().some((dialog) => dialog.textContent.includes('Esta acción necesita el PIN de un encargado.'))
+  const restoring = () => screen.queryByText('Restaurando…')
+  const cancelPad = async () => {
+    fireEvent.click(inFront().getByRole('button', { name: 'Cancelar' }))
+    await settle()
+  }
+  const days = () => screen.getByLabelText('Días que se guardan')
+
+  beforeEach(() => {
+    backend.access = { ...backend.access, pinFree: true }
+  })
+
+  async function change(label: string, value: string) {
+    await renderScreen()
+    click('Cambiar')
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    click('Guardar')
+    await settle()
+  }
+
+  it('fewer days need the confirmation and then the PIN', async () => {
+    backend.protect('PUT', SETTINGS, () => json(200, backupStatus({ keepDays: 10 })))
+    await change('Días que se guardan', '10')
+    expect(padShown()).toBe(false)
+    expect(front()).toHaveTextContent('más de 10 días')
+    fireEvent.click(inFront().getByRole('button', { name: 'Guardar' }))
+    await settle()
+    expect(dialogs()).toHaveLength(1)
+    expect(padShown()).toBe(true)
+    await press(MANAGER_PIN)
+    expect(dialogs()).toHaveLength(0)
+    expect(screen.getByText('Cambios guardados')).toBeInTheDocument()
+    expect(screen.getByText('10 días')).toBeInTheDocument()
+  })
+
+  it('a folder refused after the PIN is shown at the folder', async () => {
+    backend.protect('PUT', SETTINGS, () => json(400, { error: { code: 'backup_folder_invalid' } }))
+    await change('Carpeta', '/no/existe')
+    await press(MANAGER_PIN)
+    expect(dialogs()).toHaveLength(0)
+    expect(screen.getByLabelText('Carpeta')).toHaveAccessibleDescription(es.errors.backup_folder_invalid!)
+    expect(screen.getByLabelText('Carpeta')).toHaveValue('/no/existe')
+  })
+
+  it('cancelling the PIN keeps the fields as typed', async () => {
+    backend.protect('PUT', SETTINGS, () => json(200, backend.status))
+    await change('Días que se guardan', '90')
+    await cancelPad()
+    expect(dialogs()).toHaveLength(0)
+    expect(days()).toHaveValue(90)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(button('Guardar')).toBeEnabled()
+    expect(backend.writes).toHaveLength(1)
+  })
+
+  /** Confirms restoring the backup of 18 December. */
+  async function confirmRestore() {
+    await renderScreen()
+    click('Restaurar la copia del 18 dic, 14:30')
+    fireEvent.click(inFront().getByRole('button', { name: 'Restaurar' }))
+    await settle()
+  }
+  /** Accepts the restore as the backend does: the event comes first. */
+  const accept = () => {
+    act(() => FakeSocket.latest().receive({ seq: 1, type: 'backups.restoring' }))
+    return json(202, {})
+  }
+
+  it('Restaurando… comes after the PIN, without the pad, which does not come back', async () => {
+    backend.protect('POST', RESTORE, accept)
+    await confirmRestore()
+    expect(padShown()).toBe(true)
+    expect(restoring()).not.toBeInTheDocument()
+    await press('0000')
+    expect(padShown()).toBe(true)
+    expect(restoring()).not.toBeInTheDocument()
+
+    // With its animation, which ends after the backend is gone.
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    await press(MANAGER_PIN)
+    expect(restoring()).toBeInTheDocument()
+    expect(padShown()).toBe(false)
+
+    vi.useFakeTimers()
+    act(() => FakeSocket.latest().drop())
+    act(() => vi.advanceTimersByTime(1500))
+    act(() => FakeSocket.latest().open())
+    vi.useRealTimers()
+    await waitFor(() => expect(restoring()).not.toBeInTheDocument())
+    expect(dialogs()).toHaveLength(0)
+  })
+
+  it('Restaurando… also comes when only the answer arrives', async () => {
+    backend.protect('POST', RESTORE, () => json(202, {}))
+    await confirmRestore()
+    await press(MANAGER_PIN)
+    expect(restoring()).toBeInTheDocument()
+  })
+
+  it('a backup refused after the PIN is explained on the screen', async () => {
+    backend.protect('POST', RESTORE, () => json(422, { error: { code: 'backup_invalid' } }))
+    await confirmRestore()
+    await press(MANAGER_PIN)
+    expect(screen.getByText(es.errors.backup_invalid!)).toBeInTheDocument()
+    expect(restoring()).not.toBeInTheDocument()
+    expect(dialogs()).toHaveLength(0)
+  })
+
+  it.each([true, false])('cancelling the PIN restores nothing (this window knows: %s)', async (known) => {
+    backend.protect('POST', RESTORE, accept)
+    if (!known) backend.access.pinFree = false
+    await renderScreen()
+    // Another window has just turned the mode on.
+    backend.access = { ...backend.access, pinFree: true }
+    click('Restaurar la copia del 18 dic, 14:30')
+    fireEvent.click(inFront().getByRole('button', { name: 'Restaurar' }))
+    await settle()
+    expect(padShown()).toBe(true)
+    expect(restoring()).not.toBeInTheDocument()
+    await cancelPad()
+    expect(dialogs()).toHaveLength(0)
+    expect(restoring()).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(backend.writes).toHaveLength(1)
   })
 })

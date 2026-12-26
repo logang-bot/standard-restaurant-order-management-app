@@ -62,27 +62,43 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
   - **It also locks after 5 minutes without use (decided 2026-12-25),** with PIN login on or off. The PIN pad covers it, and what was half-typed is still there after the PIN. There is no lock, and no PIN is asked for, until the first manager exists.
 
 ### 3.1 PIN-free mode
-*(Proposed 2026-12-25, to confirm when `pin-free-mode` is proposed.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance.
+*(Proposed 2026-12-25, decided 2026-12-26 in `pin-free-mode`.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance. It is part of the restaurant's data, so restoring a backup brings back the mode it had.
 
 **While it is on**
-- Manage opens without a PIN and doesn't lock after 5 minutes. Anyone can change the menu, prices, employee names, backup settings and the other settings.
+- Manage opens without a PIN and doesn't lock after 5 minutes. Anyone can change the menu, prices, the restaurant's name, employee names and the settings, create a receptionist without a PIN, deactivate or reactivate a receptionist, and take a backup.
 - *(Builder call)* The app still asks who is working, without a PIN, so orders and status changes keep a name.
-- **Idle:** after N minutes without use, the content of the screen is hidden. Any key or click shows it again as it was, with the same current user. *(Builder call)* That first key or click does nothing else. This only hides the screen, it doesn't protect it.
-- *(Builder call)* "Require PIN to use the app" can't be on at the same time.
+- **Idle:** after N minutes without use (1 to 60, 5 by default, changed without a PIN), the whole screen is hidden. Any key or click shows it again as it was, with the same current user. *(Builder call)* That first key or click does nothing else. This only hides the screen, it doesn't protect it.
+- *(Builder call)* "Require PIN to use the app" can't be on at the same time. Turning this mode on turns it off, and it doesn't come back by itself.
 
-**What still needs a manager PIN.** Otherwise anyone could give themselves a manager's PIN, and the mode would no longer be the managers' to control:
+**What still needs a manager PIN,** each time. Otherwise anyone could give themselves a manager's PIN, and the mode would no longer be the managers' to control:
 - Setting, changing or removing anyone's PIN, receptionists included.
-- Creating a manager, making someone a manager, or deactivating or demoting one.
+- Creating a manager, making someone a manager, or demoting, deactivating or reactivating one. *(A reactivated manager's old PIN works again.)*
 - Generating a new recovery code.
-- Turning this mode or "Require PIN to use the app" on or off.
+- Changing the backup folder or the days to keep. *(Otherwise someone could lose the older backups, or send new ones where nobody looks.)*
 - *(Builder call)* Restoring a backup, because it replaces every PIN with the ones from that date.
+- Turning this mode on or off.
 
-**Turning it on or off** is done in Manage → Settings. Both ways, a dialog first explains clearly what will change, and then asks for a manager PIN. Draft of the text for turning it on:
+Each PIN is for one action: the next one asks again. *Olvidé mi PIN* is in that same pad.
+
+**Turning it on or off** is done in Manage → Settings. Both ways, a dialog first explains what will change, and then asks for a manager PIN. The text for turning it on:
 
 > **¿Usar la aplicación sin PIN?**
-> Cualquier persona frente a esta laptop podrá cambiar el menú, los precios, los nombres de los empleados y los ajustes.
-> Cuando nadie la use, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.
-> Los PIN, los encargados y restaurar copias de seguridad seguirán necesitando el PIN de un encargado, igual que desactivar este modo.
+>
+> **Cualquier persona frente a esta laptop podrá:**
+> - Cambiar el menú, los precios y el nombre del restaurante
+> - Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres
+>
+> **Seguirán necesitando el PIN de un encargado:**
+> - Poner, cambiar o quitar un PIN
+> - Agregar o quitar encargados
+> - Generar un código de recuperación nuevo
+> - Restaurar una copia de seguridad
+> - Cambiar la carpeta o los días de las copias
+> - Desactivar este modo
+>
+> Después de 5 minutos sin uso, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo. Esto no protege la aplicación.
+
+**Without an active manager** the mode has no effect, even if it was saved as on. The first-time setup and the repair for a lost PIN therefore work as usual.
 
 ## 4. Domain entities
 
@@ -167,7 +183,7 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off) and the minutes until it hides the screen (default 5, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 

@@ -123,7 +123,7 @@ In the installed app on Windows:
 On the development laptop (Linux):
 
 - [ ] Open *Administrar*, suspend the laptop for more than 5 minutes and wake it: the pad is there before anything can be used.
-- [ ] In a fresh build of the desktop app, change a price and save it. The packaged window was only used to choose a name and open *Administrar*; saving was checked in the same web engine through the development server.
+- [x] In a fresh build of the desktop app, change a price and save it. Passed on 2026-12-26, while checking `pin-free-mode`.
 - [ ] Click the name in the header: the list reads well. Its small text went from 14 to 16px after the last screenshots.
 
 ## 9. First-time setup on Windows
@@ -155,6 +155,27 @@ Not tried anywhere:
 - [ ] At 125% scale on a 1366×768 screen, choose a folder with older backups after *Empezar de cero*: *Restaurar esa copia* and *Continuar sin restaurar* can be reached by scrolling. In an 800×600 window they start below the edge.
 - [ ] With Narrator, each step says its title or first field when it appears, and errors are read out.
 
+## 10. Mode without PINs on Windows
+
+*`pin-free-mode`. It passed on Linux on 2026-12-26, in the packaged app. Windows uses another web engine, and sleep wasn't tried on either.*
+
+In the installed app, *Administrar* → *Ajustes*:
+
+- [ ] *Usar sin PIN* → *Usar sin PIN*, and the PIN of an *Encargado*: it says *Modo sin PIN activado*. *Volver a pedidos* and *Administrar* again: it opens without a PIN.
+- [ ] Set *Minutos para ocultar la pantalla* to 1 and click the *Guardar* below it. *Productos* → *Editar* on an item, change the price, and leave the pointer still on *Guardar cambios*. After a minute the whole window says *Pantalla oculta*, with nothing of the form in view.
+- [ ] Click without moving the pointer: the form is back with the new price, and it hasn't been saved. A second click saves it.
+- [ ] Again with the cursor in *Precio*, and press a number: the screen is back, the number wasn't typed, and the next one is.
+- [ ] Again, and press Esc: the form is still open.
+- [ ] Turn the mouse wheel instead: the screen is back. Moving the mouse alone doesn't bring it back.
+- [ ] *Empleados* → *Editar*, type a new PIN twice and click *Guardar cambios*: the pad appears above the form, with *Esta acción necesita el PIN de un encargado*. *Cancelar*: the form is still there, as it was.
+- [ ] Put the PC to sleep for more than a minute with a form open: on waking, the first click or key does nothing in the form.
+- [ ] *Copias de seguridad* → *Restaurar* on a copy: the pad comes first, then *Restaurando…*, and the app restarts by itself. The mode is on or off as it was in that copy.
+- [ ] *Ajustes* → *Volver a pedir PIN*, and the PIN: *Administrar* stays open, and asks for a PIN the next time.
+
+On the development laptop (Linux):
+
+- [ ] With the mode on, suspend the laptop for more than the minutes chosen and wake it: the first click or key only shows the screen.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
@@ -176,6 +197,10 @@ Found while finishing `employees-and-access` (2026-12-25):
 Found while finishing `first-time-setup` (2026-12-26):
 
 - [ ] Optional: run `/code-review` and `/design-audit` on the setup. Neither has been done.
+
+Found while testing `pin-free-mode` (2026-12-26). It was there before:
+
+- [ ] **Closing any dialog loses the keyboard's place.** After *Cancelar* or Esc, Tab starts again from the top of the window instead of from the button that opened the dialog. Seen on Linux in the packaged app, for example with *Nueva categoría*. Radix gives the focus back only to its own `DialogTrigger`, which the app doesn't use. Fixing it in `src/components/ui/dialog.tsx` would cover every dialog.
 
 ## For later changes
 

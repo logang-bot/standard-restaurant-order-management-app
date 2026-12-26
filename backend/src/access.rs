@@ -4,12 +4,16 @@
 //! Administrar. There is one current user and one manager access at a time; a
 //! new one replaces the last. Roles are read from the database on every use,
 //! so deactivating someone takes effect at once.
+//!
+//! In the PIN-free mode anyone may manage, and what would let them take
+//! control needs a manager's PIN in the same request.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+use serde::{Deserialize, Deserializer};
 use subtle::ConstantTimeEq;
 
 use crate::api::auth::generate_token;
@@ -66,16 +70,26 @@ struct CurrentUser {
     employee: i64,
 }
 
-struct Manager {
+#[derive(Clone, Copy)]
+enum OpenedBy {
+    /// A manager's PIN. Lasts while they are an active manager.
+    Manager(i64),
+    /// Nobody: there was no manager yet.
+    Setup,
+    /// Nobody, in the PIN-free mode. Worth nothing once it is off, so one
+    /// given while another window turns it off opens nothing.
+    PinFree,
+}
+
+struct ManageAccess {
     token: String,
-    /// Whose PIN opened it. `None` when there was no manager yet.
-    employee: Option<i64>,
+    opened_by: OpenedBy,
 }
 
 #[derive(Default)]
 struct Sessions {
     user: Option<CurrentUser>,
-    manager: Option<Manager>,
+    manage: Option<ManageAccess>,
 }
 
 struct Inner {
@@ -100,12 +114,35 @@ pub struct SignedIn {
     pub pin_created: bool,
 }
 
+/// What to change in an employee; what is left out stays as it is.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Changes {
+    pub name: Option<String>,
+    pub role: Option<Role>,
+    pub active: Option<bool>,
+    /// `null` removes it.
+    #[serde(default, deserialize_with = "present")]
+    pub pin: Option<Option<Pin>>,
+}
+
+fn present<'de, D: Deserializer<'de>>(input: D) -> std::result::Result<Option<Option<Pin>>, D::Error> {
+    Option::deserialize(input).map(Some)
+}
+
 /// The result of creating an employee.
 pub struct Created {
     pub id: i64,
     pub data: AccessData,
     /// Only for the first manager.
     pub recovery_code: Option<RecoveryCode>,
+}
+
+/// The result of saving the PIN-free mode.
+pub struct PinFreeSaved {
+    pub data: AccessData,
+    /// The new manager access, when the mode was turned off.
+    pub token: Option<String>,
 }
 
 /// The result of using the recovery code.
@@ -192,13 +229,52 @@ impl Access {
     }
 
     /// Opens Administrar with any active manager's PIN, or without one while
-    /// there is no manager. Returns the token to manage with.
+    /// there is no manager or in the PIN-free mode. Returns the token to
+    /// manage with.
     pub async fn open_manage(&self, pin: Option<Pin>) -> Result<String> {
-        let managers = self.inner.db.call(|conn| employees::manager_hashes(conn)).await?;
-        if managers.is_empty() {
-            return Ok(self.start_managing(None));
+        let (pin_free, managers) = self.managers().await?;
+        let opened_by = match pin {
+            _ if managers.is_empty() => OpenedBy::Setup,
+            Some(pin) => OpenedBy::Manager(self.check_manager(managers, pin).await?),
+            None if pin_free => OpenedBy::PinFree,
+            None => return Err(AccessError::PinRequired),
+        };
+        Ok(self.start_managing(opened_by))
+    }
+
+    /// Allows one action that needs a manager's PIN in the PIN-free mode. The
+    /// PIN is entered for each one, and nothing remembers it. While the mode
+    /// isn't in effect every action is allowed: having manager access is
+    /// checked elsewhere.
+    pub async fn approve(&self, pin: Option<Pin>) -> Result<()> {
+        let (pin_free, managers) = self.managers().await?;
+        if pin_free {
+            self.check_manager(managers, pin.ok_or(AccessError::PinRequired)?).await?;
         }
-        let pin = pin.ok_or(AccessError::PinRequired)?;
+        Ok(())
+    }
+
+    /// Checks the PIN sent with a change, before knowing whether the change
+    /// needs one: hashing must not hold the database lock. Only looked at
+    /// while the PIN-free mode is in effect.
+    async fn approved(&self, pin: Option<Pin>) -> Result<bool> {
+        let (pin_free, managers) = self.managers().await?;
+        match pin {
+            Some(pin) if pin_free => self.check_manager(managers, pin).await.map(|_| true),
+            _ => Ok(false),
+        }
+    }
+
+    /// Whether the PIN-free mode is in effect, and every active manager's ID
+    /// and PIN hash.
+    async fn managers(&self) -> Result<(bool, Vec<(i64, String)>)> {
+        let query = |conn: &mut Connection| Ok((employees::pin_free(conn)?, employees::manager_hashes(conn)?));
+        Ok(self.inner.db.call(query).await?)
+    }
+
+    /// Whose PIN it is, of `managers`. Wrong ones count for all its callers
+    /// together.
+    async fn check_manager(&self, managers: Vec<(i64, String)>, pin: Pin) -> Result<i64> {
         let manager = self
             .attempt(Door::Manage, async {
                 on_blocking_thread(move || {
@@ -207,47 +283,57 @@ impl Access {
                 .await
             })
             .await?;
-        match manager {
-            Some((id, _)) => Ok(self.start_managing(Some(id))),
-            None => Err(AccessError::PinWrong),
-        }
+        manager.map(|(id, _)| id).ok_or(AccessError::PinWrong)
     }
 
     /// Ends manager access, if `token` is the current one.
     pub fn close_manage(&self, token: &str) {
         let mut sessions = self.sessions();
-        if sessions.manager.as_ref().is_some_and(|manager| same(token, &manager.token)) {
-            sessions.manager = None;
+        if sessions.manage.as_ref().is_some_and(|access| same(token, &access.token)) {
+            sessions.manage = None;
         }
     }
 
     /// Fails with [`AccessError::ManageLocked`] unless `token` is the current
-    /// manager access. Returns whose PIN opened it.
+    /// manager access, or the PIN-free mode is in effect. Returns whose PIN
+    /// opened it.
     pub async fn require_manager(&self, token: Option<&str>) -> Result<Option<i64>> {
-        let opened_by = {
-            let sessions = self.sessions();
-            match (token, &sessions.manager) {
-                (Some(token), Some(manager)) if same(token, &manager.token) => manager.employee,
-                _ => return Err(AccessError::ManageLocked),
-            }
+        let opened_by = match (token, &self.sessions().manage) {
+            (Some(token), Some(access)) if same(token, &access.token) => Some(access.opened_by),
+            _ => None,
         };
-        if let Some(id) = opened_by
-            && !self.active(id).await?.is_some_and(|employee| employee.role == Role::Manager)
-        {
-            return Err(AccessError::ManageLocked);
+        match opened_by {
+            Some(OpenedBy::Setup) => return Ok(None),
+            Some(OpenedBy::Manager(id))
+                if self.active(id).await?.is_some_and(|employee| employee.role == Role::Manager) =>
+            {
+                return Ok(Some(id));
+            }
+            _ => {}
         }
-        Ok(opened_by)
+        if self.inner.db.call(|conn| employees::pin_free(conn)).await? {
+            Ok(None)
+        } else {
+            Err(AccessError::ManageLocked)
+        }
     }
 
     /// Who may dismiss the restored-data notice: a manager who is the current
-    /// user, whoever has manager access, or anyone while there is no manager.
+    /// user, whoever has manager access, or anyone while there is no manager
+    /// or in the PIN-free mode. Returns who it is, if known.
     pub async fn require_notice_reader(
         &self,
         session: Option<&str>,
         manage: Option<&str>,
     ) -> Result<Option<i64>> {
-        if let Some(token) = session
-            && let Some(user) = self.current_user(token).await?
+        let user = match session {
+            Some(token) => self.current_user(token).await?,
+            None => None,
+        };
+        if self.inner.db.call(|conn| employees::pin_free(conn)).await? {
+            return Ok(user.map(|user| user.id));
+        }
+        if let Some(user) = user
             && user.role == Role::Manager
         {
             return Ok(Some(user.id));
@@ -262,8 +348,17 @@ impl Access {
         }
     }
 
-    /// Creates an employee. The first manager comes with a recovery code.
-    pub async fn create_employee(&self, name: String, role: Role, pin: Option<Pin>) -> Result<Created> {
+    /// Creates an employee. The first manager comes with a recovery code. In
+    /// the PIN-free mode, a manager or a PIN needs `manager_pin`.
+    pub async fn create_employee(
+        &self,
+        name: String,
+        role: Role,
+        pin: Option<Pin>,
+        manager_pin: Option<Pin>,
+    ) -> Result<Created> {
+        let approved = self.approved(manager_pin).await?;
+        let needs_pin = role == Role::Manager || pin.is_some();
         let pin_hash = match pin {
             Some(pin) => Some(hashed(pin.as_str().to_owned()).await?),
             None => None,
@@ -278,7 +373,12 @@ impl Access {
         let ((id, code_saved), data) = self
             .write(move |tx| {
                 let had_manager = employees::has_manager(tx)?;
+                let pin_free = employees::pin_free(tx)?;
                 let id = employees::create(tx, NewEmployee { name, role, pin_hash })?;
+                // Last, so nobody enters a PIN for what can't be saved.
+                if pin_free && needs_pin && !approved {
+                    return Err(AccessError::PinRequired);
+                }
                 match code_hash {
                     Some(hash) if !had_manager => {
                         settings::set_recovery_code_hash(tx, &hash)?;
@@ -291,39 +391,90 @@ impl Access {
         Ok(Created { id, data, recovery_code: code.filter(|_| code_saved) })
     }
 
-    /// `pin`: `None` leaves it, `Some(None)` removes it.
+    /// Changes an employee. In the PIN-free mode, touching their PIN needs
+    /// `manager_pin`, and so does changing the role or the active state of
+    /// someone who is a manager before or after it.
     pub async fn update_employee(
         &self,
         id: i64,
-        name: Option<String>,
-        role: Option<Role>,
-        active: Option<bool>,
-        pin: Option<Option<Pin>>,
+        Changes { name, role, active, pin }: Changes,
+        manager_pin: Option<Pin>,
     ) -> Result<AccessData> {
+        let approved = self.approved(manager_pin).await?;
+        let touches_pin = pin.is_some();
         let pin_hash = match pin {
             Some(Some(pin)) => Some(Some(hashed(pin.as_str().to_owned()).await?)),
             Some(None) => Some(None),
             None => None,
         };
         let changes = EmployeeChanges { name, role, active, pin_hash };
-        let (_, data) = self.write(move |tx| Ok(employees::update(tx, id, changes)?)).await?;
+        let ((), data) = self
+            .write(move |tx| {
+                let pin_free = employees::pin_free(tx)?;
+                let before = employees::find(tx, id)?;
+                employees::update(tx, id, changes)?;
+                let after = employees::find(tx, id)?;
+                let manager = before.role == Role::Manager || after.role == Role::Manager;
+                let needs_pin =
+                    touches_pin || manager && (before.role, before.active) != (after.role, after.active);
+                // Last, so nobody enters a PIN for what can't be saved.
+                if pin_free && needs_pin && !approved {
+                    return Err(AccessError::PinRequired);
+                }
+                Ok(())
+            })
+            .await?;
         Ok(data)
     }
 
     pub async fn save_settings(&self, require_pin: bool, idle_lock_minutes: Option<u32>) -> Result<AccessData> {
-        let range = MIN_IDLE_LOCK_MINUTES..=MAX_IDLE_LOCK_MINUTES;
-        if idle_lock_minutes.is_some_and(|minutes| !range.contains(&minutes)) {
-            return Err(invalid(&format!(
-                "idleLockMinutes must be from {MIN_IDLE_LOCK_MINUTES} to {MAX_IDLE_LOCK_MINUTES}"
-            )));
+        if let Some(minutes) = idle_lock_minutes {
+            check_minutes("idleLockMinutes", minutes)?;
         }
         let ((), data) = self
             .write(move |tx| {
+                if require_pin && settings::pin_free(tx)? {
+                    return Err(invalid("PIN login can't be on in the PIN-free mode"));
+                }
                 settings::set_require_pin(tx, require_pin)?;
                 Ok(settings::set_idle_lock_minutes(tx, idle_lock_minutes)?)
             })
             .await?;
         Ok(data)
+    }
+
+    /// Turns the PIN-free mode on or off, which needs a manager's PIN, or
+    /// only changes its minutes, which doesn't. PIN login goes off with it.
+    pub async fn save_pin_free(&self, on: bool, hide_after_minutes: u32, pin: Option<Pin>) -> Result<PinFreeSaved> {
+        check_minutes("hideAfterMinutes", hide_after_minutes)?;
+        let (_, managers) = self.managers().await?;
+        let approved_by = match pin {
+            Some(pin) if !managers.is_empty() => Some(self.check_manager(managers, pin).await?),
+            _ => None,
+        };
+        let (changed, data) = self
+            .write(move |tx| {
+                let has_manager = employees::has_manager(tx)?;
+                if on && !has_manager {
+                    return Err(EmployeeError::FirstManagerNeeded.into());
+                }
+                let changed = on != settings::pin_free(tx)?;
+                if changed && has_manager && approved_by.is_none() {
+                    return Err(AccessError::PinRequired);
+                }
+                settings::set_pin_free(tx, on)?;
+                settings::set_hide_after_minutes(tx, hide_after_minutes)?;
+                if on {
+                    settings::set_require_pin(tx, false)?;
+                }
+                Ok(changed)
+            })
+            .await?;
+        // Ends every access from while the mode was on.
+        let token = approved_by
+            .filter(|_| changed && !on)
+            .map(|id| self.start_managing(OpenedBy::Manager(id)));
+        Ok(PinFreeSaved { data, token })
     }
 
     /// Replaces the recovery code.
@@ -371,12 +522,12 @@ impl Access {
             Ok(settings::set_recovery_code_hash(tx, &code_hash)?)
         })
         .await?;
-        Ok(Recovered { token: self.start_managing(Some(id)), recovery_code })
+        Ok(Recovered { token: self.start_managing(OpenedBy::Manager(id)), recovery_code })
     }
 
-    fn start_managing(&self, employee: Option<i64>) -> String {
+    fn start_managing(&self, opened_by: OpenedBy) -> String {
         let token = generate_token();
-        self.sessions().manager = Some(Manager { token: token.clone(), employee });
+        self.sessions().manage = Some(ManageAccess { token: token.clone(), opened_by });
         token
     }
 
@@ -435,6 +586,13 @@ impl Access {
     fn sessions(&self) -> MutexGuard<'_, Sessions> {
         self.inner.sessions.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+}
+
+fn check_minutes(field: &str, minutes: u32) -> Result<()> {
+    if (MIN_IDLE_LOCK_MINUTES..=MAX_IDLE_LOCK_MINUTES).contains(&minutes) {
+        return Ok(());
+    }
+    Err(invalid(&format!("{field} must be from {MIN_IDLE_LOCK_MINUTES} to {MAX_IDLE_LOCK_MINUTES}")))
 }
 
 fn invalid(message: &str) -> AccessError {

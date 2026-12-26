@@ -174,3 +174,25 @@ fn the_restaurant_name_round_trips() {
         assert_eq!(settings::restaurant_name(&conn).unwrap().as_deref(), Some(text));
     }
 }
+
+// --- pin-free-mode 1.1 ---
+
+#[test]
+fn the_pin_free_mode_is_off_with_5_minutes_by_default_and_round_trips() {
+    let (_tmp, conn) = open();
+    assert!(!settings::pin_free(&conn).unwrap());
+    assert_eq!(settings::hide_after_minutes(&conn).unwrap(), 5);
+
+    settings::set_pin_free(&conn, true).unwrap();
+    assert!(settings::pin_free(&conn).unwrap());
+    settings::set_pin_free(&conn, false).unwrap();
+    assert!(!settings::pin_free(&conn).unwrap());
+
+    // Out of range counts as not set; saving it is refused before this.
+    for (minutes, read) in [(0, 5), (1, 1), (60, 60), (61, 5)] {
+        settings::set_hide_after_minutes(&conn, minutes).unwrap();
+        assert_eq!(settings::hide_after_minutes(&conn).unwrap(), read, "{minutes}");
+    }
+    conn.execute("UPDATE settings SET value = 'diez' WHERE key = 'access.hide_after_minutes'", []).unwrap();
+    assert_eq!(settings::hide_after_minutes(&conn).unwrap(), 5);
+}

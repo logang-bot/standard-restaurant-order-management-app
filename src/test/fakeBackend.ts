@@ -101,6 +101,8 @@ export function sampleAccess(changes: Partial<AccessData> = {}): AccessData {
     hasManager: true,
     requirePin: false,
     idleLockMinutes: null,
+    pinFree: false,
+    hideAfterMinutes: 5,
     ...changes,
   }
 }
@@ -115,6 +117,8 @@ export const NOBODY: AccessData = {
   hasManager: false,
   requirePin: false,
   idleLockMinutes: null,
+  pinFree: false,
+  hideAfterMinutes: 5,
 }
 
 interface Call {
@@ -123,7 +127,8 @@ interface Call {
   body: unknown
 }
 
-type Answer = (body: unknown) => Response | Promise<Response>
+type Headers = Record<string, string>
+type Answer = (body: unknown, headers: Headers) => Response | Promise<Response>
 
 interface SignIn {
   employeeId: number
@@ -136,10 +141,12 @@ export class FakeBackend {
   status = backupStatus()
   menu = sampleMenu()
   access = onlyMarcelo()
+  /** *Marcelo*'s. */
+  managerPin = MANAGER_PIN
   restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
-  readonly headers: Record<string, string>[] = []
+  readonly headers: Headers[] = []
   private tokens = 0
   private readonly answers = new Map<string, Answer>()
 
@@ -159,9 +166,18 @@ export class FakeBackend {
     this.answer('DELETE', '/api/session', () => new Response(null, { status: 204 }))
     this.answer('POST', '/api/manage', (body) => {
       const { pin } = body as { pin?: string }
-      if (this.access.hasManager && pin === undefined) return refusal(403, 'pin_required')
-      if (this.access.hasManager && pin !== MANAGER_PIN) return refusal(403, 'pin_wrong')
-      return json(200, { token: `manage-${++this.tokens}` })
+      const free = !this.access.hasManager || (this.access.pinFree && pin === undefined)
+      return (!free && this.refusePin(pin)) || json(200, { token: `manage-${++this.tokens}` })
+    })
+    this.answer('PUT', '/api/access/pin-free', (body, headers) => {
+      const { on, hideAfterMinutes } = body as { on: boolean; hideAfterMinutes: number }
+      const changes = on !== this.access.pinFree
+      const refused = changes && this.refusePin(headers['X-Manager-Pin'])
+      if (refused) return refused
+      const requirePin = this.access.requirePin && !on
+      this.access = { ...this.access, pinFree: on, hideAfterMinutes, requirePin }
+      const token = changes && !on ? { token: `manage-${++this.tokens}` } : {}
+      return json(200, { access: this.access, ...token })
     })
     this.answer('DELETE', '/api/manage', () => new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
@@ -169,11 +185,18 @@ export class FakeBackend {
       const path = new URL(url).pathname
       const body = init.body ? (JSON.parse(String(init.body)) as unknown) : undefined
       this.calls.push({ method, path, body })
-      this.headers.push((init.headers ?? {}) as Record<string, string>)
+      const headers = (init.headers ?? {}) as Headers
+      this.headers.push(headers)
       const answer = this.answers.get(`${method} ${path}`)
       if (!answer) return refusal(404, 'not_found')
-      return answer(body)
+      return answer(body, headers)
     })
+  }
+
+  /** The refusal of what isn't the manager's PIN. */
+  private refusePin(pin: string | undefined): Response | undefined {
+    if (pin === undefined) return refusal(403, 'pin_required')
+    if (pin !== this.managerPin) return refusal(403, 'pin_wrong')
   }
 
   private signIn({ employeeId, pin, newPin }: SignIn): Response {
@@ -181,13 +204,22 @@ export class FakeBackend {
     if (!found?.active) return refusal(404, 'employee_not_found')
     if (this.access.requirePin && !newPin) {
       if (pin === undefined) return refusal(403, 'pin_required')
-      if (pin !== (found.role === 'manager' ? MANAGER_PIN : PIN)) return refusal(403, 'pin_wrong')
+      if (pin !== (found.role === 'manager' ? this.managerPin : PIN)) return refusal(403, 'pin_wrong')
     }
     return json(200, { token: `session-${++this.tokens}`, employeeId })
   }
 
   answer(method: string, path: string, answer: Answer): void {
     this.answers.set(`${method} ${path}`, answer)
+  }
+
+  /** Like `answer`, for an action that needs a manager's PIN in the PIN-free
+   *  mode. */
+  protect(method: string, path: string, answer: Answer): void {
+    this.answer(method, path, (body, headers) => {
+      const refused = this.access.pinFree && this.refusePin(headers['X-Manager-Pin'])
+      return refused || answer(body, headers)
+    })
   }
 
   refuse(method: string, path: string, status: number, code: string): void {

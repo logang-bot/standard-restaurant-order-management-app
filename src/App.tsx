@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AccessProvider } from '@/components/access/AccessProvider'
-import { EmployeePad, ManagerPad } from '@/components/access/pads'
+import { HiddenScreen } from '@/components/access/HiddenScreen'
+import { ApprovalPad, EmployeePad, ManagerPad } from '@/components/access/pads'
 import { RecoveryCodeDialog } from '@/components/access/RecoveryCodeDialog'
 import { WhoIsWorking } from '@/components/access/WhoIsWorking'
 import { BackupStatusProvider } from '@/components/backups/BackupStatusProvider'
@@ -70,16 +71,18 @@ function Shell() {
     })
   }
 
-  /** The only way into Administrar. Asks for the manager PIN. */
+  /** The only way into Administrar. Asks for the manager PIN, except in the
+   *  PIN-free mode. */
   async function openManage(target?: Target) {
     if (manage === 'open') return goTo(target)
     const askPin = () => setPad({ for: 'manage', target, userId: user?.id })
-    if (data) return askPin()
-    // The employees haven't loaded, so there may be no manager yet.
+    if (data && !data.pinFree) return askPin()
+    // While the employees haven't loaded, only the backend knows.
     try {
-      await access.openManage()
-      // No PIN needed: loading them again leads to the setup.
-      access.retry()
+      const enter = await access.openManage()
+      if (!data) access.retry()
+      enter()
+      goTo(target)
     } catch (err) {
       if (isCode(err, 'pin_required')) askPin()
       else showError(errorText(err))
@@ -168,6 +171,8 @@ function Shell() {
           onCancel={() => setPad(undefined)}
         />
       )}
+      {access.approval && <ApprovalPad approval={access.approval} />}
+      {access.hidden && <HiddenScreen onShow={access.showScreen} />}
       <RestoringScreen />
     </div>
   )

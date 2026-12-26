@@ -18,6 +18,8 @@ pub const MAX_KEEP_DAYS: u32 = 365;
 pub const MIN_IDLE_LOCK_MINUTES: u32 = 1;
 pub const MAX_IDLE_LOCK_MINUTES: u32 = 60;
 
+pub const DEFAULT_HIDE_AFTER_MINUTES: u32 = 5;
+
 const MAX_RESTAURANT_NAME: usize = 60;
 
 const RESTAURANT_NAME: &str = "restaurant.name";
@@ -35,6 +37,8 @@ const NOTICE_DISMISSED_AT: &str = "restore.notice_dismissed_at";
 const NOTICE_DISMISSED_BY: &str = "restore.notice_dismissed_by";
 const REQUIRE_PIN: &str = "access.require_pin";
 const IDLE_LOCK_MINUTES: &str = "access.idle_lock_minutes";
+const PIN_FREE: &str = "access.pin_free";
+const HIDE_AFTER_MINUTES: &str = "access.hide_after_minutes";
 const RECOVERY_CODE_HASH: &str = "access.recovery_code_hash";
 
 /// The current time at the precision settings are stored with.
@@ -255,6 +259,29 @@ pub fn set_idle_lock_minutes(conn: &Connection, minutes: Option<u32>) -> rusqlit
         Some(minutes) => set(conn, IDLE_LOCK_MINUTES, &minutes.to_string()),
         None => delete(conn, IDLE_LOCK_MINUTES),
     }
+}
+
+/// Whether the PIN-free mode was turned on. Whether it has any effect also
+/// depends on the managers: see [`crate::employees::pin_free`].
+pub fn pin_free(conn: &Connection) -> rusqlite::Result<bool> {
+    Ok(get(conn, PIN_FREE)?.as_deref() == Some("true"))
+}
+
+pub fn set_pin_free(conn: &Connection, on: bool) -> rusqlite::Result<()> {
+    set(conn, PIN_FREE, if on { "true" } else { "false" })
+}
+
+/// Minutes without use before the screen hides in the PIN-free mode. The
+/// limits are those of the idle lock.
+pub fn hide_after_minutes(conn: &Connection) -> rusqlite::Result<u32> {
+    Ok(get(conn, HIDE_AFTER_MINUTES)?
+        .and_then(|text| text.parse().ok())
+        .filter(|minutes| (MIN_IDLE_LOCK_MINUTES..=MAX_IDLE_LOCK_MINUTES).contains(minutes))
+        .unwrap_or(DEFAULT_HIDE_AFTER_MINUTES))
+}
+
+pub fn set_hide_after_minutes(conn: &Connection, minutes: u32) -> rusqlite::Result<()> {
+    set(conn, HIDE_AFTER_MINUTES, &minutes.to_string())
 }
 
 pub fn recovery_code_hash(conn: &Connection) -> rusqlite::Result<Option<String>> {

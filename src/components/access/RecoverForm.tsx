@@ -7,9 +7,11 @@ import { PinFields, usePinFields } from './PinFields'
 /** *Olvidé mi PIN*: the recovery code gives a manager a new PIN and opens
  *  Administrar. */
 export function RecoverForm({
+  submitLabel = es.access.recoverSubmit,
   onRecovered,
   onCancel,
 }: {
+  submitLabel?: string
   onRecovered: () => void
   onCancel: () => void
 }) {
@@ -44,7 +46,7 @@ export function RecoverForm({
   return (
     <FormDialog
       title={text.recoverTitle}
-      submitLabel={text.recoverSubmit}
+      submitLabel={submitLabel}
       form={form}
       saving={saving}
       error={errors.form}

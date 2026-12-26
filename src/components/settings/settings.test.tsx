@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccessData } from '@/lib/access'
-import { FakeBackend, json, sampleAccess } from '@/test/fakeBackend'
+import { FakeBackend, MANAGER_PIN, json, sampleAccess } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
-  click, front, goTo, inFront, openManage, renderApp, settle, type,
+  click, front, goTo, inFront, openManage, press, reduceMotion, renderApp, settle, startApp, type,
 } from '@/test/renderApp'
 
 const PATH = '/api/access/settings'
@@ -213,5 +213,283 @@ describe('new recovery code', () => {
     click('Cancelar')
     expect(backend.writes).toEqual([])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('new recovery code in the PIN-free mode', () => {
+  const CODE = 'K7QF-9XHM-2RTW'
+  beforeEach(() => {
+    backend.access.pinFree = true
+    backend.protect('POST', NEW_CODE, () => json(200, { recoveryCode: CODE }))
+  })
+  async function confirm() {
+    await open()
+    click('Generar un código nuevo')
+    fireEvent.click(inFront().getByRole('button', { name: 'Generar un código nuevo' }))
+    await settle()
+    expect(front()).toHaveTextContent('Esta acción necesita el PIN de un encargado.')
+  }
+
+  it('is shown only after the PIN, and nothing covers it', async () => {
+    await confirm()
+    expect(document.body).not.toHaveTextContent(CODE)
+    await press(MANAGER_PIN)
+    expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(1)
+    expect(front()).toHaveTextContent(CODE)
+  })
+
+  it('is not generated after cancelling the pad', async () => {
+    await confirm()
+    fireEvent.click(inFront().getByRole('button', { name: 'Cancelar' }))
+    await settle()
+    expect(front()).toHaveTextContent('¿Generar un código nuevo?')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(inFront().getByRole('button', { name: 'Generar un código nuevo' })).toBeEnabled()
+    expect(backend.writes).toHaveLength(1)
+  })
+})
+
+describe('Modo sin PIN', () => {
+  const PIN_FREE = '/api/access/pin-free'
+  const TURN_ON = 'Usar sin PIN'
+  const TURN_OFF = 'Volver a pedir PIN'
+  const dialogs = () => screen.queryAllByRole('dialog', { hidden: true })
+  const said = () => screen.getAllByRole('status', { hidden: true }).map((s) => s.textContent).join('')
+  const sent = () => backend.calls.filter((c) => c.path === PIN_FREE).map((c) => c.body)
+  const inDialog = async (name: string) => {
+    fireEvent.click(inFront().getByRole('button', { name }))
+    await settle()
+  }
+  const padShown = () => dialogs().length > 0 && front().textContent.includes('Esta acción necesita el PIN')
+  const administrarOpen = () => screen.queryByRole('heading', { level: 2, name: 'Ajustes' }) !== null
+
+  async function turnOn() {
+    click(TURN_ON)
+    await inDialog(TURN_ON)
+    await press(MANAGER_PIN)
+  }
+
+  it('is off, and explains what changes before turning it on', async () => {
+    await open()
+    expect(screen.queryByLabelText('Minutos para ocultar la pantalla')).not.toBeInTheDocument()
+    click(TURN_ON)
+    const dialog = front()
+    expect(dialog).toHaveTextContent('¿Usar la aplicación sin PIN?')
+    const listed = (name: string) =>
+      within(inFront().getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(listed('Cualquier persona frente a esta laptop podrá:')).toEqual([
+      'Cambiar el menú, los precios y el nombre del restaurante',
+      'Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres',
+    ])
+    expect(listed('Seguirán necesitando el PIN de un encargado:')).toEqual([
+      'Poner, cambiar o quitar un PIN',
+      'Agregar o quitar encargados',
+      'Generar un código de recuperación nuevo',
+      'Restaurar una copia de seguridad',
+      'Cambiar la carpeta o los días de las copias',
+      'Desactivar este modo',
+    ])
+    expect(dialog).toHaveTextContent(
+      'Después de 5 minutos sin uso, la pantalla se ocultará, pero cualquier tecla la mostrará de nuevo.',
+    )
+    expect(dialog).toHaveTextContent('Esto no protege la aplicación.')
+    expect(dialog).not.toHaveTextContent('Pedir PIN para usar la aplicación')
+    await inDialog('Cancelar')
+    expect(dialogs()).toHaveLength(0)
+    expect(backend.writes).toEqual([])
+  })
+
+  it('says after how many minutes the screen will hide, also with one', async () => {
+    backend.access.hideAfterMinutes = 1
+    await open()
+    click(TURN_ON)
+    expect(front()).toHaveTextContent('Después de 1 minuto sin uso, la pantalla se ocultará')
+  })
+
+  it('is marked as on only while it is', async () => {
+    await open()
+    expect(screen.queryByText('Activado')).not.toBeInTheDocument()
+    expect(screen.getByText(/^Con este modo, Administrar se abre sin PIN\./)).toBeInTheDocument()
+    await turnOn()
+    expect(screen.getByText('Activado')).toBeInTheDocument()
+    expect(screen.getByText(/Solo algunos cambios, .* piden el de un encargado\./)).toBeInTheDocument()
+  })
+
+  it('has its own button before the minutes, which are a separate setting', async () => {
+    backend.access.pinFree = true
+    await open()
+    const turnOff = screen.getByRole('button', { name: TURN_OFF })
+    const minutes = screen.getByRole('form', { name: 'Modo sin PIN' })
+    expect(turnOff.compareDocumentPosition(minutes)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('is turned on with a PIN, also inside Administrar, which stays open', async () => {
+    await open()
+    click(TURN_ON)
+    await inDialog(TURN_ON)
+    expect(padShown()).toBe(true)
+    expect(backend.access.pinFree).toBe(false)
+    await press(MANAGER_PIN)
+    expect(dialogs()).toHaveLength(0)
+    expect(backend.access.pinFree).toBe(true)
+    expect(said()).toContain('Modo sin PIN activado')
+    expect(administrarOpen()).toBe(true)
+    expect(screen.getByText(/^La aplicación se usa sin PIN\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TURN_ON })).not.toBeInTheDocument()
+  })
+
+  it('says that PIN login goes off with it, only if it is on', async () => {
+    backend.access.requirePin = true
+    reduceMotion()
+    await startApp(backend)
+    await openManage()
+    goTo('Ajustes')
+    click(TURN_ON)
+    expect(front()).toHaveTextContent('También se apagará «Pedir PIN para usar la aplicación».')
+    await inDialog(TURN_ON)
+    await press(MANAGER_PIN)
+    expect(requirePin()).not.toBeChecked()
+  })
+
+  it('stays off when the pad is cancelled', async () => {
+    await open()
+    click(TURN_ON)
+    await inDialog(TURN_ON)
+    await inDialog('Cancelar')
+    expect(front()).toHaveTextContent('¿Usar la aplicación sin PIN?')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await inDialog('Cancelar')
+    expect(dialogs()).toHaveLength(0)
+    expect(backend.access.pinFree).toBe(false)
+  })
+
+  it('shows in the dialog why it could not be saved', async () => {
+    await open()
+    backend.unreachable('PUT', PIN_FREE)
+    click(TURN_ON)
+    await inDialog(TURN_ON)
+    expect(inFront().getByRole('alert')).toHaveTextContent('No hay conexión')
+  })
+
+  it('is turned off with a PIN, and Administrar stays open with the new access', async () => {
+    backend.access.pinFree = true
+    await open()
+    click(TURN_OFF)
+    expect(front()).toHaveTextContent('¿Volver a pedir PIN?')
+    expect(front()).toHaveTextContent('Administrar pedirá el PIN de un encargado cada vez que se abra')
+    expect(front()).toHaveTextContent('se bloqueará después de 5 minutos sin uso')
+    expect(front()).toHaveTextContent(
+      'Para elegir quién está atendiendo seguirá sin hacer falta un PIN. Si también lo quiere ahí, active después «Pedir PIN para usar la aplicación».',
+    )
+    await inDialog(TURN_OFF)
+    await press(MANAGER_PIN)
+    expect(dialogs()).toHaveLength(0)
+    expect(said()).toContain('Modo sin PIN desactivado')
+    expect(administrarOpen()).toBe(true)
+    expect(screen.getByRole('button', { name: TURN_ON })).toBeInTheDocument()
+
+    backend.answer('PUT', '/api/restaurant', () => json(200, backend.restaurant))
+    type('Nombre del restaurante', 'Sabor')
+    await saveIn('Restaurante')
+    expect(backend.headers.at(-1)).toHaveProperty('X-Manage', 'manage-3')
+    click('Volver a pedidos')
+    click('Administrar')
+    await settle()
+    expect(front()).toHaveTextContent('Administrar necesita el PIN de un encargado.')
+  })
+
+  describe('minutes', () => {
+    const minutes = () => screen.getByLabelText('Minutos para ocultar la pantalla')
+    const saveMinutes = () => saveIn('Modo sin PIN')
+    beforeEach(() => {
+      backend.access.pinFree = true
+    })
+
+    it('are saved without a PIN', async () => {
+      await open()
+      expect(minutes()).toHaveValue('5')
+      type('Minutos para ocultar la pantalla', '10')
+      await saveMinutes()
+      expect(dialogs()).toHaveLength(0)
+      expect(sent()).toEqual([{ on: true, hideAfterMinutes: 10 }])
+      expect(said()).toContain('Ajustes guardados')
+      expect(minutes()).toHaveValue('10')
+    })
+
+    it.each(['0', '61', '1.5', 'abc', '', '-3'])('refuse %j at the field', async (wrong) => {
+      await open()
+      expect(minutes()).toHaveAccessibleDescription('Un número entero de 1 a 60.')
+      type('Minutos para ocultar la pantalla', wrong)
+      await saveMinutes()
+      expect(minutes()).toHaveAccessibleDescription('Escriba un número entero de 1 a 60.')
+      expect(screen.queryByText('Un número entero de 1 a 60.')).not.toBeInTheDocument()
+      expect(minutes()).toHaveFocus()
+      expect(sent()).toEqual([])
+    })
+
+    it.each(['1', '60'])('accept %s', async (good) => {
+      await open()
+      type('Minutos para ocultar la pantalla', good)
+      await saveMinutes()
+      expect(sent()).toEqual([{ on: true, hideAfterMinutes: Number(good) }])
+    })
+
+    it('stay as typed when the save fails', async () => {
+      await open()
+      backend.unreachable('PUT', PIN_FREE)
+      type('Minutos para ocultar la pantalla', '10')
+      await saveMinutes()
+      expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión')
+      expect(minutes()).toHaveValue('10')
+    })
+
+    it('are kept while the mode is off and on again', async () => {
+      backend.access.hideAfterMinutes = 12
+      await open()
+      // Not saved: turning the mode off doesn't save it.
+      type('Minutos para ocultar la pantalla', '30')
+      click(TURN_OFF)
+      await inDialog(TURN_OFF)
+      await press(MANAGER_PIN)
+      await turnOn()
+      expect(sent().at(-1)).toEqual({ on: true, hideAfterMinutes: 12 })
+      expect(minutes()).toHaveValue('12')
+    })
+  })
+
+  it('disables the PIN settings while it is on, and drops what was not saved there', async () => {
+    const why = 'Para usar estos ajustes, primero vuelva a pedir PIN en «Modo sin PIN».'
+    await open()
+    expect(screen.queryByText(why)).not.toBeInTheDocument()
+    fireEvent.click(requirePin())
+    fireEvent.click(idleLock())
+    await turnOn()
+    const form = within(screen.getByRole('form', { name: 'PIN de los empleados' }))
+    expect(requirePin()).toBeDisabled()
+    expect(requirePin()).not.toBeChecked()
+    expect(idleLock()).toBeDisabled()
+    expect(idleLock()).not.toBeChecked()
+    expect(form.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(form.getByText(why)).toBeInTheDocument()
+
+    click(TURN_OFF)
+    await inDialog(TURN_OFF)
+    await press(MANAGER_PIN)
+    expect(screen.queryByText(why)).not.toBeInTheDocument()
+    expect(requirePin()).toBeEnabled()
+    expect(requirePin()).not.toBeChecked()
+    fireEvent.click(requirePin())
+    await save()
+    expect(backend.access.requirePin).toBe(true)
+  })
+
+  it('drops what was not saved also when another window turns it on', async () => {
+    await open()
+    fireEvent.click(requirePin())
+    backend.access = { ...backend.access, pinFree: true }
+    act(() => FakeSocket.latest().receive({ seq: 1, type: 'access.changed' }))
+    await settle()
+    expect(requirePin()).toBeDisabled()
+    expect(requirePin()).not.toBeChecked()
   })
 })

@@ -13,7 +13,7 @@ describe('RestoreDialog', () => {
     const dialog = text(false)
     expect(dialog).toHaveTextContent('18 dic, 14:30')
     expect(dialog).toHaveTextContent('Los datos actuales se reemplazarán')
-    expect(dialog).toHaveTextContent('los empleados, los PIN y el código de recuperación')
+    expect(dialog).toHaveTextContent('los empleados, los PIN, los ajustes de PIN y el código de recuperación')
     expect(dialog).toHaveTextContent('Antes de restaurar')
     expect(dialog).toHaveTextContent('se reiniciará')
     expect(dialog).not.toHaveTextContent('hará falta')

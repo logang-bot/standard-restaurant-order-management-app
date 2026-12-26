@@ -4,6 +4,9 @@
  * `resync` and after every reconnect).
  */
 
+/** The backend accepted a restore, and restarts right after. */
+export const RESTORING = 'backups.restoring'
+
 export interface ServerEvent {
   seq: number
   type: string

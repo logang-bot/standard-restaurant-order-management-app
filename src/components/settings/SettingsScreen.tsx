@@ -1,24 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { LoadFailed, ScreenHeading } from '@/components/manage/parts'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { FieldError, SwitchField, TextField, useForm } from '@/components/ui/form'
 import { useToast } from '@/components/ui/toast'
 import { useAccess, type AccessData } from '@/lib/access'
-import { errorText } from '@/lib/api'
 import { useRestaurant } from '@/lib/restaurant'
 import { es } from '@/strings/es'
+import { ConfirmDialog } from './ConfirmDialog'
+import { MinutesField, validMinutes } from './MinutesField'
+import { PinFreeMode } from './PinFreeMode'
 
-/** The backend checks the same range (backend/src/settings.rs). */
-const MIN_MINUTES = 1
-const MAX_MINUTES = 60
 const DEFAULT_MINUTES = 10
 
 interface Draft {
@@ -27,7 +18,8 @@ interface Draft {
   minutes: string
 }
 
-/** *Ajustes*: the restaurant's name, PIN login, the idle lock and the recovery code. */
+/** *Ajustes*: the restaurant's name, PIN login, the idle lock, the PIN-free mode
+ *  and the recovery code. */
 export function SettingsScreen() {
   const { data } = useAccess()
   return (
@@ -35,6 +27,7 @@ export function SettingsScreen() {
       <ScreenHeading title={es.settings.title} />
       <RestaurantName />
       {data && <PinSettings data={data} />}
+      {data && <PinFreeMode data={data} />}
       {data && <RecoveryCode />}
     </div>
   )
@@ -102,6 +95,9 @@ function PinSettings({ data }: { data: AccessData }) {
   const { form, errors, saving, refuse, clearError, save } = useForm<'minutes'>()
   /** What was changed and not saved yet. */
   const [draft, setDraft] = useState<Draft>()
+  const { pinFree } = data
+  // PIN login and that mode can't be on together.
+  if (pinFree && draft) setDraft(undefined)
   const text = es.settings
   const { requirePin, idleLock, minutes } = draft ?? {
     requirePin: data.requirePin,
@@ -120,12 +116,7 @@ function PinSettings({ data }: { data: AccessData }) {
     let idleLockMinutes = data.idleLockMinutes
     if (requirePin) {
       idleLockMinutes = idleLock ? Number(minutes) : null
-      const valid =
-        !idleLock ||
-        (/^\d+$/.test(minutes.trim()) &&
-          Number(minutes) >= MIN_MINUTES &&
-          Number(minutes) <= MAX_MINUTES)
-      if (!valid) return refuse({ minutes: text.idleMinutesInvalid })
+      if (idleLock && !validMinutes(minutes)) return refuse({ minutes: text.idleMinutesInvalid })
     }
     void save(
       async () => {
@@ -145,36 +136,39 @@ function PinSettings({ data }: { data: AccessData }) {
       className="space-y-6"
       onSubmit={submit}
     >
-      <h3 id="pin-settings-title" className="text-lg font-bold">
-        {text.pinTitle}
-      </h3>
+      <div className="space-y-4">
+        <h3 id="pin-settings-title" className="text-lg font-bold">
+          {text.pinTitle}
+        </h3>
+        {pinFree && <p className="measure">{text.pinFree.pinSettings}</p>}
+      </div>
       <SwitchField
         label={text.requirePin}
         hint={text.requirePinHint}
         checked={requirePin}
+        disabled={pinFree}
         onChange={(next) => set({ requirePin: next })}
       />
-      <SwitchField
-        label={text.idleLock}
-        hint={text.idleLockHint}
-        checked={requirePin && idleLock}
-        disabled={!requirePin}
-        onChange={(next) => set({ idleLock: next })}
-      />
-      {requirePin && idleLock && (
-        <TextField
-          id="idle-minutes"
-          label={text.idleMinutes}
-          inputMode="numeric"
-          maxLength={4}
-          className="w-28 tabular-nums"
-          error={errors.minutes}
-          value={minutes}
-          onChange={(event) => set({ minutes: event.target.value })}
+      <div className="space-y-3">
+        <SwitchField
+          label={text.idleLock}
+          hint={text.idleLockHint}
+          checked={requirePin && idleLock}
+          disabled={!requirePin}
+          onChange={(next) => set({ idleLock: next })}
         />
-      )}
+        {requirePin && idleLock && (
+          <MinutesField
+            id="idle-minutes"
+            label={text.idleMinutes}
+            error={errors.minutes}
+            value={minutes}
+            onChange={(next) => set({ minutes: next })}
+          />
+        )}
+      </div>
       {errors.form && <FieldError>{errors.form}</FieldError>}
-      <Button type="submit" disabled={saving} aria-busy={saving}>
+      <Button type="submit" disabled={saving || pinFree} aria-busy={saving}>
         {es.common.save}
       </Button>
     </form>
@@ -184,55 +178,26 @@ function PinSettings({ data }: { data: AccessData }) {
 function RecoveryCode() {
   const { newRecoveryCode } = useAccess()
   const [confirming, setConfirming] = useState(false)
-  const [generating, setGenerating] = useState(false)
-  const [error, setError] = useState<string>()
   const text = es.settings
-
-  async function generate() {
-    setGenerating(true)
-    setError(undefined)
-    try {
-      await newRecoveryCode()
-      setConfirming(false)
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setGenerating(false)
-    }
-  }
-
   return (
     <section className="space-y-4" aria-labelledby="recovery-code-title">
       <h3 id="recovery-code-title" className="text-lg font-bold">
         {text.codeTitle}
       </h3>
       <p className="measure">{text.codeText}</p>
-      <Button
-        variant="outline"
-        onClick={() => {
-          setError(undefined)
-          setConfirming(true)
-        }}
-      >
+      <Button variant="outline" onClick={() => setConfirming(true)}>
         {text.newCode}
       </Button>
-      <Dialog open={confirming} onOpenChange={(open) => !generating && setConfirming(open)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{text.confirmTitle}</DialogTitle>
-            <DialogDescription>{text.confirmText}</DialogDescription>
-          </DialogHeader>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button variant="outline" disabled={generating} onClick={() => setConfirming(false)}>
-              {es.common.cancel}
-            </Button>
-            <Button disabled={generating} aria-busy={generating} onClick={() => void generate()}>
-              {text.newCode}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirming && (
+        <ConfirmDialog
+          title={text.confirmTitle}
+          action={text.newCode}
+          onConfirm={newRecoveryCode}
+          onClose={() => setConfirming(false)}
+        >
+          <p>{text.confirmText}</p>
+        </ConfirmDialog>
+      )}
     </section>
   )
 }

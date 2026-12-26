@@ -11,7 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ApiError, errorMessage } from '@/lib/api'
+import { useAccess } from '@/lib/access'
+import { ApiError, Cancelled, errorMessage } from '@/lib/api'
 import { useBackupStatus, type BackupStatus } from '@/lib/backups'
 import { es } from '@/strings/es'
 import { FolderField } from './FolderField'
@@ -40,6 +41,7 @@ interface Draft {
 export function BackupSettings({ status }: { status: BackupStatus }) {
   const { api } = useConnection()
   const { setStatus } = useBackupStatus()
+  const { approve } = useAccess()
   const [draft, setDraft] = useState<Draft>()
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -59,14 +61,19 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
     setError(undefined)
     try {
       setStatus(
-        await api.send<BackupStatus>('PUT', '/api/backups/settings', {
-          folder,
-          keepDays: Number(keepDays),
-        }),
+        await approve((pin) =>
+          api.send<BackupStatus>(
+            'PUT',
+            '/api/backups/settings',
+            { folder, keepDays: Number(keepDays) },
+            pin,
+          ),
+        ),
       )
       setDraft(undefined)
       setSaved(true)
     } catch (err) {
+      if (err instanceof Cancelled) return
       const code = err instanceof ApiError ? err.code : 'unknown'
       setError(
         code === 'bad_request'
