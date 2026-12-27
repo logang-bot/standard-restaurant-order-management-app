@@ -267,6 +267,8 @@ describe('the search of Pedidos de hoy', () => {
     await find('elena')
     for (const text of ['Anulado', '1×Silpancho', 'Motivo: Pedido repetido']) expect(card(8)).toHaveTextContent(text)
     expect(card(7)).toHaveTextContent(/^#7· 19 dicDoña ElenaAnuladoDeshecho al registrar$/)
+    const more = (number: number) => inCard(number).getByRole('button', { name: /^Más opciones/, hidden: true })
+    expect([8, 7].map((number) => more(number).dataset.variant)).toEqual(['outline', 'ghost'])
   })
 
   it('starts at the top for each text, wherever the list was scrolled to', async () => {

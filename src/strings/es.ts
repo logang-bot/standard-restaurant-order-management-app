@@ -408,7 +408,8 @@ export const es = {
       if (parts.length === 1) return gaps[0]!.from === gaps[0]!.to ? `Falta el número ${parts[0]}` : `Faltan los números ${parts[0]}`
       return `Faltan los números ${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
     },
-    missingHint: 'La aplicación no salta ningún número: los datos cambiaron o se dañaron fuera de ella.',
+    missingHint:
+      'La aplicación nunca salta un número: esos pedidos se borraron o se dañaron desde fuera de ella. Anote los números que faltan y avise a quien instaló la aplicación.',
 
     number: 'N°',
     time: 'Hora',
@@ -427,6 +428,7 @@ export const es = {
     noName: 'Falta el nombre del restaurante. Escríbalo en Administrar → Ajustes.',
 
     pdf: 'Generar PDF',
+    pdfSaving: 'Guardando PDF…',
     pdfFiles: 'PDF',
     choosePlace: 'Guardar el ticket como PDF',
     fileName: (businessDay: string, number: number) => `talonario-${businessDay}-N${number}.pdf`,
@@ -482,9 +484,10 @@ export const es = {
     /** *Ajustes → Ticket*. */
     ticket: {
       title: 'Ticket',
-      text: 'Estos textos salen en todos los tickets, también en los de pedidos anteriores.',
+      text: 'Estos textos salen en todos los tickets, también en los de pedidos anteriores. Para ver cómo quedan, guarde y abra un ticket en Talonarios.',
+      saved: 'Cambios del ticket guardados',
       header: 'Encabezado',
-      headerHint: '(debajo del nombre)',
+      headerHint: '(debajo del nombre del restaurante)',
       headerPlaceholder: 'Ej.: Av. 6 de Agosto 1234\nTel. 2 241 5566',
       footer: 'Pie',
       footerHint: '(al final)',

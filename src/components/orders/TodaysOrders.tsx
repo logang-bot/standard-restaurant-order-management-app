@@ -80,11 +80,12 @@ export function TodaysOrders({
   const labelOf = (order: Order) => orderLabel(order, list?.businessDay, now)
   /** Its buttons are off while it is being edited: one tap would throw away what
    *  was changed. */
-  const menuOf = (order: Order) => (
+  const menuOf = (order: Order, quiet = false) => (
     <MoreMenu
       order={order}
       label={labelOf(order)}
       disabled={isEdited(order)}
+      quiet={quiet}
       onTicket={() => onTicket(order)}
       onCancel={isFinished(order) ? undefined : () => onCancel(order)}
     />
@@ -110,7 +111,7 @@ export function TodaysOrders({
         highlighted={order.id === highlighted}
         onEdit={order.status === 'new' ? () => onEdit(order) : undefined}
         canEdit={!editing && (saving ? 'later' : true)}
-        menu={isFinished(order) && menuOf(order)}
+        menu={isFinished(order) ? (small) => menuOf(order, small) : undefined}
       >
         <OrderActions
           order={order}

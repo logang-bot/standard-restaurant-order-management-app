@@ -50,7 +50,7 @@ describe('Ajustes → Ticket', () => {
     await save()
     const ticket = { header: 'Av. Arce 1234\n\nTel. 2', footer: '', paperMm: 80 }
     expect(backend.writes).toEqual([{ method: 'PUT', path: PATH, body: { ticket } }])
-    expect(said()).toContain('Ajustes guardados')
+    expect(said()).toContain('Cambios del ticket guardados')
     expect([header().value, footer().value, paper()]).toEqual([ticket.header, '', '80 mm'])
   })
 

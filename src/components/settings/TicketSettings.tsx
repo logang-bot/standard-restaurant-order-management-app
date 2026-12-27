@@ -51,7 +51,7 @@ export function TicketSettings({
   async function send(ticket: TicketOptions) {
     await onSave(ticket)
     setDraft({})
-    showDone(es.settings.saved)
+    showDone(text.saved)
   }
 
   return (

@@ -46,7 +46,7 @@ export function DayPicker({
           sideOffset={8}
           collisionPadding={8}
           aria-label={es.tickets.calendar}
-          className="z-50 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0"
+          className="z-50 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0 short:p-2"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <Calendar
@@ -107,11 +107,11 @@ function Calendar({ day, today, onPick }: { day: string; today: string; onPick: 
           <ChevronRightIcon aria-hidden="true" />
         </MonthButton>
       </div>
-      <table ref={days} role="grid" aria-label={text.monthOf(month, year)} className="mt-2" onKeyDown={keyDown}>
+      <table ref={days} role="grid" aria-label={text.monthOf(month, year)} className="mt-1 border-separate border-spacing-1 short:border-spacing-y-0" onKeyDown={keyDown}>
         <thead>
           <tr>
             {text.weekdays.map((name) => (
-              <th key={name} scope="col" abbr={name} className="size-10 text-xs font-bold text-muted-foreground">
+              <th key={name} scope="col" abbr={name} className="size-10 text-xs font-bold tracking-wider text-muted-foreground uppercase">
                 {name.slice(0, 2)}
               </th>
             ))}
@@ -131,7 +131,7 @@ function Calendar({ day, today, onPick }: { day: string; today: string; onPick: 
                       aria-current={date === today ? 'date' : undefined}
                       disabled={date > today}
                       className={cn(
-                        'tabular-nums',
+                        'tabular-nums disabled:font-normal disabled:text-muted-foreground not-aria-busy:disabled:opacity-100',
                         date === today && 'border border-primary',
                         date === day && 'bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground',
                       )}

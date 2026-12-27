@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { EmptyState, LoadFailed, ScreenHeading } from '@/components/manage/parts'
 import { CELL, HEAD, ROW, TABLE } from '@/components/manage/table'
 import { StatusBadge } from '@/components/orders/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { Button, READABLE_DISABLED } from '@/components/ui/button'
 import { addDays } from '@/lib/calendar'
 import { formatShortDate, formatTime, localDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
@@ -45,7 +45,9 @@ export function TicketsScreen() {
         )}
       </ScreenHeading>
       {failed && <LoadFailed text={text.dayFailed} onRetry={retry} />}
-      {shown?.orders.length === 0 && <EmptyState title={text.none} />}
+      {shown?.orders.length === 0 && (
+        <EmptyState title={shown.businessDay === shown.today ? es.orders.today.empty : text.none} />
+      )}
       {shown && shown.orders.length > 0 && (
         <>
           <Numbering missing={shown.missing} />
@@ -91,7 +93,7 @@ function DayButtons({
   const isToday = goingTo >= today
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" disabled={isToday} onClick={() => onGo(today)}>
+      <Button variant="outline" className={READABLE_DISABLED} disabled={isToday} onClick={() => onGo(today)}>
         {text.today}
       </Button>
       <Button
@@ -109,6 +111,7 @@ function DayButtons({
         size="icon"
         aria-label={text.dayAfter}
         title={text.dayAfter}
+        className={READABLE_DISABLED}
         disabled={isToday}
         onClick={() => onGo(addDays(goingTo, 1))}
       >
@@ -168,19 +171,28 @@ function TicketTable({ orders, onTicket }: { orders: Order[]; onTicket: (order: 
 function TicketRow({ order, onTicket }: { order: Order; onTicket: () => void }) {
   const text = es.tickets
   const voided = isVoid(order)
-  const reason = order.undone ? es.orders.today.undone : order.cancelReason
+  const { undone, reason } = es.orders.today
   return (
     <tr id={rowId(order)} className={ROW}>
       <td className={cn(NARROW_CELL, 'font-extrabold tabular-nums')}>{order.number}</td>
       <td className={cn(NARROW_CELL, 'tabular-nums')}>{formatTime(new Date(order.createdAt))}</td>
       <td className={cn(NARROW_CELL, 'wrap-anywhere')}>
         <p className="font-semibold">{order.customerName}</p>
-        {voided && <p className="text-muted-foreground">{reason}</p>}
+        {order.undone && <p className="text-muted-foreground">{undone}</p>}
+        {order.cancelReason && <p className="text-muted-foreground">{reason(order.cancelReason)}</p>}
       </td>
       <td className={NARROW_CELL}>
         <StatusBadge status={voided ? 'cancelled' : 'ready'}>{voided ? text.voided : text.issued}</StatusBadge>
       </td>
-      <td className={cn(NARROW_CELL, 'text-right whitespace-nowrap tabular-nums')}>{formatMoney(order.totalCentavos)}</td>
+      <td
+        className={cn(
+          NARROW_CELL,
+          'text-right font-semibold whitespace-nowrap tabular-nums',
+          voided && 'text-muted-foreground line-through',
+        )}
+      >
+        {formatMoney(order.totalCentavos)}
+      </td>
       <td className={NARROW_CELL}>
         <Button
           variant="ghost"

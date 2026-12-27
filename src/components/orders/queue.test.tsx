@@ -674,6 +674,11 @@ describe('the menu of a card', () => {
     expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(entries)
   })
 
+  it('is quieter on the small card of a finished order', async () => {
+    await openWith(withStatus(6, 'new'), withStatus(8, 'delivered'))
+    expect([6, 8].map((number) => moreButton(number)!.dataset.variant)).toEqual(['outline', 'ghost'])
+  })
+
   it('opens the ticket of its order, also of a finished one', async () => {
     await openWith(withStatus(6, 'new'), withStatus(8, 'delivered'))
     for (const number of [6, 8]) {

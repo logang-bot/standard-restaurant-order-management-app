@@ -35,7 +35,7 @@ export function OrderCard({
    *  The button keeps its place, so the cards don't move. */
   canEdit?: boolean | 'later'
   /** The **⋯** of a finished order, next to when it finished or why. */
-  menu?: ReactNode
+  menu?: (small: boolean) => ReactNode
   /** What can be done with it, at the bottom. */
   children?: ReactNode
 }) {
@@ -97,7 +97,7 @@ export function OrderCard({
       {small ? (
         <div className="flex items-center gap-2">
           <p className="min-w-0 flex-1 wrap-anywhere">{about}</p>
-          {menu}
+          {menu?.(small)}
         </div>
       ) : (
         <>
@@ -140,7 +140,7 @@ export function OrderCard({
                 {es.common.edit}
               </Button>
             )}
-            {menu}
+            {menu?.(small)}
           </div>
           {children}
         </>

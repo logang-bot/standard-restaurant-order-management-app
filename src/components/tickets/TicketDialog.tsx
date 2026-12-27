@@ -1,9 +1,8 @@
-import { CircleCheckIcon, FileDownIcon, TriangleAlertIcon } from 'lucide-react'
+import { CircleCheckIcon, FileDownIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react'
 import { LoadFailed } from '@/components/manage/parts'
 import { StatusBadge } from '@/components/orders/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { Button, READABLE_DISABLED } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { FieldError } from '@/components/ui/form'
 import { isDesktopApp } from '@/lib/backend'
 import { orderLabel, type Order } from '@/lib/orders'
 import { useRestaurant } from '@/lib/restaurant'
@@ -14,7 +13,8 @@ import { useSavePdf } from './useSavePdf'
 
 /** The ticket of an order. Only the paper scrolls, so the buttons stay in view.
  *  It takes the focus, so that the arrows scroll it. A click outside doesn't
- *  close it: it can be the second one of the double click that opened it. */
+ *  close it: it can be the second one of the double click that opened it. Nothing
+ *  closes it while a PDF is being saved, because it says how that ended. */
 export function TicketDialog({
   order,
   today,
@@ -30,9 +30,10 @@ export function TicketDialog({
 }) {
   const { data: ticket, failed, retry } = useTicket(order.id)
   const { restaurant } = useRestaurant()
+  const pdf = useSavePdf(order)
   const text = es.tickets
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !pdf.busy && onClose()}>
       <DialogContent
         showCloseButton={false}
         className="flex max-h-[94vh] w-fit flex-col gap-4 sm:max-w-[calc(100%-2rem)]"
@@ -69,8 +70,8 @@ export function TicketDialog({
                 {text.noName}
               </p>
             )}
-            {isDesktopApp() && <SavePdf order={order} />}
-            <Button variant="outline" onClick={onClose}>
+            {isDesktopApp() && !failed && <SavePdf {...pdf} />}
+            <Button variant="outline" className={READABLE_DISABLED} disabled={pdf.busy} onClick={onClose}>
               {es.common.close}
             </Button>
           </div>
@@ -82,13 +83,12 @@ export function TicketDialog({
 
 /** Its button isn't disabled while it is busy, or it would lose the focus. What
  *  happened is said here: the app's messages are under the dialog's backdrop. */
-function SavePdf({ order }: { order: Order }) {
-  const { busy, outcome, savePdf } = useSavePdf(order)
+function SavePdf({ busy, writingFile, outcome, savePdf }: ReturnType<typeof useSavePdf>) {
   return (
     <div>
       <Button className="w-full" aria-busy={busy} onClick={() => void savePdf()}>
-        <FileDownIcon aria-hidden="true" />
-        {es.tickets.pdf}
+        {writingFile ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" /> : <FileDownIcon aria-hidden="true" />}
+        {writingFile ? es.tickets.pdfSaving : es.tickets.pdf}
       </Button>
       <div role="status">
         {outcome?.saved && (
@@ -99,9 +99,10 @@ function SavePdf({ order }: { order: Order }) {
         )}
       </div>
       {outcome && !outcome.saved && (
-        <div className="mt-2">
-          <FieldError>{outcome.text}</FieldError>
-        </div>
+        <p role="alert" className="mt-2 flex gap-2 font-semibold text-destructive-text">
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{outcome.text}</span>
+        </p>
       )}
     </div>
   )

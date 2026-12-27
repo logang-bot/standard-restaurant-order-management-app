@@ -54,4 +54,9 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+/** For a button that is still read while it is disabled. Faded, its text falls
+ *  below 4.5:1. */
+const READABLE_DISABLED =
+  "disabled:border-border disabled:bg-muted disabled:text-muted-foreground not-aria-busy:disabled:opacity-100"
+
+export { Button, buttonVariants, READABLE_DISABLED }

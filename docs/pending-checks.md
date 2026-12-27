@@ -282,6 +282,8 @@ Only covered by automated tests so far. In a fresh build, on Linux or Windows:
 - [ ] With a ticket open, cancel that order from a second client, and then change the restaurant's name: the open ticket shows both, without closing it.
 - [ ] Leave *Talonarios* open on today past 04:00: within two minutes it shows the new day, without orders. With another day chosen, it stays on that one.
 - [ ] Open *Administrar* from *¿Quién está atendiendo?* without choosing anyone, and click *Generar PDF* in a ticket: it says to choose who is working first, and no save dialog opens.
+- [ ] Click *Generar PDF* and, with the system's save dialog open, try to close the ticket with Esc and with *Cerrar*: it stays open. Cancel the save dialog: both close it again.
+- [ ] Save a ticket to a slow USB stick: from when the place is chosen until it ends, the button says *Guardando PDF…*.
 - [ ] With data that has no restaurant name (a copy from before `first-time-setup`), the ticket starts with the header text, and its dialog says that the name is missing.
 
 ## Decisions to make
@@ -348,7 +350,14 @@ Found while doing `talonarios` (2026-12-27):
 - [ ] **In an 800 px wide window, *Talonarios* leaves about 100 px for the customer,** so a long name or reason takes many lines. Nothing is cut and nothing scrolls sideways. From 1024 px on there is room.
 - [ ] **A PDF that is written but can't be recorded,** for example with the database locked by another program: the window says that something went wrong although the file is there. Accepted in the design, because the other order would record files that don't exist. Trying again replaces it.
 - [ ] **Files over the 250-line limit.** New: `ticketsScreen.test.tsx`, with 255. Eleven that this change touched were already over it, the longest being `backend/tests/orders.rs` (about 1,460), `queue.test.tsx` (885), `backend/src/orders.rs` (749) and `es.ts` (690). Decide whether to split any.
-- [ ] Optional: run `/code-review` and `/design-audit` on it. Neither has been done: only the automatic lint has reviewed its look.
+- [x] Optional: run `/code-review` and `/design-audit` on it. Both were run on 2026-12-27. The review found one thing, already fixed: the ticket could be closed while its PDF was being saved, and then nothing said whether it had failed. The audit found nothing serious, and most of it was fixed the same day. What was left is below.
+
+Left by the design audit of `talonarios` (2026-12-27):
+
+- [ ] **The ticket's text is 14 px,** chosen in `DESIGN.md`, which also says that body text is never under 16. With 16 the paper would scroll sideways in an 800 px wide window, and from 1024 px on there is room. Suggested: 16.
+- [ ] **Who to tell when numbers are missing.** The warning says *avise a quien instaló la aplicación*. Confirm that it is the right person.
+- [ ] **What was typed in *Ajustes* and not saved is lost without a word** on *Volver a pedidos*. All its sections work like that, but the texts of the ticket are the longest. Suggested: one change for all of them, that says *Cambios sin guardar* or asks on leaving.
+- [ ] Smaller ones: *Reintentar* in *Talonarios* shows the last day that loaded until the answer arrives; the error of a text that is too long doesn't say how much to cut, and only the first of the two is marked; the badge in the ticket is the status of the order (*Nuevo*) and the table says *Emitido*, without saying which is which; *Sin saltos en la numeración* could be *No falta ningún número* (it is in the spec); the text of a PDF that can't be saved doesn't fit a full disk or a folder without permission.
 
 ## For later changes
 

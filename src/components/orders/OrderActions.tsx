@@ -1,10 +1,9 @@
 import { ChefHatIcon, CircleCheckIcon, HandPlatterIcon, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, READABLE_DISABLED } from '@/components/ui/button'
 import type { Order, OrderStatus } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
-import { OFF } from './MoreMenu'
 
 const ICON: Partial<Record<OrderStatus, LucideIcon>> = {
   new: ChefHatIcon,
@@ -48,7 +47,7 @@ export function OrderActions({
         disabled={disabled}
         className={cn(
           'h-11 min-w-0 flex-1 has-[>svg]:px-2',
-          OFF,
+          READABLE_DISABLED,
           // Only Registrar is solid.
           next && 'border-transparent bg-accent text-accent-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground',
         )}

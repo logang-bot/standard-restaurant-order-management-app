@@ -41,6 +41,7 @@ const dialogs = () => screen.queryAllByRole('dialog')
 const title = () => inFront().getByRole('heading').textContent
 const paper = () => inFront().getByRole('region', { name: 'Texto del ticket' })
 const lines = () => [...paper().querySelectorAll('p')].map((line) => line.textContent)
+const buttons = () => inFront().getAllByRole('button').map((button) => button.textContent)
 const savePdf = async () => {
   click('Generar PDF')
   await settle()
@@ -68,7 +69,7 @@ describe('the ticket of an order', () => {
     expect(lines()).toContain('Cliente: Carla')
     expect(front()).toHaveTextContent('Nuevo')
     expect(front()).toHaveTextContent('Vista previa · papel de 80 mm')
-    expect(inFront().getAllByRole('button').map((b) => b.textContent)).toEqual(['Generar PDF', 'Cerrar'])
+    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
     expect(front()).not.toHaveTextContent('Falta el nombre')
   })
 
@@ -88,10 +89,12 @@ describe('the ticket of an order', () => {
     backend.unreachable('GET', '/api/orders/12/ticket')
     await openTicket()
     expect(inFront().getByRole('alert')).toHaveTextContent('No se pudo cargar el ticket.')
+    expect(buttons()).toEqual(['Reintentar', 'Cerrar'])
     backend.accept('GET', '/api/orders/12/ticket')
     click('Reintentar')
     await settle()
     expect(lines()).toContain('Cliente: Carla')
+    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
   })
 
   it('shows what another window changes meanwhile', async () => {
@@ -174,6 +177,49 @@ describe('Generar PDF', () => {
     expect(sentPdfs()).toHaveLength(1)
   })
 
+  it('says that it is being saved from when the place is chosen until the end', async () => {
+    const choose = vi.fn<(path: string) => void>()
+    const finish = vi.fn<(response: Response) => void>()
+    choosePlace.mockReturnValueOnce(new Promise((resolve) => choose.mockImplementation(resolve)))
+    await openTicket()
+    backend.answer('POST', PDF, () => new Promise((resolve) => finish.mockImplementation(resolve)))
+    await savePdf()
+    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+    await act(async () => choose(PLACE))
+    expect(buttons()).toEqual(['Guardando PDF…', 'Cerrar'])
+    await act(async () => finish(json(201, { file: 'carla.pdf' })))
+    await settle()
+    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+  })
+
+  it('can not be closed while the place is being chosen', async () => {
+    const choose = vi.fn<(path: string | null) => void>()
+    choosePlace.mockReturnValueOnce(new Promise((resolve) => choose.mockImplementation(resolve)))
+    await openTicket()
+    await savePdf()
+    await press('Escape')
+    expect(dialogs()).toHaveLength(1)
+    expect(inFront().getByRole('button', { name: 'Cerrar' })).toBeDisabled()
+    await act(async () => choose(null))
+    click('Cerrar')
+    expect(dialogs()).toHaveLength(0)
+  })
+
+  it('stays open while the file is being written, to say how it ended', async () => {
+    const finish = vi.fn<(response: Response) => void>()
+    choosePlace.mockResolvedValueOnce(PLACE)
+    await openTicket()
+    backend.answer('POST', PDF, () => new Promise((resolve) => finish.mockImplementation(resolve)))
+    await savePdf()
+    await press('Escape')
+    expect(dialogs()).toHaveLength(1)
+    await act(async () => finish(refusal(409, 'ticket_pdf_failed')))
+    await settle()
+    expect(inFront().getByRole('alert')).toHaveTextContent('No se pudo guardar el PDF.')
+    await press('Escape')
+    expect(dialogs()).toHaveLength(0)
+  })
+
   it.each([
     ['ticket_pdf_failed', 409, /^No se pudo guardar el PDF\. Compruebe que la carpeta exista/],
     ['internal', 500, /^Ocurrió un error interno/],
@@ -211,6 +257,6 @@ describe('Generar PDF', () => {
   it('is not offered in a browser', async () => {
     delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
     await openTicket()
-    expect(inFront().getAllByRole('button').map((b) => b.textContent)).toEqual(['Cerrar'])
+    expect(buttons()).toEqual(['Cerrar'])
   })
 })

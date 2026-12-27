@@ -12,19 +12,27 @@ export interface Outcome {
   text: string
 }
 
+interface Progress {
+  writingFile: boolean
+  outcome?: Outcome
+}
+
+const NOT_STARTED: Progress = { writingFile: false }
+const NOBODY_WORKING: Outcome = { saved: false, text: es.tickets.nobody }
+
 /** Asks where to save the ticket of an order as a PDF, and has the backend
  *  write it there. */
 export function useSavePdf(order: Order) {
   const { api } = useConnection()
   const { user } = useAccess()
-  const [outcome, setOutcome] = useState<Outcome>()
+  const [progress, setProgress] = useState(NOT_STARTED)
   const { busy, run } = useOneAtATime()
-
-  async function saveIt() {
-    setOutcome(undefined)
-    setOutcome(user ? await choosePlaceAndWrite(api, order) : { saved: false, text: es.tickets.nobody })
+  const saveIt = async () => {
+    setProgress(NOT_STARTED)
+    const outcome = user ? await choosePlaceAndWrite(api, order, () => setProgress({ writingFile: true })) : NOBODY_WORKING
+    setProgress({ writingFile: false, outcome })
   }
-  return { busy, outcome, savePdf: () => run(saveIt) }
+  return { ...progress, busy, savePdf: () => run(saveIt) }
 }
 
 /** Runs nothing while something is running. A ref tells, because state is too
@@ -43,10 +51,15 @@ function useOneAtATime() {
 }
 
 /** `undefined` when no place was chosen. */
-async function choosePlaceAndWrite(api: Api, order: Order): Promise<Outcome | undefined> {
+async function choosePlaceAndWrite(
+  api: Api,
+  order: Order,
+  onChosen: () => void,
+): Promise<Outcome | undefined> {
   try {
     const path = await choosePlace(order)
     if (!path) return undefined
+    onChosen()
     const written = await api.send<{ file: string }>('POST', `/api/orders/${order.id}/ticket/pdf`, { path })
     return { saved: true, text: es.tickets.pdfSaved(written.file) }
   } catch (err) {

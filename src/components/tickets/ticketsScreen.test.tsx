@@ -73,9 +73,12 @@ describe('Talonarios', () => {
     await open()
     expect(rows().map((row) => within(row).getAllByRole('cell').slice(0, 5).map((cell) => cell.textContent))).toEqual([
       ['1', '12:41', 'Cliente 1', 'Emitido', 'Bs\u00a035,00'],
-      ['2', '12:50', 'Cliente 2Pedido repetido', 'Anulado', 'Bs\u00a035,00'],
+      ['2', '12:50', 'Cliente 2Motivo: Pedido repetido', 'Anulado', 'Bs\u00a035,00'],
       ['3', '13:05', 'Cliente 3Deshecho al registrar', 'Anulado', 'Bs\u00a035,00'],
       ['4', '13:07', 'Cliente 4', 'Emitido', 'Bs\u00a01.234,50'],
+    ])
+    expect(rows().map((row) => within(row).getAllByRole('cell')[4]!.className.includes('line-through'))).toEqual([
+      false, true, true, false,
     ])
     expect(summary()).toBe('Hoy, 20 dic · 2 emitidos · 2 anulados')
     expect(screen.getByText('Sin saltos en la numeración')).toBeInTheDocument()
@@ -89,10 +92,12 @@ describe('Talonarios', () => {
 
   it('says that a day has no orders, and nothing about its numbering', async () => {
     await open()
-    expect(screen.getByText('No hay pedidos en este día.')).toBeInTheDocument()
+    expect(screen.getByText('Todavía no hay pedidos hoy.')).toBeInTheDocument()
     expect(summary()).toBe('Hoy, 20 dic')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByText(/saltos|Falta/)).not.toBeInTheDocument()
+    await go('Día anterior')
+    expect(screen.getByText('No hay pedidos en este día.')).toBeInTheDocument()
   })
 
   it.each([
@@ -113,7 +118,7 @@ describe('Talonarios', () => {
     backend.unreachable('GET', PATH)
     await open()
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar los talonarios de ese día.')
-    expect(screen.queryByText('No hay pedidos en este día.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/no hay pedidos/i)).not.toBeInTheDocument()
     backend.accept('GET', PATH)
     await go('Reintentar')
     expect(numbers()).toEqual(['1', '2', '3', '4'])

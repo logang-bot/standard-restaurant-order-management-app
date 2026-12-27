@@ -1,17 +1,12 @@
 import { BanIcon, EllipsisIcon, ReceiptTextIcon } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
 import { useRef, useState, type ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, READABLE_DISABLED } from '@/components/ui/button'
 import type { Order } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 
 const MORE = 'data-more-of'
-
-/** For the buttons of an order that is being edited. Faded, the text couldn't
- *  be read. */
-export const OFF =
-  'disabled:border-border disabled:bg-muted disabled:text-muted-foreground not-aria-busy:disabled:opacity-100'
 
 /** The **⋯** of an order, if its card is in the page. */
 export const moreButtonOf = (order: Order) =>
@@ -22,6 +17,7 @@ export function MoreMenu({
   order,
   label,
   disabled,
+  quiet = false,
   onTicket,
   onCancel,
 }: {
@@ -29,6 +25,8 @@ export function MoreMenu({
   /** What it is called, for screen readers. */
   label: string
   disabled: boolean
+  /** On a small card, which it doesn't make taller. */
+  quiet?: boolean
   onTicket: () => void
   /** Asks for the reason. */
   onCancel?: () => void
@@ -60,12 +58,12 @@ export function MoreMenu({
       >
         <Button
           {...{ [MORE]: order.id }}
-          variant="outline"
+          variant={quiet ? 'ghost' : 'outline'}
           size="icon"
           aria-label={text.moreOf(label)}
           title={text.more}
           disabled={disabled}
-          className={cn('size-11 text-muted-foreground', OFF)}
+          className={cn('size-11 text-muted-foreground', READABLE_DISABLED, quiet && '-my-2 -mr-2')}
         >
           <EllipsisIcon aria-hidden="true" />
         </Button>
