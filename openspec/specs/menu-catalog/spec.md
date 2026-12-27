@@ -150,7 +150,7 @@ A manager SHALL be able to turn an item's *Popular* mark on and off from the ite
 - **THEN** the item is marked *Popular*, and it still is after restarting the app
 
 ### Requirement: Sold out for the business day
-A manager SHALL be able to mark an item sold out, or available again, with one click in the item list. A mark SHALL count only during the business day it was made and SHALL end by itself when the next one starts, whether or not the app was running.
+A manager SHALL be able to mark an item sold out, or available again, with one click in the item list. Anyone who is working SHALL be able to do the same from the order view, without a PIN. A mark SHALL count only during the business day it was made and SHALL end by itself when the next one starts, whether or not the app was running.
 
 #### Scenario: Mark sold out
 - **WHEN** a manager switches an item from *Disponible* to *Agotado*
@@ -180,6 +180,11 @@ A manager SHALL be able to mark an item sold out, or available again, with one c
 - **GIVEN** the item list is open and shows an item as *Agotado*
 - **WHEN** the next business day starts
 - **THEN** the list shows it as *Disponible* within two minutes, without a reload
+
+#### Scenario: Marked from the order view
+- **GIVEN** *Ana*, a receptionist, is the current user
+- **WHEN** she marks *Chairo* sold out from its tile
+- **THEN** the item list in Administrar shows it as *Agotado*, and the mark ends when the next business day starts
 
 ### Requirement: Display order
 Categories SHALL have an order, and items an order within their category. The item list SHALL follow category order, then item order. A new category, a new item, and an item moved to another category SHALL go last.

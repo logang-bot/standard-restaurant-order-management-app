@@ -62,7 +62,7 @@ The API SHALL provide `GET /api/health`, returning HTTP 200 with a JSON body con
 - **THEN** the response is 200 with `status` equal to `ok`, the app version, and the current schema version number
 
 ### Requirement: Uniform error format
-Every API error response SHALL use the same JSON body: an `error` object with a stable machine-readable `code` and a `message` meant for logs. The UI SHALL choose the text shown to users from the `code`, never by displaying `message`. Unexpected failures SHALL use HTTP 500 with code `internal` and SHALL NOT expose internal details in the body.
+Every API error response SHALL use the same JSON body: an `error` object with a stable machine-readable `code` and a `message` meant for logs. When a code is specified to carry something the UI needs to offer a way out, the object SHALL have it in `data`; otherwise it SHALL have no `data`. The UI SHALL choose the text shown to users from the `code`, never by displaying `message`. Unexpected failures SHALL use HTTP 500 with code `internal` and SHALL NOT expose internal details in the body.
 
 #### Scenario: Unknown route
 - **WHEN** a request with a valid token targets a path the API does not define
@@ -79,3 +79,7 @@ Every API error response SHALL use the same JSON body: an `error` object with a 
 #### Scenario: Error shown to the user
 - **WHEN** the UI receives an error response with a known code
 - **THEN** it shows the Spanish text for that code from the strings file; for an unknown code it shows a generic Spanish error text
+
+#### Scenario: Error with data
+- **WHEN** registering an order is refused with `order_duplicate`
+- **THEN** the `error` object has the existing order in `data`, next to its `code` and `message`
