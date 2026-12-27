@@ -209,7 +209,7 @@ The bar SHALL have *Para comer aquí* and *Para llevar*, with one of them always
 #### Scenario: Register
 - **GIVEN** the last order is #8 and the bar has dishes for *Fernando*
 - **WHEN** the user clicks *Registrar*
-- **THEN** #9 *Fernando* is highlighted at the top of *Pedidos de hoy*, the message says *Pedido #9 de Fernando registrado*, and the bar is empty
+- **THEN** #9 *Fernando* is highlighted in its place in *Pedidos de hoy*, scrolled into view if it wasn't, the message says *Pedido #9 de Fernando registrado*, and the bar is empty
 
 #### Scenario: Double click
 - **WHEN** the user double-clicks *Registrar*
@@ -270,6 +270,11 @@ When an order looks like a duplicate, a dialog SHALL show the existing order, wh
 #### Scenario: Register anyway
 - **WHEN** the user chooses *Registrar de todos modos*
 - **THEN** the order is registered
+
+#### Scenario: The existing order already left the queue
+- **GIVEN** #8 was delivered 11 minutes ago, and it is the order in the warning
+- **WHEN** the user chooses *Ver pedido existente*
+- **THEN** the search of *Pedidos de hoy* has *#8*, and that card is highlighted
 
 ### Requirement: Undo after registering
 For 8 seconds after a registration, *Deshacer pedido* SHALL be offered with the time left. It SHALL undo the order and put it back in the bar with its name, dishes and notes. Other messages SHALL NOT take its place. It SHALL go away if the order is edited or is no longer *Nuevo*, or if the user leaves the order view. Nothing SHALL be registered while an undo is on its way. After a failure that isn't final it SHALL be offered for 8 more seconds, but not for longer than the backend accepts it.
@@ -414,7 +419,7 @@ Right-clicking a tile, or pressing and holding it on a touch screen, SHALL offer
 - **THEN** the confirmation opens
 
 ### Requirement: Orders of today
-*Pedidos de hoy* SHALL show the orders the backend lists as today's, the newest first, and how many are in progress. It SHALL update by itself when an order changes and when a new business day starts.
+*Pedidos de hoy* SHALL show the orders the backend lists as today's, in the order and for the time that `order-queue` specifies, and how many are in progress. It SHALL update by itself when an order changes and when a new business day starts.
 
 #### Scenario: No orders yet
 - **WHEN** a new business day has no orders
@@ -426,7 +431,7 @@ Right-clicking a tile, or pressing and holding it on a touch screen, SHALL offer
 - **THEN** within two minutes they are gone, except those still within the duplicate window, which show their date next to the number
 
 ### Requirement: Order card
-Each card SHALL show the order's number, customer, status, dishes with their quantities and notes, whether it is to take away, the total, how long ago it was registered and by whom. An undone order SHALL be shown smaller, as *Anulado* with *Deshecho al registrar*.
+Each card SHALL show the order's number, customer, status, dishes with their quantities and notes, whether it is to take away, the total, how long ago it was registered and by whom. A cancelled order SHALL say its reason. An undone order SHALL be shown smaller, as *Anulado* with *Deshecho al registrar*. `order-queue` specifies what the card can do, and when it is smaller.
 
 #### Scenario: New order
 - **GIVEN** *Ana* registered #7 for *Doña Elena* 7 minutes ago
@@ -436,6 +441,11 @@ Each card SHALL show the order's number, customer, status, dishes with their qua
 #### Scenario: Time passes
 - **WHEN** a card stays in view for a few minutes
 - **THEN** how long ago it was registered is kept up to date without a reload
+
+#### Scenario: Cancelled order in a search
+- **GIVEN** #7 was cancelled because *Pedido repetido*
+- **WHEN** a search finds it
+- **THEN** its card has its dishes, *Anulado* and *Pedido repetido*
 
 ### Requirement: Nothing to show
 When there is nothing to order from, or the data can't be loaded, the order view SHALL say so and what to do next. An error SHALL never look like an empty menu or an empty day.
