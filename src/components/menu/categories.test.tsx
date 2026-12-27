@@ -146,7 +146,8 @@ describe('category form', () => {
     type('Nombre', 'SOPAS')
     backend.refuse('POST', POST, 409, 'category_name_taken')
     click('Crear categoría')
-    await waitFor(() => expect(name()).toBeInvalid())
+    await settle()
+    expect(name()).toBeInvalid()
     expect(name()).toHaveAccessibleDescription('Ya existe una categoría con ese nombre.')
     expect(name()).toHaveValue('SOPAS')
     expect(name()).toHaveFocus()
@@ -160,7 +161,8 @@ describe('category form', () => {
     fireEvent.click(visible)
     backend.refuse('PATCH', `${POST}/1`, 409, 'category_has_visible_items')
     click('Guardar cambios')
-    expect(await inDialog().findByRole('alert')).toHaveTextContent(
+    await settle()
+    expect(inDialog().getByRole('alert')).toHaveTextContent(
       'La categoría tiene productos visibles. Primero muévalos a otra categoría u ocúltelos.',
     )
     expect(visible).toHaveFocus()

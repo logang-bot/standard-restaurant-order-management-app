@@ -15,7 +15,7 @@ Last updated: 2026-12-27.
 
 *`persistence-and-backups` tasks 9.1 and 10.3*
 
-- [ ] The run is green on Linux and Windows. If the only failure is *explains why a category with visible items can not be hidden*, run it again: see "Decisions to make".
+- [ ] The run is green on Linux and Windows.
 - [ ] Its artifacts include the `.exe` (Windows), and the `.deb` and AppImage (Linux).
 
 ## 2. Windows PC with no internet
@@ -243,7 +243,7 @@ Found while finishing `first-time-setup` (2026-12-26):
 Found while testing `pin-free-mode` (2026-12-26). It was there before:
 
 - [ ] **Closing any dialog loses the keyboard's place.** After *Cancelar* or Esc, Tab starts again from the top of the window instead of from the button that opened the dialog. Seen on Linux in the packaged app, for example with *Nueva categoría*. Radix gives the focus back only to its own `DialogTrigger`, which the app doesn't use. Fixing it in `src/components/ui/dialog.tsx` would cover every dialog.
-- [ ] **A test fails now and then.** *explains why a category with visible items can not be hidden*, in `src/components/menu/categories.test.tsx`, failed twice while the computer was busy, and in none of 363 repeats in a row. It seems to check the focus just before the form moves it. Waiting for the focus with `waitFor` should fix it.
+- [x] **A test failed now and then.** *explains why a category with visible items can not be hidden*, and in `items.test.tsx` *shows a hidden category at the category or at the visibility* and *shows any other failure in the form*. Fixed on 2026-12-27. They looked for the focus as soon as the error was in the page, but React moves it a moment later. Under load that failed about once in 38 runs. Now they wait with `settle()`, and passed 1,500 runs under the same load.
 
 Found in `pin-free-mode` itself (2026-12-26):
 
