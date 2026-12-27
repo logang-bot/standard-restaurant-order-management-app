@@ -7,7 +7,7 @@ How the app speaks to its users: Spanish-only text kept in one reviewable place,
 ## Requirements
 
 ### Requirement: Spanish text from a single strings file
-All text shown to users SHALL be in Spanish and SHALL come from one strings file in the frontend. UI components SHALL NOT contain user-visible text literals, and a check run with the frontend tests SHALL fail when one is added.
+All text shown to users SHALL be in Spanish and SHALL come from one strings file in the frontend, except the words of a ticket, which SHALL come from one file in the backend. UI components SHALL NOT contain user-visible text literals, and a check run with the frontend tests SHALL fail when one is added.
 
 #### Scenario: Shell text
 - **WHEN** the shell is displayed
@@ -20,6 +20,10 @@ All text shown to users SHALL be in Spanish and SHALL come from one strings file
 #### Scenario: Document language
 - **WHEN** the app window loads
 - **THEN** the document's language is declared as `es-BO`
+
+#### Scenario: Words of a ticket
+- **WHEN** a ticket is shown or saved as a PDF
+- **THEN** its fixed words (*Talonario N°*, *Cliente*, *Para llevar*, *TOTAL*, *Atendido por*, *ANULADO*, *Motivo*) come from the backend's file, and the rest of the dialog from the frontend's
 
 ### Requirement: Money formatting
 Money SHALL be handled as an integer number of centavos and displayed as `Bs`, a non-breaking space, the amount with a dot as the thousands separator and a comma before exactly two decimal digits. The result SHALL be identical on Linux and Windows and SHALL NOT depend on the webview's locale data. Non-integer input SHALL be rejected as a programming error.

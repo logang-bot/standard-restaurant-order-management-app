@@ -228,7 +228,7 @@ An edit SHALL say which version of the order it started from. If the order has c
 - **THEN** it succeeds, and neither the order nor its history changes
 
 ### Requirement: History of an order
-The backend SHALL record each registration, edit, status change and cancellation, and each undo of a registration or a status change, with the employee who did it and the time. What an order contained before each edit SHALL be kept.
+The backend SHALL record each registration, edit, status change and cancellation, and each undo of a registration or a status change, with the employee who did it and the time. What an order contained before each edit SHALL be kept. Each PDF made of its ticket SHALL be recorded in the same way, but SHALL NOT count as something that happened to the order: neither when it was finished nor what can be undone SHALL change.
 
 #### Scenario: Registered, edited and seen later
 - **GIVEN** *Ana* registered #7 with 2 *Silpancho* and *Luis* edited it to 1
@@ -244,6 +244,16 @@ The backend SHALL record each registration, edit, status change and cancellation
 - **GIVEN** *Ana* moved #7 to *Preparando* and undid it, and *Luis* then cancelled it
 - **WHEN** its history is read from the database
 - **THEN** after the registration it has the move and its undo by *Ana* and the cancellation by *Luis*, each with its time and the status before and after it
+
+#### Scenario: PDF of a ticket
+- **GIVEN** *Luis* saved the ticket of #7 as a PDF twice
+- **WHEN** its history is read from the database
+- **THEN** it has both, each with *Luis* and its time, and #7 has the status and the version it had
+
+#### Scenario: PDF of a finished order
+- **GIVEN** #3 was marked *Entregado* at 12:30
+- **WHEN** its ticket is saved as a PDF at 12:38
+- **THEN** #3 still says that it was finished at 12:30
 
 ### Requirement: Read today's orders
 The backend SHALL list the orders of the current business day, the newest first, undone ones included, each with its lines, total, status, who registered it and when. A finished one SHALL also say when it was finished, and a cancelled one its reason, unless it was undone. Orders of the previous day that are still within the duplicate window SHALL be listed too. Reading SHALL NOT need a current user.
@@ -357,6 +367,11 @@ A move SHALL be undoable for 30 seconds, while it is the last thing that happene
 - **GIVEN** a move was undone, but the answer never reached the window
 - **WHEN** the same undo is sent again
 - **THEN** it succeeds, and the history has one undo
+
+#### Scenario: PDF saved meanwhile
+- **GIVEN** #6 was moved to *Preparando* 10 seconds ago, and its ticket was saved as a PDF after that
+- **WHEN** the move is undone
+- **THEN** #6 is *Nuevo*
 
 ### Requirement: Cancel an order
 A *Nuevo*, *Preparando* or *Listo* order SHALL be cancellable with a reason of 1 to 80 characters, without spaces around it. Without a valid reason it SHALL be refused with `bad_request`. Cancelling any other order SHALL be refused with `order_status_changed`, except that repeating a cancellation with the same reason SHALL succeed and change nothing. A cancelled order SHALL keep its number and lines, and SHALL NOT change again.

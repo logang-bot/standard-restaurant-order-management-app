@@ -371,7 +371,7 @@ A manager SHALL be able to generate a new recovery code in *Ajustes*, after a co
 - **THEN** no code is generated and the old one still works
 
 ### Requirement: Orders need a current user
-Registering, editing, moving, cancelling and undoing an order, undoing a move, and marking a dish sold out from the order view, SHALL need a current user, whatever their role. Without one, the backend SHALL refuse the request with status 403 and code `session_required`, and change nothing. The app SHALL then ask who is working and keep what is in the order bar. Reading and searching the orders SHALL NOT need one.
+Registering, editing, moving, cancelling and undoing an order, undoing a move, saving a ticket as a PDF, and marking a dish sold out from the order view, SHALL need a current user, whatever their role. Without one, the backend SHALL refuse the request with status 403 and code `session_required`, and change nothing. The app SHALL then ask who is working and keep what is in the order bar. Reading and searching the orders and seeing a ticket SHALL NOT need one.
 
 #### Scenario: Who registered it
 - **GIVEN** *Ana* is the current user
@@ -400,3 +400,13 @@ Registering, editing, moving, cancelling and undoing an order, undoing a move, a
 #### Scenario: Nobody is working when it is moved
 - **WHEN** a request with a valid app token but no current user moves, cancels or undoes a move of an order
 - **THEN** it is refused with `session_required` and the order doesn't change
+
+#### Scenario: Who saved a PDF
+- **GIVEN** *Luis*, a receptionist, is the current user
+- **WHEN** he saves the ticket of an order that *Ana* registered as a PDF
+- **THEN** no PIN is asked for, and the history says that *Luis* did it
+
+#### Scenario: PDF from Administrar with nobody working
+- **GIVEN** a manager opened Administrar from *¿Quién está atendiendo?*, so nobody is the current user
+- **WHEN** they open a ticket in *Talonarios* and click *Generar PDF*
+- **THEN** the ticket is shown, no place to save is asked for, no file is created, and the dialog says to choose who is working first
