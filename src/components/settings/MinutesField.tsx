@@ -8,7 +8,7 @@ const MAX_MINUTES = 60
 export const validMinutes = (text: string) =>
   /^\d+$/.test(text.trim()) && Number(text) >= MIN_MINUTES && Number(text) <= MAX_MINUTES
 
-/** Minutes without use, for the idle lock and the hidden screen. */
+/** Minutes, for the idle lock, the hidden screen and the duplicate warning. */
 export function MinutesField({
   id,
   label,

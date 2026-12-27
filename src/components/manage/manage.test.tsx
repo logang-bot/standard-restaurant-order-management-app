@@ -27,7 +27,7 @@ describe('Manage area', () => {
     expect(heading()).toBe('Productos')
     click('Volver a pedidos')
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(heading()).toBe('Pedidos de hoy')
   })
 
   it('switches section, with only the open one reachable', async () => {

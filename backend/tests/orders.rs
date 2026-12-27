@@ -1,0 +1,996 @@
+//! orders spec: the rules, without HTTP.
+
+mod common;
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use backend::db::{self, Db, MIGRATIONS};
+use backend::employees::{self, EmployeeChanges, EmployeeError};
+use backend::menu::{self, ItemChanges, NewCategory, NewItem};
+use backend::orders::{self, Match, NewLine, NewOrder, Order, OrderEdit, OrderError, Saved, Service, Status};
+use common::SetTime;
+use rusqlite::Connection;
+use rusqlite::types::Value;
+use serde_json::json;
+
+type Result<T> = std::result::Result<T, OrderError>;
+
+const ANA: i64 = 1;
+const LUIS: i64 = 2;
+
+/// *Platos*: silpancho at Bs 35,00, chairo at Bs 18,00 and pique at Bs 60,00.
+/// *Bebidas*: api at Bs 6,50.
+const SILPANCHO: i64 = 1;
+const CHAIRO: i64 = 2;
+const PIQUE: i64 = 3;
+const API: i64 = 4;
+const PLATOS: i64 = 1;
+
+/// A menu and two employees in a real database, at a time the test sets.
+struct Fixture {
+    _tmp: tempfile::TempDir,
+    conn: Connection,
+    time: SetTime,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+        // Directly: the rules want a manager first, and these need none.
+        conn.execute_batch(
+            "INSERT INTO employees (name, name_key, role)
+             VALUES ('Ana', 'ana', 'receptionist'), ('Luis', 'luis', 'receptionist');",
+        )
+        .unwrap();
+        let time = SetTime::new("2026-12-26T12:00:00");
+        let mut fixture = Self { _tmp: tmp, conn, time };
+        fixture.menu(|tx| {
+            for (name, color) in [("Platos", "orange"), ("Bebidas", "blue")] {
+                menu::create_category(tx, NewCategory { name: name.into(), color: color.into() })?;
+            }
+            Ok(0)
+        });
+        for (category_id, name, price_centavos) in
+            [(PLATOS, "Silpancho", 3500), (PLATOS, "Chairo", 1800), (PLATOS, "Pique macho", 6000), (2, "Api", 650)]
+        {
+            fixture.add_item(category_id, name, price_centavos);
+        }
+        fixture
+    }
+
+    fn menu(&mut self, change: impl FnOnce(&Connection) -> std::result::Result<i64, menu::MenuError>) -> i64 {
+        menu::write(&mut self.conn, self.time.clock().today(), change).unwrap().0
+    }
+
+    fn add_item(&mut self, category_id: i64, name: &str, price_centavos: i64) -> i64 {
+        let today = self.time.clock().today();
+        let new = NewItem { name: name.into(), category_id, price_centavos, ..Default::default() };
+        self.menu(|tx| menu::create_item(tx, new, today))
+    }
+
+    fn change_item(&mut self, id: i64, changes: ItemChanges) {
+        let today = self.time.clock().today();
+        self.menu(|tx| menu::update_item(tx, id, changes, today));
+    }
+
+    fn set_price(&mut self, id: i64, price: i64) {
+        self.change_item(id, ItemChanges { price_centavos: Some(price), ..Default::default() });
+    }
+
+    /// The total at today's prices, as the order bar shows it.
+    fn total(&self, lines: &[NewLine]) -> i64 {
+        let menu = menu::load(&self.conn, self.time.clock().today()).unwrap();
+        let price = |id| menu.items.iter().find(|item| item.id == id).map_or(0, |item| item.price_centavos);
+        lines.iter().map(|line| line.quantity * price(line.item_id)).sum()
+    }
+
+    /// A request as the order bar would send it, with a key of its own.
+    fn order(&self, customer: &str, dishes: &[(i64, i64)]) -> NewOrder {
+        static KEYS: AtomicUsize = AtomicUsize::new(1);
+        let lines = lines(dishes);
+        NewOrder {
+            idempotency_key: format!("{:032x}", KEYS.fetch_add(1, Ordering::Relaxed)),
+            customer_name: customer.into(),
+            service: Service::DineIn,
+            total_centavos: self.total(&lines),
+            lines,
+            confirmed_duplicate_id: None,
+        }
+    }
+
+    /// An order that looks like no other one of the test.
+    fn unique_order(&self) -> NewOrder {
+        static NUMBERS: AtomicUsize = AtomicUsize::new(1);
+        let n = NUMBERS.fetch_add(1, Ordering::Relaxed) as i64;
+        self.order(&format!("Cliente {n}"), &[(API, n % 99 + 1), (CHAIRO, n / 99 + 1)])
+    }
+
+    fn sell_out(&mut self, id: i64) {
+        self.change_item(id, ItemChanges { sold_out: Some(true), ..Default::default() });
+    }
+
+    /// Sends every request at the same moment.
+    async fn register_together(self, requests: Vec<NewOrder>) -> Vec<Result<Saved>> {
+        let db = Db::new(self.conn);
+        let tasks: Vec<_> = requests
+            .into_iter()
+            .map(|new| {
+                let (db, clock) = (db.clone(), self.time.clock());
+                tokio::spawn(async move {
+                    db.call(move |conn| Ok(orders::register(conn, &clock, ANA, new))).await.unwrap()
+                })
+            })
+            .collect();
+        let mut results = Vec::new();
+        for task in tasks {
+            results.push(task.await.unwrap());
+        }
+        results
+    }
+
+    /// Registers as *Ana*, and checks that a refusal leaves the tables as they
+    /// were.
+    fn try_register(&mut self, new: NewOrder) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::register(conn, &time.clock(), ANA, new))
+    }
+
+    fn register(&mut self, new: NewOrder) -> Order {
+        let saved = self.try_register(new).unwrap();
+        assert!(saved.changed);
+        saved.order
+    }
+
+    fn unless_refused<T>(&mut self, change: impl FnOnce(&mut Connection, &SetTime) -> Result<T>) -> Result<T> {
+        let before = dump(&self.conn);
+        let result = change(&mut self.conn, &self.time);
+        if result.is_err() {
+            assert_eq!(dump(&self.conn), before, "a refusal changes nothing");
+        }
+        result
+    }
+
+    /// Registers an order that looks like no other one.
+    fn registered(&mut self) -> Order {
+        let new = self.unique_order();
+        self.register(new)
+    }
+
+    /// Undoes as *Luis*.
+    fn undo(&mut self, id: i64) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::undo(conn, &time.clock(), LUIS, id))
+    }
+
+    /// Edits as *Luis*.
+    fn edit(&mut self, id: i64, edit: OrderEdit) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::edit(conn, &time.clock(), LUIS, id, edit))
+    }
+
+    /// As `order-queue` will do it.
+    fn set_status(&self, id: i64, status: &str) {
+        let reason = (status == "cancelled").then_some("x");
+        self.conn
+            .execute("UPDATE orders SET status = ?2, cancel_reason = ?3 WHERE id = ?1", (id, status, reason))
+            .unwrap();
+    }
+
+    /// The order's history: what happened, who did it, and the version after it.
+    fn history(&self, id: i64) -> Vec<(String, i64, i64)> {
+        self.conn
+            .prepare("SELECT kind, employee_id, version FROM order_events WHERE order_id = ?1 ORDER BY id")
+            .unwrap()
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .map(std::result::Result::unwrap)
+            .collect()
+    }
+
+    /// The numbers of the orders that are listed, with their business day.
+    fn listed(&self) -> Vec<(i64, String)> {
+        let list = orders::list(&self.conn, self.time.clock().moment()).unwrap();
+        list.orders.into_iter().map(|order| (order.number, order.business_day.to_string())).collect()
+    }
+
+    /// What the database has for the order now.
+    fn saved(&self, id: i64) -> Order {
+        orders::find(&self.conn, id).unwrap()
+    }
+}
+
+/// Every stored value of the order tables.
+fn dump(conn: &Connection) -> Vec<String> {
+    let mut rows = Vec::new();
+    for table in ["orders", "order_lines", "order_events"] {
+        let mut statement = conn.prepare(&format!("SELECT * FROM {table} ORDER BY rowid")).unwrap();
+        let columns = statement.column_count();
+        let mut found = statement.query([]).unwrap();
+        while let Some(row) = found.next().unwrap() {
+            let values: Vec<Value> = (0..columns).map(|i| row.get(i).unwrap()).collect();
+            rows.push(format!("{table} {values:?}"));
+        }
+    }
+    rows
+}
+
+fn lines(dishes: &[(i64, i64)]) -> Vec<NewLine> {
+    dishes.iter().map(|&(item_id, quantity)| NewLine { item_id, quantity, note: String::new() }).collect()
+}
+
+fn with_note(mut order: NewOrder, line: usize, note: &str) -> NewOrder {
+    order.lines[line].note = note.into();
+    order
+}
+
+/// An edit that changes nothing.
+fn edit_of(order: &Order) -> OrderEdit {
+    OrderEdit {
+        version: order.version,
+        customer_name: order.customer_name.clone(),
+        service: order.service,
+        lines: order
+            .lines
+            .iter()
+            .map(|line| NewLine { item_id: line.item_id, quantity: line.quantity, note: line.note.clone() })
+            .collect(),
+        total_centavos: order.total_centavos,
+    }
+}
+
+/// The dishes of an order: which, how many, and at what price.
+fn dishes(order: &Order) -> Vec<(i64, i64, i64)> {
+    order.lines.iter().map(|line| (line.item_id, line.quantity, line.unit_price_centavos)).collect()
+}
+
+macro_rules! refused {
+    ($result:expr, $error:pat, $why:expr) => {
+        match $result {
+            Ok(_) => panic!("accepted: {}", $why),
+            Err(err) => assert!(matches!(err, $error), "{}: {err:?}", $why),
+        }
+    };
+}
+
+// --- 2.2 content ---
+
+#[test]
+fn an_order_is_saved_with_its_content_total_and_author() {
+    let mut f = Fixture::new();
+    let mut new = f.order("  Carla ", &[(SILPANCHO, 2), (API, 1)]);
+    new.service = Service::Takeaway;
+    let new = with_note(new, 0, "  uno sin cebolla ");
+    let order = f.register(new);
+
+    assert_eq!(
+        serde_json::to_value(&order).unwrap(),
+        json!({
+            "id": 1,
+            "businessDay": "2026-12-26",
+            "number": 1,
+            "customerName": "Carla",
+            "service": "takeaway",
+            "status": "new",
+            "undone": false,
+            "version": 1,
+            "totalCentavos": 7650,
+            "createdAt": f.time.clock().moment().at,
+            "createdBy": { "id": ANA, "name": "Ana" },
+            "lines": [
+                { "itemId": SILPANCHO, "name": "Silpancho", "unitPriceCentavos": 3500, "quantity": 2, "note": "uno sin cebolla" },
+                { "itemId": API, "name": "Api", "unitPriceCentavos": 650, "quantity": 1, "note": "" },
+            ],
+        })
+    );
+    assert_eq!(f.saved(order.id), order, "the returned order is the saved one");
+
+    let event: (i64, String, Option<String>, String, i64, String, String, i64) = f
+        .conn
+        .query_row(
+            "SELECT order_id, kind, from_status, to_status, version, customer_name, service, employee_id
+             FROM order_events",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+        )
+        .unwrap();
+    let text = |s: &str| s.to_owned();
+    assert_eq!(event, (1, text("registered"), None, text("new"), 1, text("Carla"), text("takeaway"), ANA));
+}
+
+#[test]
+fn each_limit_is_accepted_and_one_beyond_it_is_not() {
+    let mut f = Fixture::new();
+    let many: Vec<(i64, i64)> = (0..51).map(|n| (f.add_item(PLATOS, &format!("Plato {n}"), 100), 1)).collect();
+
+    // Accented letters count as one character.
+    let accepted = [
+        f.order("C", &[(API, 1)]),
+        f.order(&"ñ".repeat(40), &[(SILPANCHO, 99)]),
+        f.order("Fernando", &many[..50]),
+        with_note(f.order("Rosa", &[(CHAIRO, 1)]), 0, &"á".repeat(80)),
+    ];
+    for new in accepted {
+        f.register(new);
+    }
+
+    let refusals = [
+        ("no name", f.order("", &[(PIQUE, 1)])),
+        ("only spaces", f.order("  \u{a0} ", &[(PIQUE, 1)])),
+        ("a name of 41", f.order(&"ñ".repeat(41), &[(PIQUE, 1)])),
+        ("no lines", f.order("Luz", &[])),
+        ("51 lines", f.order("Luz", &many)),
+        ("a quantity of 0", f.order("Luz", &[(PIQUE, 0)])),
+        ("a negative quantity", f.order("Luz", &[(PIQUE, -1)])),
+        ("a quantity of 100", f.order("Luz", &[(PIQUE, 100)])),
+        ("a note of 81", with_note(f.order("Luz", &[(PIQUE, 1)]), 0, &"á".repeat(81))),
+        ("the same dish twice", f.order("Luz", &[(PIQUE, 1), (API, 1), (PIQUE, 1)])),
+    ];
+    for (why, new) in refusals {
+        refused!(f.try_register(new), OrderError::Invalid(_), why);
+    }
+}
+
+#[test]
+fn a_request_has_to_say_everything_and_nothing_else() {
+    let whole = json!({
+        "idempotencyKey": "0".repeat(32),
+        "customerName": "Carla",
+        "service": "dine_in",
+        "lines": [{ "itemId": 1, "quantity": 1 }],
+        "totalCentavos": 3500,
+    });
+    let parsed: NewOrder = serde_json::from_value(whole.clone()).unwrap();
+    assert_eq!((parsed.lines[0].note.as_str(), parsed.confirmed_duplicate_id), ("", None));
+
+    for field in ["idempotencyKey", "customerName", "service", "lines", "totalCentavos"] {
+        let mut without = whole.clone();
+        without.as_object_mut().unwrap().remove(field);
+        assert!(serde_json::from_value::<NewOrder>(without).is_err(), "without {field}");
+    }
+    for (field, wrong) in [("service", json!("delivery")), ("service", json!(null)), ("employeeId", json!(2))] {
+        let mut with = whole.clone();
+        with[field] = wrong;
+        assert!(serde_json::from_value::<NewOrder>(with.clone()).is_err(), "{with}");
+    }
+    for quantity in [json!(1.5), json!("2"), json!(null)] {
+        let mut with = whole.clone();
+        with["lines"][0]["quantity"] = quantity;
+        assert!(serde_json::from_value::<NewOrder>(with.clone()).is_err(), "{with}");
+    }
+}
+
+#[test]
+fn a_later_change_of_the_menu_leaves_the_order_as_it_was() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 2)]);
+    let order = f.register(new);
+    f.change_item(
+        SILPANCHO,
+        ItemChanges {
+            name: Some("Silpancho cochabambino".into()),
+            price_centavos: Some(4000),
+            active: Some(false),
+            ..Default::default()
+        },
+    );
+    assert_eq!(f.saved(order.id), order);
+    assert_eq!((order.lines[0].name.as_str(), order.total_centavos), ("Silpancho", 7000));
+}
+
+#[test]
+fn a_total_the_user_did_not_see_is_refused() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    f.set_price(SILPANCHO, 4000);
+    refused!(f.try_register(new.clone()), OrderError::TotalChanged, "the old price");
+    assert_eq!(f.register(NewOrder { total_centavos: 4000, ..new }).total_centavos, 4000);
+}
+
+// --- 2.3 daily number ---
+
+#[test]
+fn numbers_start_at_1_each_business_day() {
+    let mut f = Fixture::new();
+    for (local, number, day) in [
+        ("2026-12-26T12:00:00", 1, "2026-12-26"),
+        ("2026-12-26T12:00:00", 2, "2026-12-26"),
+        ("2026-12-26T23:50:00", 3, "2026-12-26"),
+        ("2026-12-27T00:30:00", 4, "2026-12-26"),
+        ("2026-12-27T03:59:59.999", 5, "2026-12-26"),
+        ("2026-12-27T04:00:00", 1, "2026-12-27"),
+        ("2026-12-27T04:00:01", 2, "2026-12-27"),
+    ] {
+        f.time.set(local);
+        let new = f.unique_order();
+        let order = f.register(new);
+        assert_eq!((order.number, order.business_day.to_string().as_str()), (number, day), "{local}");
+    }
+}
+
+#[test]
+fn a_refused_order_uses_no_number() {
+    let mut f = Fixture::new();
+    let new = f.unique_order();
+    assert_eq!(f.register(new).number, 1);
+    let new = f.unique_order();
+    let wrong = NewOrder { total_centavos: 1, ..new.clone() };
+    refused!(f.try_register(wrong), OrderError::TotalChanged, "a wrong total");
+    assert_eq!(f.register(new).number, 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn orders_sent_together_get_every_number_once() {
+    let f = Fixture::new();
+    let requests = (0..20).map(|_| f.unique_order()).collect();
+    let mut numbers: Vec<i64> =
+        f.register_together(requests).await.into_iter().map(|saved| saved.unwrap().order.number).collect();
+    numbers.sort();
+    assert_eq!(numbers, (1..=20).collect::<Vec<_>>());
+}
+
+// --- 2.4 the same request again ---
+
+#[test]
+fn the_same_request_again_gives_the_saved_order() {
+    let mut f = Fixture::new();
+    let new = with_note(f.order("Carla", &[(SILPANCHO, 2), (API, 1)]), 1, "sin hielo");
+    let order = f.register(new.clone());
+    let before = dump(&f.conn);
+
+    let again = |f: &mut Fixture, new: NewOrder, when: &str| {
+        let saved = f.try_register(new).unwrap();
+        assert!(!saved.changed, "{when}");
+        assert_eq!(saved.order, order, "{when}");
+        assert_eq!(dump(&f.conn), before, "{when}");
+    };
+    again(&mut f, new.clone(), "at once");
+    again(&mut f, NewOrder { customer_name: " Carla ".into(), ..new.clone() }, "with spaces");
+    f.set_price(SILPANCHO, 4000);
+    again(&mut f, new.clone(), "after a price changed");
+    again(&mut f, NewOrder { total_centavos: 8650, ..new.clone() }, "with the total at the new price");
+    f.sell_out(API);
+    again(&mut f, new.clone(), "after a dish sold out");
+    f.time.set("2026-12-27T12:00:00");
+    again(&mut f, new, "on the next day");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_same_request_sent_together_is_saved_once() {
+    let f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 2)]);
+    let results = f.register_together(vec![new; 10]).await;
+    let saved: Vec<Saved> = results.into_iter().map(Result::unwrap).collect();
+    assert_eq!(saved.iter().filter(|saved| saved.changed).count(), 1);
+    assert!(saved.iter().all(|other| other.order == saved[0].order));
+}
+
+#[test]
+fn the_same_key_with_other_content_is_refused_with_the_saved_order() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 2), (API, 1)]);
+    let order = f.register(new.clone());
+    let changed = |change: &dyn Fn(&mut NewOrder)| {
+        let mut new = new.clone();
+        change(&mut new);
+        new
+    };
+    for (what, other) in [
+        ("the name", changed(&|new| new.customer_name = "carla".into())),
+        ("the service", changed(&|new| new.service = Service::Takeaway)),
+        ("a quantity", changed(&|new| new.lines[0].quantity = 3)),
+        ("a note", changed(&|new| new.lines[0].note = "sin cebolla".into())),
+        ("one dish less", changed(&|new| new.lines.truncate(1))),
+        ("another dish", changed(&|new| new.lines.push(NewLine { item_id: CHAIRO, quantity: 1, note: "".into() }))),
+    ] {
+        match f.try_register(other) {
+            Err(OrderError::KeyUsed(saved)) => assert_eq!(*saved, order, "{what}"),
+            other => panic!("{what}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_malformed_key_is_refused() {
+    let mut f = Fixture::new();
+    for key in ["", "abc", &"0".repeat(31), &"0".repeat(33), &"g".repeat(32), &"ñ".repeat(16)] {
+        let new = NewOrder { idempotency_key: key.into(), ..f.unique_order() };
+        refused!(f.try_register(new), OrderError::Invalid(_), key);
+    }
+}
+
+// --- 2.5 availability ---
+
+#[test]
+fn only_dishes_that_are_visible_and_not_sold_out_can_be_ordered() {
+    let mut f = Fixture::new();
+    f.change_item(PIQUE, ItemChanges { active: Some(false), ..Default::default() });
+    let new = f.order("Carla", &[(API, 1), (PIQUE, 1)]);
+    refused!(f.try_register(new), OrderError::ItemUnavailable, "a hidden dish");
+
+    f.sell_out(CHAIRO);
+    let new = f.order("Carla", &[(API, 1), (CHAIRO, 1)]);
+    refused!(f.try_register(new.clone()), OrderError::ItemUnavailable, "sold out today");
+    f.time.set("2026-12-27T03:59:00");
+    refused!(f.try_register(new.clone()), OrderError::ItemUnavailable, "still the same business day");
+    f.time.set("2026-12-27T04:00:00");
+    f.register(new);
+
+    // The menu's rules don't let a visible dish be in a hidden category.
+    f.conn.execute("UPDATE categories SET active = 0 WHERE id = ?1", [PLATOS]).unwrap();
+    let new = f.order("Luz", &[(SILPANCHO, 1)]);
+    refused!(f.try_register(new), OrderError::ItemUnavailable, "a hidden category");
+}
+
+#[test]
+fn an_unknown_dish_is_not_found() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(API, 1), (999, 1)]);
+    refused!(f.try_register(new), OrderError::ItemNotFound, "item 999");
+}
+
+#[test]
+fn a_dish_that_is_unavailable_is_said_before_a_price_that_changed() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(API, 1), (CHAIRO, 1)]);
+    f.set_price(API, 700);
+    f.sell_out(CHAIRO);
+    refused!(f.try_register(new), OrderError::ItemUnavailable, "both");
+}
+
+// --- 2.6 duplicates ---
+
+macro_rules! duplicate_of {
+    ($result:expr, $order:expr, $matched:expr, $why:expr) => {
+        match $result {
+            Err(OrderError::Duplicate { order, matched }) => {
+                assert_eq!((order.id, matched), ($order.id, $matched), "{}", $why);
+                assert_eq!(*order, $order, "{}", $why);
+            }
+            other => panic!("{}: {other:?}", $why),
+        }
+    };
+}
+
+#[test]
+fn the_same_dishes_in_the_same_quantities_are_a_duplicate() {
+    let mut f = Fixture::new();
+    let new = f.order("José", &[(SILPANCHO, 2), (API, 1)]);
+    let first = f.register(new);
+
+    let mut same = with_note(f.order("Luz", &[(API, 1), (SILPANCHO, 2)]), 0, "sin hielo");
+    same.service = Service::Takeaway;
+    duplicate_of!(f.try_register(same), first, Match::Items, "another order, note and service");
+
+    for dishes in [&[(SILPANCHO, 3), (API, 1)][..], &[(SILPANCHO, 2)], &[(SILPANCHO, 2), (API, 1), (CHAIRO, 1)], &[(SILPANCHO, 1), (API, 2)]] {
+        let new = f.order(&format!("Cliente de {dishes:?}"), dishes);
+        f.register(new);
+    }
+}
+
+#[test]
+fn the_same_name_is_a_duplicate_whatever_its_case_and_accents() {
+    let mut f = Fixture::new();
+    let new = f.order("José  María", &[(SILPANCHO, 2)]);
+    let first = f.register(new);
+    let same = f.order("jose maria", &[(API, 1)]);
+    duplicate_of!(f.try_register(same), first, Match::Customer, "only the name");
+    let both = f.order("JOSÉ MARÍA", &[(SILPANCHO, 2)]);
+    duplicate_of!(f.try_register(both), first, Match::Items, "the dishes win when both match");
+}
+
+#[test]
+fn the_newest_match_is_the_one_reported() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    f.register(new);
+    let new = f.order("Luz", &[(API, 3)]);
+    let newest = f.register(new);
+    let new = f.unique_order();
+    f.register(new);
+    let both = f.order("Carla", &[(API, 3)]);
+    duplicate_of!(f.try_register(both), newest, Match::Items, "the dishes of the second");
+    let new = f.order("Luz", &[(SILPANCHO, 1)]);
+    duplicate_of!(f.try_register(new), newest, Match::Customer, "the name of the second");
+}
+
+#[test]
+fn an_order_counts_for_less_than_the_window() {
+    let mut f = Fixture::new();
+    f.time.set("2026-12-26T12:00:00");
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    let first = f.register(new);
+    let again = f.order("Carla", &[(SILPANCHO, 1)]);
+    f.time.set("2026-12-26T12:14:59.999");
+    duplicate_of!(f.try_register(again.clone()), first, Match::Items, "just before 15 minutes");
+    f.time.set("2026-12-26T12:15:00");
+    f.register(again);
+}
+
+#[test]
+fn an_order_of_the_previous_business_day_still_counts() {
+    let mut f = Fixture::new();
+    f.time.set("2026-12-27T03:55:00");
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    let first = f.register(new);
+    f.time.set("2026-12-27T04:02:00");
+    let new = f.order("Carla", &[(API, 1)]);
+    duplicate_of!(f.try_register(new), first, Match::Customer, "across 04:00");
+}
+
+#[test]
+fn undone_and_cancelled_orders_are_not_duplicates() {
+    let mut f = Fixture::new();
+    for cancelled in ["undone = 1", "cancel_reason = 'x'"] {
+        let new = f.order("Carla", &[(SILPANCHO, 1)]);
+        let order = f.register(new);
+        f.conn
+            .execute(&format!("UPDATE orders SET status = 'cancelled', {cancelled} WHERE id = ?1"), [order.id])
+            .unwrap();
+    }
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    f.register(new);
+}
+
+#[test]
+fn an_order_from_the_future_counts_as_recent() {
+    let mut f = Fixture::new();
+    f.time.set("2026-12-28T12:00:00");
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    let first = f.register(new);
+    f.time.set("2026-12-26T12:00:00");
+    let new = f.order("Carla", &[(API, 1)]);
+    duplicate_of!(f.try_register(new), first, Match::Customer, "the clock was set back");
+}
+
+#[test]
+fn a_confirmed_duplicate_and_older_ones_do_not_ask_again_and_a_newer_one_does() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    f.register(new);
+    let mut new = f.order("Carla", &[(API, 1)]);
+    let warned = f.try_register(new.clone()).unwrap_err();
+    let OrderError::Duplicate { order, .. } = warned else { panic!("{warned:?}") };
+    new.confirmed_duplicate_id = Some(order.id);
+    let second = f.register(new);
+
+    // Another window registers a third one while the dialog about the second is open.
+    let mut late = f.order("Carla", &[(CHAIRO, 1)]);
+    duplicate_of!(f.try_register(late.clone()), second, Match::Customer, "the newest");
+    let mut other_window = f.order("Carla", &[(PIQUE, 1)]);
+    other_window.confirmed_duplicate_id = Some(second.id);
+    let third = f.register(other_window);
+    late.confirmed_duplicate_id = Some(second.id);
+    duplicate_of!(f.try_register(late.clone()), third, Match::Customer, "a newer one");
+    late.confirmed_duplicate_id = Some(third.id);
+    f.register(late);
+}
+
+// --- 3.1 undo ---
+
+const NOT_NEW: [&str; 4] = ["preparing", "ready", "delivered", "cancelled"];
+
+#[test]
+fn an_undone_order_keeps_its_number_and_lines_and_is_marked() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let undone = f.undo(order.id).unwrap();
+    assert!(undone.changed);
+    assert_eq!(undone.order, Order { status: Status::Cancelled, undone: true, ..order.clone() });
+    assert_eq!(f.saved(order.id), undone.order);
+    assert_eq!(f.history(order.id), [("registered".into(), ANA, 1), ("undone".into(), LUIS, 1)]);
+
+    let next = f.order(&order.customer_name, &[(SILPANCHO, 1)]);
+    assert_eq!(f.register(next).number, order.number + 1);
+}
+
+#[test]
+fn an_order_can_be_undone_for_30_seconds() {
+    let mut f = Fixture::new();
+    for (local, in_time) in [("2026-12-26T12:00:30", true), ("2026-12-26T12:00:30.001", false), ("2026-12-26T12:00:31", false)] {
+        f.time.set("2026-12-26T12:00:00");
+        let order = f.registered();
+        f.time.set(local);
+        if in_time {
+            f.undo(order.id).unwrap();
+        } else {
+            refused!(f.undo(order.id), OrderError::UndoExpired, local);
+            assert_eq!(f.saved(order.id).status, Status::New);
+        }
+    }
+}
+
+#[test]
+fn an_order_that_was_edited_or_moved_on_can_not_be_undone() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    f.edit(order.id, OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) }).unwrap();
+    refused!(f.undo(order.id), OrderError::NotEditable, "edited");
+    for status in NOT_NEW {
+        let order = f.registered();
+        f.set_status(order.id, status);
+        refused!(f.undo(order.id), OrderError::NotEditable, status);
+    }
+}
+
+#[test]
+fn undoing_twice_succeeds_and_is_recorded_once() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let first = f.undo(order.id).unwrap();
+    f.time.set("2026-12-26T13:00:00");
+    let second = f.undo(order.id).unwrap();
+    assert_eq!((second.changed, second.order), (false, first.order));
+    assert_eq!(f.history(order.id).len(), 2);
+}
+
+#[test]
+fn an_unknown_order_is_not_found() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    refused!(f.undo(999), OrderError::NotFound, "undo");
+    refused!(f.edit(999, edit_of(&order)), OrderError::NotFound, "edit");
+}
+
+// --- 3.2 edit ---
+
+#[test]
+fn an_edit_changes_what_was_asked_and_keeps_the_rest() {
+    let mut f = Fixture::new();
+    f.time.set("2026-12-27T03:58:00");
+    let new = with_note(f.order("Carla", &[(SILPANCHO, 2), (CHAIRO, 1)]), 1, "poco picante");
+    let order = f.register(new);
+    f.time.set("2026-12-27T04:05:00");
+
+    let edit = OrderEdit {
+        version: 1,
+        customer_name: " Karla ".into(),
+        service: Service::Takeaway,
+        lines: vec![
+            NewLine { item_id: SILPANCHO, quantity: 1, note: " sin cebolla ".into() },
+            NewLine { item_id: API, quantity: 3, note: "".into() },
+        ],
+        total_centavos: 3500 + 3 * 650,
+    };
+    let edited = f.edit(order.id, edit).unwrap();
+    assert!(edited.changed);
+    let edited = edited.order;
+    assert_eq!(f.saved(order.id), edited, "the returned order is the saved one");
+    assert_eq!((edited.customer_name.as_str(), edited.service, edited.version), ("Karla", Service::Takeaway, 2));
+    assert_eq!(dishes(&edited), [(SILPANCHO, 1, 3500), (API, 3, 650)]);
+    assert_eq!((edited.lines[0].note.as_str(), edited.total_centavos), ("sin cebolla", 5450));
+    let kept = |order: &Order| {
+        (order.id, order.number, order.business_day, order.created_at, order.created_by.clone(), order.status)
+    };
+    assert_eq!(kept(&edited), kept(&order), "also after 04:00");
+
+    assert_eq!(f.history(order.id), [("registered".into(), ANA, 1), ("edited".into(), LUIS, 2)]);
+    let old: Vec<(i64, i64, String)> = f
+        .conn
+        .prepare("SELECT item_id, quantity, note FROM order_lines WHERE order_id = ?1 AND version = 1 ORDER BY position")
+        .unwrap()
+        .query_map([order.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .map(std::result::Result::unwrap)
+        .collect();
+    assert_eq!(old, [(SILPANCHO, 2, "".into()), (CHAIRO, 1, "poco picante".into())], "what it was before");
+
+    // The new name is the one compared with the next orders.
+    let same = f.order("KARLA", &[(PIQUE, 1)]);
+    duplicate_of!(f.try_register(same), edited, Match::Customer, "the edited name");
+}
+
+#[test]
+fn an_edit_without_changes_is_accepted_and_changes_nothing() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let before = dump(&f.conn);
+    f.set_price(API, 700);
+    f.sell_out(CHAIRO);
+    let edit = OrderEdit { customer_name: format!(" {} ", order.customer_name), ..edit_of(&order) };
+    let saved = f.edit(order.id, edit).unwrap();
+    assert_eq!((saved.changed, &saved.order), (false, &order));
+    assert_eq!(dump(&f.conn), before);
+}
+
+#[test]
+fn an_edit_has_the_limits_of_an_order_and_no_duplicate_check() {
+    let mut f = Fixture::new();
+    let first = f.registered();
+    let order = f.registered();
+    for (why, edit) in [
+        ("no name", OrderEdit { customer_name: " ".into(), ..edit_of(&order) }),
+        ("no dishes", OrderEdit { lines: vec![], total_centavos: 0, ..edit_of(&order) }),
+        ("a quantity of 100", OrderEdit { lines: lines(&[(API, 100)]), ..edit_of(&order) }),
+        ("a dish twice", OrderEdit { lines: lines(&[(API, 1), (API, 1)]), ..edit_of(&order) }),
+    ] {
+        refused!(f.edit(order.id, edit), OrderError::Invalid(_), why);
+    }
+    f.edit(order.id, OrderEdit { version: 1, ..edit_of(&first) }).unwrap();
+}
+
+#[test]
+fn the_first_request_is_recognised_after_an_edit() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 2)]);
+    let order = f.register(new.clone());
+    let edit = OrderEdit { customer_name: "Karla".into(), lines: lines(&[(API, 1)]), total_centavos: 650, ..edit_of(&order) };
+    let edited = f.edit(order.id, edit).unwrap().order;
+
+    let again = f.try_register(new.clone()).unwrap();
+    assert_eq!((again.changed, &again.order), (false, &edited), "as it is now");
+    let as_edited = NewOrder { customer_name: "Karla".into(), lines: lines(&[(API, 1)]), ..new };
+    assert!(matches!(f.try_register(as_edited), Err(OrderError::KeyUsed(saved)) if *saved == edited));
+}
+
+// --- 3.3 when an order can be edited ---
+
+#[test]
+fn only_a_new_order_can_be_edited() {
+    let mut f = Fixture::new();
+    for status in NOT_NEW {
+        let order = f.registered();
+        f.set_status(order.id, status);
+        let edit = OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) };
+        refused!(f.edit(order.id, edit), OrderError::NotEditable, status);
+        refused!(f.edit(order.id, edit_of(&order)), OrderError::NotEditable, format!("{status}, without changes"));
+    }
+    let order = f.registered();
+    f.undo(order.id).unwrap();
+    refused!(f.edit(order.id, edit_of(&order)), OrderError::NotEditable, "undone");
+}
+
+#[test]
+fn an_edit_of_an_older_version_is_refused() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let edited = f.edit(order.id, OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) }).unwrap().order;
+    refused!(f.edit(order.id, edit_of(&order)), OrderError::Changed, "version 1 of 2");
+    refused!(f.edit(order.id, OrderEdit { version: 3, ..edit_of(&edited) }), OrderError::Changed, "version 3 of 2");
+    f.sell_out(PIQUE);
+    let both = OrderEdit { lines: lines(&[(PIQUE, 1)]), total_centavos: 1, ..edit_of(&order) };
+    refused!(f.edit(order.id, both), OrderError::Changed, "said before what is wrong with its content");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn of_two_edits_sent_together_one_is_saved() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let (db, clock) = (Db::new(f.conn), f.time.clock());
+    let tasks: Vec<_> = ["Rosa", "Luz"]
+        .into_iter()
+        .map(|name| {
+            let edit = OrderEdit { customer_name: name.into(), ..edit_of(&order) };
+            let (db, clock, id) = (db.clone(), clock.clone(), order.id);
+            tokio::spawn(async move {
+                let result = db.call(move |conn| Ok(orders::edit(conn, &clock, LUIS, id, edit))).await.unwrap();
+                (name, result)
+            })
+        })
+        .collect();
+    let mut saved = Vec::new();
+    for task in tasks {
+        match task.await.unwrap() {
+            (name, Ok(_)) => saved.push(name.to_owned()),
+            (_, Err(err)) => assert!(matches!(err, OrderError::Changed), "{err:?}"),
+        }
+    }
+    let now = db.call(move |conn| Ok(orders::find(conn, order.id).unwrap())).await.unwrap();
+    assert_eq!((saved, now.version), (vec![now.customer_name], 2));
+}
+
+// --- 3.4 prices and availability of an edit ---
+
+#[test]
+fn a_dish_of_the_order_keeps_its_price_and_an_added_one_has_todays() {
+    let mut f = Fixture::new();
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    let order = f.register(new);
+    let changes = ItemChanges { name: Some("Silpancho grande".into()), price_centavos: Some(4000), ..Default::default() };
+    f.change_item(SILPANCHO, changes);
+
+    let edit = |order: &Order, dishes: &[(i64, i64)], total| OrderEdit {
+        lines: lines(dishes),
+        total_centavos: total,
+        ..edit_of(order)
+    };
+    let menu_price = edit(&order, &[(SILPANCHO, 2), (API, 1)], 8650);
+    refused!(f.edit(order.id, menu_price), OrderError::TotalChanged, "the menu's price");
+    let order = f.edit(order.id, edit(&order, &[(SILPANCHO, 2), (API, 1)], 7650)).unwrap().order;
+    assert_eq!(dishes(&order), [(SILPANCHO, 2, 3500), (API, 1, 650)]);
+    assert_eq!(order.lines[0].name, "Silpancho");
+
+    let order = f.edit(order.id, edit(&order, &[(API, 1)], 650)).unwrap().order;
+    let order = f.edit(order.id, edit(&order, &[(API, 1), (SILPANCHO, 1)], 4650)).unwrap().order;
+    assert_eq!(dishes(&order), [(API, 1, 650), (SILPANCHO, 1, 4000)], "added again");
+    assert_eq!(order.lines[1].name, "Silpancho grande");
+}
+
+#[test]
+fn a_dish_that_ran_out_can_stay_or_go_down_but_not_up() {
+    for how in ["sold out", "hidden"] {
+        let mut f = Fixture::new();
+        let new = f.order("Carla", &[(CHAIRO, 2)]);
+        let mut order = f.register(new);
+        match how {
+            "hidden" => f.change_item(CHAIRO, ItemChanges { active: Some(false), ..Default::default() }),
+            _ => f.sell_out(CHAIRO),
+        }
+        let edit = |order: &Order, chairo: i64, api: i64| {
+            let dishes = [(CHAIRO, chairo), (API, api)];
+            let used: Vec<_> = dishes.into_iter().filter(|(_, quantity)| *quantity > 0).collect();
+            OrderEdit { lines: lines(&used), total_centavos: chairo * 1800 + api * 650, ..edit_of(order) }
+        };
+        order = f.edit(order.id, edit(&order, 2, 1)).unwrap().order;
+        refused!(f.edit(order.id, edit(&order, 3, 1)), OrderError::ItemUnavailable, how);
+        order = f.edit(order.id, edit(&order, 1, 1)).unwrap().order;
+        refused!(f.edit(order.id, edit(&order, 2, 1)), OrderError::ItemUnavailable, format!("{how}, 1 now"));
+        order = f.edit(order.id, edit(&order, 0, 1)).unwrap().order;
+        refused!(f.edit(order.id, edit(&order, 1, 1)), OrderError::ItemUnavailable, format!("{how}, none now"));
+    }
+}
+
+#[test]
+fn an_edit_with_an_unknown_dish_is_not_found() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let edit = OrderEdit { lines: lines(&[(999, 1)]), ..edit_of(&order) };
+    refused!(f.edit(order.id, edit), OrderError::ItemNotFound, "item 999");
+}
+
+// --- 3.5 the list ---
+
+#[test]
+fn the_list_has_the_orders_of_today_the_newest_first() {
+    let mut f = Fixture::new();
+    assert_eq!(f.listed(), []);
+    f.time.set("2026-12-25T12:00:00");
+    f.registered();
+    f.time.set("2026-12-26T12:00:00");
+    let first = f.registered();
+    let undone = f.registered();
+    f.undo(undone.id).unwrap();
+    let last = f.registered();
+    let edit = OrderEdit { lines: lines(&[(SILPANCHO, 1), (API, 2)]), total_centavos: 4800, ..edit_of(&last) };
+    f.edit(last.id, edit).unwrap();
+
+    let list = orders::list(&f.conn, f.time.clock().moment()).unwrap();
+    assert_eq!((list.business_day.to_string().as_str(), list.duplicate_minutes), ("2026-12-26", 15));
+    let ids: Vec<i64> = list.orders.iter().map(|order| order.id).collect();
+    assert_eq!(ids, [last.id, undone.id, first.id]);
+    assert_eq!(dishes(&list.orders[0]), [(SILPANCHO, 1, 3500), (API, 2, 650)], "the current version");
+    assert!(list.orders[1].undone);
+}
+
+#[test]
+fn an_order_of_the_previous_day_is_listed_while_it_can_be_a_duplicate() {
+    let mut f = Fixture::new();
+    for local in ["2026-12-27T03:40:00", "2026-12-27T03:55:00"] {
+        f.time.set(local);
+        f.registered();
+    }
+    let day = |number: i64| (number, "2026-12-26".to_owned());
+    f.time.set("2026-12-27T04:02:00");
+    assert_eq!(f.listed(), [day(2)]);
+    f.registered();
+    f.time.set("2026-12-27T04:09:59");
+    assert_eq!(f.listed(), [(1, "2026-12-27".into()), day(2)]);
+    f.time.set("2026-12-27T04:10:00");
+    assert_eq!(f.listed(), [(1, "2026-12-27".into())]);
+}
+
+#[test]
+fn an_order_has_the_name_its_author_has_now() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let changes = EmployeeChanges { name: Some("Ana María".into()), active: Some(false), ..Default::default() };
+    employees::write(&mut f.conn, |tx| {
+        // Deactivating needs a manager to be there.
+        tx.execute(
+            "INSERT INTO employees (name, name_key, role, pin_hash) VALUES ('Marcelo', 'marcelo', 'manager', 'x')",
+            [],
+        )?;
+        employees::update(tx, ANA, changes).map(|_| ())?;
+        Ok::<_, EmployeeError>(())
+    })
+    .unwrap();
+    let list = orders::list(&f.conn, f.time.clock().moment()).unwrap();
+    assert_eq!((list.orders[0].id, list.orders[0].created_by.name.as_str()), (order.id, "Ana María"));
+}

@@ -46,6 +46,13 @@ const TEXT: [string, string[]][] = [
   ['warning-text', ['warning-soft', 'card']],
   ['success-text', [...SURFACES, 'pin-right']],
   ['toast-foreground', ['toast', 'toast-hover']],
+  // The order view: its bar, its lines and today's orders.
+  ['card-foreground', ['bar', 'bar-line', 'bar-button', 'bar-button-hover', 'panel']],
+  ['muted-foreground', ['bar', 'bar-line', 'panel']],
+  ['accent-foreground', ['bar-line']],
+  ['destructive-text', ['bar', 'bar-line', 'panel']],
+  ['warning-text', ['bar', 'bar-line']],
+  ['bar-off-foreground', ['bar-off']],
   ...STATUSES.map((s): [string, string[]] => [`status-${s}-text`, [`status-${s}-bg`]]),
 ]
 const pairs = (list: [string, string[]][]) => list.flatMap(([a, bs]) => bs.map((b) => [a, b] as const))
@@ -62,14 +69,14 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     expect(contrast(color(text), color(surface))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each([...SURFACES, 'secondary', 'accent', 'warning-soft', 'pin-wrong'])(
+  it.each([...SURFACES, 'secondary', 'accent', 'warning-soft', 'pin-wrong', 'bar', 'bar-line', 'panel'])(
     'the focus ring shows on %s',
     (surface) => {
       expect(contrast(color('ring'), color(surface))).toBeGreaterThanOrEqual(3)
     },
   )
 
-  it.each(['card', 'popover'])('the edge of a field shows on %s', (surface) => {
+  it.each(['card', 'popover', 'bar', 'panel'])('the edge of a field shows on %s', (surface) => {
     expect(contrast(color('input'), color(surface))).toBeGreaterThanOrEqual(3)
   })
 
@@ -95,6 +102,23 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     ['popover', 'success'],
   ])('%s shows on %s', (shape, surface) => {
     expect(contrast(color(shape), color(surface))).toBeGreaterThanOrEqual(3)
+  })
+
+  /** A share of a category's colour over the card, as `tile` mixes it. */
+  const tinted = (category: string, share: string) => {
+    const part = Number(/^(\d+)%$/.exec(theme.get(share) ?? '')?.[1]) / 100
+    const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16)
+    const mix = (i: number) =>
+      Math.round(channel(color(`category-${category}`), i) * part + channel(color('card'), i) * (1 - part))
+    return `#${[1, 3, 5].map((i) => mix(i).toString(16).padStart(2, '0')).join('')}`
+  }
+
+  it.each(CATEGORY_COLORS)('a dish of a %s category is readable on its tile', (category) => {
+    const tile = tinted(category, 'tile-tint')
+    for (const text of ['card-foreground', 'muted-foreground']) {
+      expect(contrast(color(text), tile), text).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contrast(color('ring'), tile)).toBeGreaterThanOrEqual(3)
   })
 
   it('sets its own color-scheme', () => {

@@ -2,10 +2,11 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-27.
 
 ## Before you start
 
+- **Don't give the restaurant `order-registration` without `order-queue`.** With the first alone, an order can be registered, undone for 8 seconds and edited, but not cancelled afterwards or moved on to *Preparando*.
 - **Use a fresh build.** Installers built before `first-time-setup` don't have the setup or the restaurant's name. Take them from the CI run, or build with `npx tauri build`.
 - **Go through the setup, and write the recovery code down.** A new installation opens in it: *Empezar de cero*, the restaurant's name, the backup folder (*Elegir más tarde* is fine, except for section 9) and the first *Encargado*. It ends in *Administrar*. From then on the app asks *¿Quién está atendiendo?* every time it opens, and *Administrar* asks for that PIN. It also asks again after 5 minutes without use.
 - **Create a category before the restore checks.** A database without categories, items or orders counts as empty, and the app never offers an empty backup as *Restaurar la copia más reciente*. In the app: *Administrar* → *Categorías* → *Nueva categoría*, for example *Sopas*.
@@ -63,11 +64,11 @@ Uninstall:
 
 ## 5. Reduced motion
 
-*`app-foundation` tasks 6.7 and 9.1. Not urgent while there are few animations; do it by `order-registration`, which adds the order-screen ones.*
+*`app-foundation` tasks 6.7 and 9.1, and `order-registration` task 10.4.*
 
-Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*.
+Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar.
 
-- [ ] Linux: animations off in the desktop settings (on Hyprland it goes through the desktop portal: `gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards).
+- [x] Linux: animations off in the desktop settings (`gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards). Passed on 2026-12-27 in the packaged app: changing category, registering, the undo countdown, the PIN pad, and a wrong and a right PIN. It only works with the app on Wayland. Under X11 it doesn't see that setting.
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
 
 ## 6. Look and shortcuts
@@ -182,6 +183,41 @@ What the design audit changed after the run by hand, only covered by automated t
 - [ ] With the mode on, *Modo sin PIN* has the tag *Activado*, *Volver a pedir PIN* comes right below the text, and the minutes come after it with *Un número entero de 1 a 60.*
 - [ ] *Volver a pedir PIN* → *Volver a pedir PIN* → *Olvidé mi PIN*: the button says *Cambiar PIN*. After *Ya lo anoté*, the pad says *PIN cambiado. Ingrese el PIN nuevo para terminar.*
 
+## 11. Taking orders on Windows and on a touch screen
+
+*`order-registration`. It passed on Linux on 2026-12-27, in the packaged app, at 1366×768 and 800×600, in light and dark. Windows uses another web engine, and a touch screen wasn't tried anywhere.*
+
+In the installed app on Windows, with some dishes in the menu and one of them marked popular:
+
+- [ ] Without clicking anything, type the start of a dish's name: it is searched. Esc brings the category back. Again right after changing the user in the header, and right after clicking *Para llevar*.
+- [ ] With a Spanish keyboard, start the search with `ñ`, and with an accent (´ and then a vowel): the character appears in the search and the dishes are found.
+- [ ] Search, tap a dish twice, and type another name: the bar has 2×, and the search is only the new name.
+- [ ] Type a customer's name and press Enter: the order is registered. Type a dish right away: it is searched, and *Nombre del cliente* stays empty.
+- [ ] Right-click a dish: *¿Marcar … como agotado?*. The same with the menu key and with Shift+F10 on a dish reached with Tab. After *Cancelar*, that dish still has the teal ring.
+- [ ] Register an order twice for the same name: *¿Es un pedido repetido?* appears, and Enter goes to the existing one.
+- [ ] *Deshacer pedido* shows a bar that shrinks for 8 seconds. The order is back in the bar, and #n says *Anulado*.
+- [ ] Add a dish for *Rosa*, click *Editar* on another order, and double-click *Guardar cambios*: that order is saved, and *Rosa*'s is back in the bar without a number. The same with *Descartar*.
+- [ ] Double-click *Registrar* for a name that already has an order: *¿Es un pedido repetido?* stays open.
+- [ ] Right-click a dish in the middle of the window and double-click *Cancelar*: nothing is added. Double-click a dish: it adds two.
+- [ ] At 125% scale on a 1366×768 screen: the whole order bar is in view, and names of dishes aren't cut in the middle of a letter.
+- [ ] With Narrator, registering says *Pedido #n de … registrado* once, and doesn't read the seconds.
+
+What the design audit changed after the run by hand on Linux, only covered by automated tests and off-screen screenshots so far (`order-registration` task 12.6). In a fresh build, on Linux or Windows, in light and dark:
+
+- [ ] Open the note of a dish, choose *sin cebolla* and click *Registrar* without *Guardar*: the card has the note. Again, but click *Nombre del cliente* and type: the letters go in the name, and the note is on the dish.
+- [ ] Add four dishes: the row above them says how many are *más arriba*, and it changes while scrolling. Hide the first one from *Administrar*: its line is in view, and the row says *Quite «…» para registrar*.
+- [ ] Register several orders in a row: the cards in *Pedidos de hoy* don't jump while each one is saved.
+- [ ] With a half-made order for *Rosa*, click *Editar* on another one and then *Guardar cambios*: the message ends in *Vuelve el pedido de Rosa*.
+- [ ] Rest the pointer on a dish: a small text says *Clic derecho para marcarlo agotado*. It isn't in the way while taking orders.
+
+On a touch screen, with any system:
+
+- [ ] Press and hold a dish: the question appears after half a second, and lifting the finger doesn't add the dish. The next tap does.
+- [ ] With the bar empty, it says *Mantenga presionado uno para marcarlo agotado* instead of *Clic derecho…*.
+- [ ] Choose a suggestion in a note and tap *Registrar* without *Guardar*: the card has the note.
+- [ ] Scroll a long category with a finger that starts on a dish: nothing is added and the question doesn't appear.
+- [ ] Tap two neighbouring dishes quickly, one after the other: both are added. The same with two neighbouring digits of the PIN pad. The app ignores the second click of a double click when it lands on another button, and a touch screen could take two quick taps close together for one.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
@@ -214,16 +250,25 @@ Found in `pin-free-mode` itself (2026-12-26):
 - [ ] **A screen reader can still read what is under *Pantalla oculta*.** The cover only hides it from view. The mode doesn't promise more, but decide whether that is acceptable.
 - [ ] Optional: run `/code-review` on it. It decides what needs a PIN, and only `/design-audit` has reviewed it.
 
+Found while doing `order-registration` (2026-12-27):
+
+- [ ] **The same edit sent twice.** If the answer to *Guardar cambios* is lost, the changes are saved, but clicking again says that the order changed and only offers *Descartar*. Nothing is lost or saved twice, but the message can confuse. Registering doesn't have this problem, because it carries a key.
+- [x] Optional: run `/code-review` and `/design-audit` on it. Both were done on 2026-12-27. What the first found is fixed, and so are the serious and medium findings of the second.
+- [ ] The minor findings of that design audit, all in the order view unless it says otherwise:
+  - **Bar:** a note is teal there and amber on the card. The red edge of a line that can't be sold is faint in dark (2.5:1). Long notes are cut to one line. When an edit is refused, the message doesn't name *Descartar*, the only way out.
+  - **Messages:** *Deshacer pedido* doesn't show that it is working, and can't be closed before its 8 seconds.
+  - **Menu:** prices are weight 600 and `DESIGN.md` says 700. A dish already in the order looks the same with the pointer on it. The search has no button to clear it, and its results aren't announced to screen readers. The tiles start 8px further in than the pills and the bar. The menu and *Pedidos de hoy* are blank until they load.
+  - **Texts:** marking a dish sold out during an edit says that it was taken out even when some of it stays. In *Ajustes*, *Minutos para avisar de un pedido repetido* can be understood backwards, and a failed load there talks about today's orders.
+  - Some spacing isn't in the scale of `DESIGN.md` (`px-3.5`, `px-5`, `gap-5`).
+- [ ] **A click just as *Deshacer pedido* disappears** adds the dish that was behind it. It is a single click, so ignoring double clicks doesn't cover it. The extra dish shows in the bar and − removes it. Decide whether that is acceptable.
+
 ## For later changes
 
 Left open on purpose. Each one belongs in the proposal of the change it names.
 
-- [ ] **`order-registration`**:
-  - Record the current user on each order.
-  - Let a receptionist mark an item sold out. Today that needs a manager's PIN.
-  - Keep the half-made order when the app locks.
-  - Do the reduced-motion check of section 5.
+- [x] **`order-registration`**: the current user on each order, sold out without a PIN, the half-made order kept when the app locks, and the reduced-motion check on Linux. Done on 2026-12-27.
+- [ ] **`order-queue`**: *Deshacer pedido* already goes away, and an edit can only be discarded, when an order stops being *Nuevo*. Until now that was only checked by changing the database. Check it again with the real buttons, in two windows if possible.
 - [ ] **`talonarios`**: print the restaurant's name on the ticket. Data from before `first-time-setup` can have none.
-- [ ] **The rest of *Ajustes***: business day start (from the next business day), duplicate-check window, queue order and ticket texts, each with the change that needs it.
+- [ ] **The rest of *Ajustes***: business day start (from the next business day), queue order and ticket texts, each with the change that needs it.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

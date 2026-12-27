@@ -10,6 +10,12 @@ window.ResizeObserver = class {
   disconnect() {}
 }
 
+// Nor does it keep the focus out of what is inert, as browsers do.
+const focus = HTMLElement.prototype.focus
+HTMLElement.prototype.focus = function (this: HTMLElement, options) {
+  if (!this.closest('[inert]')) focus.call(this, options)
+}
+
 afterEach(() => {
   cleanup()
 })

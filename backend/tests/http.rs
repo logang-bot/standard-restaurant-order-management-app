@@ -5,16 +5,19 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
+use axum::extract::Path;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::routing::{get, post};
-use backend::access::Access;
-use backend::api::auth::{DEV_ORIGIN, LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN, allowed_origins};
+use backend::access::{Access, Changes};
+use backend::api::auth::{CurrentUser, DEV_ORIGIN, LINUX_APP_ORIGIN, WINDOWS_APP_ORIGIN, allowed_origins};
 use backend::api::{self, ApiError, ApiJson, AppState};
 use backend::backup::{self, Backups};
 use backend::db::{self, Db, MIGRATIONS};
+use backend::employees::Role;
+use backend::secrets::Pin;
 use backend::{Config, start};
 use http_body_util::BodyExt;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 const TOKEN: &str = "test-token";
@@ -22,9 +25,11 @@ const TOKEN: &str = "test-token";
 struct Harness {
     _tmp: tempfile::TempDir,
     app: Router,
+    access: Access,
 }
 
-/// Test-only routes: one that reads a JSON body, one that fails unexpectedly.
+/// Test-only routes: one that reads a JSON body, one that fails unexpectedly,
+/// one that breaks a rule, and one that needs the current user.
 fn probe_routes() -> Router<AppState> {
     async fn echo(ApiJson(body): ApiJson<Value>) -> axum::Json<Value> {
         axum::Json(body)
@@ -34,9 +39,22 @@ fn probe_routes() -> Router<AppState> {
             "SELECT secret FROM t at /home/user/pedidos.db\nstack backtrace: ...".into(),
         ))
     }
+    async fn rule(Path(with_data): Path<bool>) -> ApiError {
+        ApiError::Rule {
+            status: StatusCode::CONFLICT,
+            code: "order_duplicate",
+            message: "for the log".into(),
+            data: with_data.then(|| json!({ "order": { "id": 8 } })),
+        }
+    }
+    async fn who(CurrentUser(user): CurrentUser, ApiJson(_): ApiJson<Value>) -> String {
+        format!("\"{}\"", user.name)
+    }
     Router::new()
+        .route("/api/test/who", post(who))
         .route("/api/test/echo", post(echo))
         .route("/api/test/boom", get(boom))
+        .route("/api/test/rule/{with_data}", get(rule))
 }
 
 fn app_state(db: Db, token: &str, include_dev: bool, data_dir: &std::path::Path) -> AppState {
@@ -66,6 +84,7 @@ fn harness(include_dev: bool) -> Harness {
     let state = app_state(Db::new(conn), TOKEN, include_dev, tmp.path());
     Harness {
         _tmp: tmp,
+        access: state.access.clone(),
         app: api::router_with(state, probe_routes()),
     }
 }
@@ -176,6 +195,21 @@ async fn unexpected_failure_is_internal_without_details() {
     let text = body.to_string();
     for leak in ["SELECT", "pedidos.db", "/home", "backtrace"] {
         assert!(!text.contains(leak), "body leaks {leak:?}: {text}");
+    }
+}
+
+#[tokio::test]
+async fn an_error_has_data_only_when_its_code_carries_some() {
+    let h = harness(false);
+    let error = async |path: &str| {
+        send(&h, authed(get_req(path)).body(Body::empty()).unwrap()).await.2["error"].clone()
+    };
+    assert_eq!(
+        error("/api/test/rule/true").await,
+        json!({ "code": "order_duplicate", "message": "for the log", "data": { "order": { "id": 8 } } })
+    );
+    for path in ["/api/test/rule/false", "/api/test/boom", "/api/nope"] {
+        assert!(error(path).await.get("data").is_none(), "{path}");
     }
 }
 
@@ -321,4 +355,52 @@ async fn health_schema_version_matches_the_database() {
     let res = app.oneshot(req).await.unwrap();
     let body: Value = serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(body["schemaVersion"], in_db);
+}
+
+// --- order-registration 1.3: the current user ---
+
+#[tokio::test]
+async fn a_route_that_needs_the_current_user_refuses_everyone_else() {
+    for pin_free in [false, true] {
+        let h = harness(false);
+        let pin = Pin::parse("1111");
+        let manager = h.access.create_employee("Marcelo".into(), Role::Manager, pin.clone(), None).await.unwrap().id;
+        let ana = h.access.create_employee("Ana".into(), Role::Receptionist, None, None).await.unwrap().id;
+        h.access.save_pin_free(pin_free, 5, pin).await.unwrap();
+
+        let ask = async |session: Option<&str>, body: &'static str| {
+            let mut req = authed(Request::builder().method(Method::POST).uri("/api/test/who"))
+                .header(header::CONTENT_TYPE, "application/json");
+            if let Some(session) = session {
+                req = req.header("X-Session", session);
+            }
+            let (status, _, body) = send(&h, req.body(Body::from(body)).unwrap()).await;
+            (status, body)
+        };
+        let refused = async |session: Option<&str>, who: &str| {
+            // Before reading the body, so its shape is not revealed.
+            for body in ["{}", "not json"] {
+                let (status, answer) = ask(session, body).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{who}, PIN-free {pin_free}");
+                assert_eq!(error_code(&answer), "session_required", "{who}, PIN-free {pin_free}");
+            }
+        };
+
+        refused(None, "no header").await;
+        refused(Some("made-up"), "an unknown one").await;
+
+        let session = h.access.sign_in(manager, Pin::parse("1111"), None).await.unwrap().token;
+        assert_eq!(ask(Some(&session), "{}").await, (StatusCode::OK, json!("Marcelo")));
+
+        let session = h.access.sign_in(ana, None, None).await.unwrap().token;
+        assert_eq!(ask(Some(&session), "{}").await, (StatusCode::OK, json!("Ana")));
+
+        h.access.sign_out(&session);
+        refused(Some(&session), "signed out").await;
+
+        let session = h.access.sign_in(ana, None, None).await.unwrap().token;
+        let deactivated = Changes { active: Some(false), ..Default::default() };
+        h.access.update_employee(ana, deactivated, None).await.unwrap();
+        refused(Some(&session), "deactivated").await;
+    }
 }

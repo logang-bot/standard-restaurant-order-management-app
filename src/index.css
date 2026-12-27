@@ -30,6 +30,38 @@
     }
   }
 
+  /* The dishes of another category settle in, from half visible: never blank. */
+  --animate-tile-in: tile-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @keyframes tile-in {
+    from {
+      opacity: 0.5;
+      transform: translateY(6px);
+    }
+  }
+  /* How many of a dish are in the bar has changed. */
+  --animate-pop: pop 200ms ease-out;
+  @keyframes pop {
+    from {
+      transform: scale(0.55);
+    }
+  }
+  /* A new order slides in, and the ones below move down to make room. */
+  --animate-card-in: card-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes card-in {
+    from {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+  }
+  /* The time left to undo, 8 seconds. */
+  --animate-countdown: countdown 8s linear forwards;
+  @keyframes countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
+
   /* The check of a right PIN draws itself. */
   --animate-draw: draw 0.35s ease-in-out;
   @keyframes draw {
@@ -113,6 +145,15 @@
   --color-toast-foreground: var(--toast-foreground);
   --color-toast-success: var(--toast-success);
   --color-toast-error: var(--toast-error);
+
+  --color-bar: var(--bar);
+  --color-bar-border: var(--bar-border);
+  --color-bar-line: var(--bar-line);
+  --color-bar-button: var(--bar-button);
+  --color-bar-button-hover: var(--bar-button-hover);
+  --color-bar-off: var(--bar-off);
+  --color-bar-off-foreground: var(--bar-off-foreground);
+  --color-panel: var(--panel);
 }
 
 /* Nítido, light. Every colour in the app comes from here and from `.dark`. */
@@ -187,6 +228,17 @@
   --toast-foreground: #f3f6f8;
   --toast-success: #6fd3a0;
   --toast-error: #ff9d9d;
+
+  --tile-tint: 0%;
+  --tile-tint-border: 0%;
+  --bar: #ffffff;
+  --bar-border: #dde3e8;
+  --bar-line: #f1f4f6;
+  --bar-button: #ffffff;
+  --bar-button-hover: #e4e9ed;
+  --bar-off: #e6eaee;
+  --bar-off-foreground: #56626e;
+  --panel: #ffffff;
 
   --shadow-sm: 0 1px 2px rgba(16, 32, 42, 0.05);
   --shadow-md: 0 4px 12px rgba(16, 32, 42, 0.07);
@@ -266,6 +318,17 @@
   --toast-success: #17804a;
   --toast-error: #b02a25;
 
+  --tile-tint: 15%;
+  --tile-tint-border: 32%;
+  --bar: #1c2530;
+  --bar-border: #2c3847;
+  --bar-line: #273240;
+  --bar-button: #354457;
+  --bar-button-hover: #42536a;
+  --bar-off: #273240;
+  --bar-off-foreground: #a0adba;
+  --panel: #121820;
+
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.25);
   --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.25);
@@ -295,6 +358,25 @@
 /* Keeps running text under 75 characters a line in Inter. */
 @utility measure {
   max-width: 56ch;
+}
+
+/* A dish's tile. In dark it takes some of its category's colour, which the tile
+   sets as `--tile-color`. */
+@utility tile {
+  background-color: color-mix(in srgb, var(--tile-color) var(--tile-tint), var(--card));
+  border-color: color-mix(in srgb, var(--tile-color) var(--tile-tint-border), var(--border));
+}
+
+/* Where the parts of the order bar go: in three columns, with the choice of
+   service above the button that saves. In a narrow bar, one below the other. */
+@utility order-bar {
+  display: grid;
+  gap: 0.5rem;
+  grid-template: 'name service' 'lines lines' 'save save' / minmax(0, 1fr) auto;
+  @container (min-width: 44rem) {
+    grid-template: 'name lines service' auto 'name lines save' 1fr / 13rem minmax(0, 1fr) minmax(15rem, auto);
+    gap: 0.5rem 1rem;
+  }
 }
 
 /* Reduced motion (app-shell spec): when the OS asks for less motion, no

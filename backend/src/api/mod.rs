@@ -8,6 +8,7 @@ pub mod error;
 pub mod events_ws;
 pub mod health;
 pub mod menu;
+pub mod orders;
 pub mod restaurant;
 
 use axum::Router;
@@ -77,6 +78,11 @@ fn open_routes() -> Router<AppState> {
         .route("/api/manage", post(access::open_manage).delete(access::close_manage))
         .route("/api/manage/recover", post(access::recover))
         .route("/api/menu", get(menu::menu))
+        // These need the current user instead: their handlers take it.
+        .route("/api/menu/items/{id}/sold-out", put(menu::set_sold_out))
+        .route("/api/orders", get(orders::list).post(orders::register))
+        .route("/api/orders/{id}", put(orders::edit))
+        .route("/api/orders/{id}/undo", post(orders::undo))
         .route("/api/restaurant", get(restaurant::data))
         .route("/api/backups", get(backups::status))
         // Checks by itself who may do it.
@@ -97,6 +103,7 @@ fn management_routes() -> Router<AppState> {
         .route("/api/menu/items", post(menu::create_item))
         .route("/api/menu/items/{id}", patch(menu::update_item))
         .route("/api/menu/items/{id}/move", post(menu::move_item))
+        .route("/api/orders/settings", put(orders::save_settings))
         .route("/api/restaurant", put(restaurant::save))
         .route("/api/backups", post(backups::take))
         .route("/api/backups/settings", put(backups::save_settings))

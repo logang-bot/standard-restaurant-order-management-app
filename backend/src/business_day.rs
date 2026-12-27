@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Days, Local, NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, NaiveTime, SubsecRound, TimeDelta, Utc};
 use serde_json::json;
 
 use crate::events::EventBus;
@@ -24,28 +24,56 @@ pub fn business_day(local: NaiveDateTime, start: NaiveTime) -> NaiveDate {
     }
 }
 
-/// Tells the laptop's local time. Tests replace it to set the time.
+/// One reading of the clock, so its two parts are never on different sides of
+/// the start of the business day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Moment {
+    /// At the precision times are stored with.
+    pub at: DateTime<Utc>,
+    pub today: NaiveDate,
+}
+
+/// Tells the laptop's time. Tests replace it to set the time.
 #[derive(Clone)]
-pub struct Clock(Arc<dyn Fn() -> NaiveDateTime + Send + Sync>);
+pub struct Clock(Arc<dyn Fn() -> DateTime<Local> + Send + Sync>);
 
 impl Clock {
     pub fn new(now: impl Fn() -> NaiveDateTime + Send + Sync + 'static) -> Self {
-        Self(Arc::new(now))
+        Self(Arc::new(move || local_time(now())))
     }
 
     pub fn now(&self) -> NaiveDateTime {
-        (self.0)()
+        (self.0)().naive_local()
     }
 
     /// The current business day.
     pub fn today(&self) -> NaiveDate {
         business_day(self.now(), DEFAULT_START)
     }
+
+    pub fn moment(&self) -> Moment {
+        let now = (self.0)();
+        Moment {
+            at: now.with_timezone(&Utc).trunc_subsecs(3),
+            today: business_day(now.naive_local(), DEFAULT_START),
+        }
+    }
+}
+
+/// `naive` in the machine's time zone. Where the clocks go back it is the
+/// first of the two, and where they go forward the hour that was skipped
+/// becomes the next one.
+fn local_time(naive: NaiveDateTime) -> DateTime<Local> {
+    naive
+        .and_local_timezone(Local)
+        .earliest()
+        .or_else(|| (naive + TimeDelta::hours(1)).and_local_timezone(Local).earliest())
+        .expect("clocks go forward by an hour at most")
 }
 
 impl Default for Clock {
     fn default() -> Self {
-        Self::new(|| Local::now().naive_local())
+        Self(Arc::new(Local::now))
     }
 }
 
@@ -93,6 +121,40 @@ mod tests {
         assert_eq!(day_at("2026-12-21T03:59:59"), "2026-12-20");
         assert_eq!(day_at("2026-12-21T04:00:00"), "2026-12-21");
         assert_eq!(day_at("2026-12-20T23:59:00"), "2026-12-20");
+    }
+
+    #[test]
+    fn a_moment_is_one_reading_in_utc_and_its_business_day() {
+        for (local, day) in [
+            ("2026-12-21T03:59:59.900", "2026-12-20"),
+            ("2026-12-21T04:00:00", "2026-12-21"),
+            ("2026-12-21T16:20:11.120", "2026-12-21"),
+        ] {
+            let local: NaiveDateTime = local.parse().unwrap();
+            let moment = Clock::new(move || local).moment();
+            // Whatever the time zone of the machine that runs the test.
+            assert_eq!(moment.at.with_timezone(&Local).naive_local(), local);
+            assert_eq!(moment.today.to_string(), day);
+        }
+    }
+
+    #[test]
+    fn a_moment_reads_the_clock_once() {
+        let readings = std::sync::atomic::AtomicUsize::new(0);
+        let clock = Clock::new(move || {
+            let n = readings.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            // The first reading is just before 04:00 and the next just after.
+            ["2026-12-21T03:59:59.999", "2026-12-21T04:00:00"][n].parse().unwrap()
+        });
+        let moment = clock.moment();
+        assert_eq!(moment.today.to_string(), "2026-12-20");
+        assert_eq!(business_day(moment.at.with_timezone(&Local).naive_local(), DEFAULT_START), moment.today);
+    }
+
+    #[test]
+    fn a_moment_has_the_precision_times_are_stored_with() {
+        let now = Clock::default().moment().at;
+        assert_eq!(now.timestamp_subsec_nanos() % 1_000_000, 0);
     }
 
     #[test]

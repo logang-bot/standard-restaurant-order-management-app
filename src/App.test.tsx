@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backupStatus, json, sampleAccess } from '@/test/fakeBackend'
+import { backupStatus, json, orderList, sampleAccess, sampleMenu } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import App from './App'
 
@@ -15,6 +15,8 @@ beforeEach(() => {
     async (url: string) =>
       url.endsWith('/api/backups') ? json(200, backupStatus())
         : url.endsWith('/api/access') ? json(200, sampleAccess({ employees: [] }))
+        : url.endsWith('/api/menu') ? json(200, sampleMenu())
+        : url.endsWith('/api/orders') ? json(200, orderList([]))
         : json(200, { status: 'ok', appVersion: '0.1.0', schemaVersion: 1 }),
   )
   vi.stubGlobal('fetch', fetchMock)

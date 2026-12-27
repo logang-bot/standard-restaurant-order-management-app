@@ -4,12 +4,15 @@ import { es } from '@/strings/es'
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
+  /** What the UI needs to offer a way out, for the few codes that carry it. */
+  readonly data: unknown
 
-  constructor(code: string, status: number) {
+  constructor(code: string, status: number, data?: unknown) {
     super(`API error ${status}: ${code}`)
     this.name = 'ApiError'
     this.code = code
     this.status = status
+    this.data = data
   }
 }
 
@@ -30,6 +33,9 @@ export function errorText(err: unknown): string {
 /** The current user and manager access, as headers (backend/src/api/auth.rs). */
 const ACCESS_HEADERS = { session: 'X-Session', manage: 'X-Manage' } as const
 export type AccessKind = keyof typeof ACCESS_HEADERS
+/** The refusals that mean that an access isn't valid any more. */
+const REFUSED_ACCESS = { manage_locked: 'manage', session_required: 'session' } as const
+export type AccessRefusal = keyof typeof REFUSED_ACCESS
 /** A manager's PIN, for the request that carries it and no other. */
 const MANAGER_PIN_HEADER = 'X-Manager-Pin'
 
@@ -44,8 +50,9 @@ export interface Api {
   /** What later requests carry. The `api` object stays the same, so a new user
    *  doesn't make every view load its data again. */
   setAccess(kind: AccessKind, token: string | undefined): void
-  /** Called whenever a request is refused for lack of manager access. */
-  onManageLocked(listener: () => void): () => void
+  /** Called whenever a request is refused because what it carried as current
+   *  user or manager access isn't valid. */
+  onAccessRefused(listener: (code: AccessRefusal) => void): () => void
 }
 
 /** HTTP client for the backend. Every request carries the app's token. */
@@ -55,7 +62,17 @@ export function createApi(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): Api {
   const access = new Map<AccessKind, string>()
-  const lockedListeners = new Set<() => void>()
+  const refusedListeners = new Set<(code: AccessRefusal) => void>()
+
+  /** Tells who listens, unless that access was replaced since: the new one may
+   *  be fine. */
+  function accessRefused(code: string, headers: Record<string, string>) {
+    if (!(code in REFUSED_ACCESS)) return
+    const refusal = code as AccessRefusal
+    const kind = REFUSED_ACCESS[refusal]
+    if (headers[ACCESS_HEADERS[kind]] !== access.get(kind)) return
+    for (const listener of refusedListeners) listener(refusal)
+  }
 
   async function request<T>(
     method: string,
@@ -81,14 +98,16 @@ export function createApi(
 
     if (!response.ok) {
       let code = 'unknown'
+      let data: unknown
       try {
-        const parsed = (await response.json()) as { error?: { code?: unknown } }
+        const parsed = (await response.json()) as { error?: { code?: unknown; data?: unknown } }
         if (typeof parsed.error?.code === 'string') code = parsed.error.code
+        data = parsed.error?.data
       } catch {
         // not the uniform error body
       }
-      if (code === 'manage_locked') for (const listener of lockedListeners) listener()
-      throw new ApiError(code, response.status)
+      accessRefused(code, headers)
+      throw new ApiError(code, response.status, data)
     }
     if (response.status === 204) return undefined as T
     return (await response.json()) as T
@@ -101,9 +120,9 @@ export function createApi(
       if (value === undefined) access.delete(kind)
       else access.set(kind, value)
     },
-    onManageLocked: (listener) => {
-      lockedListeners.add(listener)
-      return () => lockedListeners.delete(listener)
+    onAccessRefused: (listener) => {
+      refusedListeners.add(listener)
+      return () => refusedListeners.delete(listener)
     },
   }
 }

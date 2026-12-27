@@ -1,7 +1,8 @@
 //! The uniform API error body: `{"error": {"code", "message"}}`.
 //!
 //! `code` is stable and machine-readable; the UI picks the Spanish text shown
-//! to users from it. `message` is English and meant for logs only.
+//! to users from it. `message` is English and meant for logs only. A few codes
+//! also have `data`, what the UI needs to offer a way out.
 
 use axum::Json;
 use axum::extract::rejection::{JsonRejection, PathRejection};
@@ -14,6 +15,7 @@ use crate::backup::BackupError;
 use crate::db::DbError;
 use crate::employees::EmployeeError;
 use crate::menu::MenuError;
+use crate::orders::OrderError;
 
 /// Every error code the API can return. Later changes add codes; existing
 /// codes never change meaning.
@@ -46,6 +48,15 @@ pub const ERROR_CODES: &[&str] = &[
     "first_manager_needed",
     "manager_needs_pin",
     "employee_not_found",
+    "session_required",
+    "order_duplicate",
+    "order_key_used",
+    "order_item_unavailable",
+    "order_total_changed",
+    "order_not_editable",
+    "order_changed",
+    "order_undo_expired",
+    "order_not_found",
 ];
 
 #[derive(Debug)]
@@ -58,9 +69,15 @@ pub enum ApiError {
     Internal(String),
     /// A backup or restore failure. Its detail goes to the log.
     Backup(BackupError),
-    /// A request that breaks one of the rules for the menu, the employees or
-    /// access.
-    Rule { status: StatusCode, code: &'static str, message: String },
+    /// A request that breaks one of the rules for the menu, the employees,
+    /// access or the orders.
+    Rule {
+        status: StatusCode,
+        code: &'static str,
+        message: String,
+        /// Left out of the body when there is none.
+        data: Option<serde_json::Value>,
+    },
 }
 
 impl ApiError {
@@ -119,8 +136,12 @@ impl IntoResponse for ApiError {
         if let Self::Backup(err) = &self {
             tracing::warn!(code = err.code(), error = %err, "backup request not completed");
         }
-        let body = json!({ "error": { "code": self.code(), "message": self.message() } });
-        (self.status(), Json(body)).into_response()
+        let status = self.status();
+        let mut body = json!({ "error": { "code": self.code(), "message": self.message() } });
+        if let Self::Rule { data: Some(data), .. } = self {
+            body["error"]["data"] = data;
+        }
+        (status, Json(body)).into_response()
     }
 }
 
@@ -160,7 +181,7 @@ impl From<MenuError> for ApiError {
             MenuError::CategoryHidden => (StatusCode::CONFLICT, "category_hidden"),
             MenuError::NotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
         };
-        Self::Rule { status, code, message }
+        Self::Rule { status, code, message, data: None }
     }
 }
 
@@ -176,7 +197,7 @@ impl From<EmployeeError> for ApiError {
             EmployeeError::ManagerNeedsPin => (StatusCode::CONFLICT, "manager_needs_pin"),
             EmployeeError::NotFound => (StatusCode::NOT_FOUND, "employee_not_found"),
         };
-        Self::Rule { status, code, message }
+        Self::Rule { status, code, message, data: None }
     }
 }
 
@@ -192,7 +213,34 @@ impl From<AccessError> for ApiError {
             AccessError::PinLocked => (StatusCode::TOO_MANY_REQUESTS, "pin_locked"),
             AccessError::RecoveryCodeWrong => (StatusCode::FORBIDDEN, "recovery_code_wrong"),
         };
-        Self::Rule { status, code, message }
+        Self::Rule { status, code, message, data: None }
+    }
+}
+
+impl From<OrderError> for ApiError {
+    fn from(err: OrderError) -> Self {
+        let message = err.to_string();
+        let mut data = None;
+        let (status, code) = match err {
+            OrderError::Invalid(_) => return Self::BadRequest(message),
+            OrderError::Db(_) => return Self::Internal(message),
+            OrderError::Duplicate { order, matched } => {
+                data = Some(json!({ "order": order, "match": matched }));
+                (StatusCode::CONFLICT, "order_duplicate")
+            }
+            OrderError::KeyUsed(order) => {
+                data = Some(json!({ "order": order }));
+                (StatusCode::CONFLICT, "order_key_used")
+            }
+            OrderError::ItemUnavailable => (StatusCode::CONFLICT, "order_item_unavailable"),
+            OrderError::TotalChanged => (StatusCode::CONFLICT, "order_total_changed"),
+            OrderError::NotEditable => (StatusCode::CONFLICT, "order_not_editable"),
+            OrderError::Changed => (StatusCode::CONFLICT, "order_changed"),
+            OrderError::UndoExpired => (StatusCode::CONFLICT, "order_undo_expired"),
+            OrderError::NotFound => (StatusCode::NOT_FOUND, "order_not_found"),
+            OrderError::ItemNotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
+        };
+        Self::Rule { status, code, message, data }
     }
 }
 

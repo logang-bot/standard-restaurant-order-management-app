@@ -313,3 +313,144 @@ fn the_employees_table_refuses_what_the_rules_forbid() {
     assert!(add("luis", "manager", None, 1).is_err(), "a manager without a PIN");
     assert!(add("luis", "cook", None, 1).is_err(), "an unknown role");
 }
+
+// --- order-registration 2.1: order tables ---
+
+const ORDER_TABLES: [&str; 3] = ["orders", "order_lines", "order_events"];
+
+/// A category, two items and an employee, for a database with any of the
+/// migrations from 4 on.
+fn add_menu_and_ana(conn: &Connection) {
+    conn.execute_batch(
+        "INSERT INTO categories (name, name_key, color, sort_order) VALUES ('Sopas', 'sopas', 'blue', 0);
+         INSERT INTO menu_items (category_id, name, name_key, price_centavos, sort_order)
+         VALUES (1, 'Chairo', 'chairo', 1800, 0), (1, 'Fricasé', 'fricase', 3000, 1);
+         INSERT INTO employees (name, name_key, role) VALUES ('Ana', 'ana', 'receptionist');",
+    )
+    .unwrap();
+}
+
+#[test]
+fn version_4_database_gains_orders_and_keeps_its_menu_employees_and_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    {
+        let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..4]).unwrap();
+        backend::settings::set_folder(&conn, "/media/usb").unwrap();
+        add_menu_and_ana(&conn);
+    }
+    let conn = db::open_and_migrate(tmp.path(), &MIGRATIONS[..5]).unwrap();
+    assert_eq!(db::migrations::schema_version(&conn).unwrap(), 5);
+    assert_eq!(backend::settings::folder(&conn).unwrap().as_deref(), Some("/media/usb"));
+    let count = |table: &str| -> i64 {
+        conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!((count("categories"), count("menu_items"), count("employees")), (1, 2, 1));
+    for table in ORDER_TABLES {
+        assert_eq!(count(table), 0, "{table}");
+    }
+}
+
+/// An order as SQL values, to change one at a time.
+#[derive(Clone)]
+struct RawOrder {
+    key: &'static str,
+    day: &'static str,
+    number: i64,
+    service: &'static str,
+    status: &'static str,
+    total: i64,
+    by: i64,
+    undone: i64,
+    reason: Option<&'static str>,
+}
+
+const RAW: RawOrder = RawOrder {
+    key: "a",
+    day: "2026-12-26",
+    number: 1,
+    service: "dine_in",
+    status: "new",
+    total: 1800,
+    by: 1,
+    undone: 0,
+    reason: None,
+};
+
+impl RawOrder {
+    fn insert(&self, conn: &Connection) -> rusqlite::Result<usize> {
+        conn.execute(
+            "INSERT INTO orders (idempotency_key, business_day, daily_number, customer_name, customer_key,
+                                 service, status, total_centavos, created_by, created_at, undone, cancel_reason)
+             VALUES (?1, ?2, ?3, 'Carla', 'carla', ?4, ?5, ?6, ?7, '2026-12-26T16:20:11.120Z', ?8, ?9)",
+            rusqlite::params![
+                self.key, self.day, self.number, self.service, self.status, self.total, self.by,
+                self.undone, self.reason
+            ],
+        )
+    }
+}
+
+#[test]
+fn the_orders_table_refuses_what_the_rules_forbid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    add_menu_and_ana(&conn);
+    RAW.insert(&conn).unwrap();
+
+    let next = RawOrder { key: "b", number: 2, ..RAW };
+    for (why, order) in [
+        ("a repeated key", RawOrder { key: "a", ..next.clone() }),
+        ("a repeated number of the day", RawOrder { number: 1, ..next.clone() }),
+        ("number 0", RawOrder { number: 0, ..next.clone() }),
+        ("an unknown service", RawOrder { service: "delivery", ..next.clone() }),
+        ("an unknown status", RawOrder { status: "lost", ..next.clone() }),
+        ("a total of 0", RawOrder { total: 0, ..next.clone() }),
+        ("an employee that doesn't exist", RawOrder { by: 99, ..next.clone() }),
+        ("undone but not cancelled", RawOrder { undone: 1, ..next.clone() }),
+        ("cancelled without a reason", RawOrder { status: "cancelled", ..next.clone() }),
+    ] {
+        assert!(order.insert(&conn).is_err(), "{why}");
+    }
+
+    for (n, status) in ["new", "preparing", "ready", "delivered"].into_iter().enumerate() {
+        let key = ["n", "p", "r", "d"][n];
+        RawOrder { key, number: 10 + n as i64, status, ..RAW }.insert(&conn).unwrap();
+    }
+    RawOrder { key: "u", number: 20, status: "cancelled", undone: 1, ..RAW }.insert(&conn).unwrap();
+    RawOrder { key: "c", number: 21, status: "cancelled", reason: Some("x"), ..RAW }.insert(&conn).unwrap();
+    RawOrder { key: "t", day: "2026-12-27", service: "takeaway", ..RAW }.insert(&conn).unwrap();
+}
+
+#[test]
+fn the_order_lines_and_events_refuse_what_the_rules_forbid() {
+    let tmp = tempfile::tempdir().unwrap();
+    let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
+    add_menu_and_ana(&conn);
+    RAW.insert(&conn).unwrap();
+
+    let line = |order: i64, version: i64, position: i64, item: i64, quantity: i64| {
+        conn.execute(
+            "INSERT INTO order_lines (order_id, version, position, item_id, item_name, unit_price_centavos, quantity)
+             VALUES (?1, ?2, ?3, ?4, 'Chairo', 1800, ?5)",
+            [order, version, position, item, quantity],
+        )
+    };
+    line(1, 1, 0, 1, 2).unwrap();
+    line(1, 1, 1, 2, 1).unwrap();
+    line(1, 2, 0, 1, 1).unwrap();
+    assert!(line(1, 1, 0, 2, 1).is_err(), "a repeated place");
+    assert!(line(1, 1, 2, 2, 0).is_err(), "a quantity of 0");
+    assert!(line(9, 1, 0, 1, 1).is_err(), "an order that doesn't exist");
+    assert!(line(1, 1, 2, 99, 1).is_err(), "an item that doesn't exist");
+
+    let event = |order: i64, employee: i64| {
+        conn.execute(
+            "INSERT INTO order_events (order_id, kind, to_status, version, customer_name, service, employee_id, at)
+             VALUES (?1, 'registered', 'new', 1, 'Carla', 'dine_in', ?2, '2026-12-26T16:20:11.120Z')",
+            [order, employee],
+        )
+    };
+    event(1, 1).unwrap();
+    assert!(event(9, 1).is_err(), "an order that doesn't exist");
+    assert!(event(1, 9).is_err(), "an employee that doesn't exist");
+}

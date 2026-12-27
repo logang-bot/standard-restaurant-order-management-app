@@ -422,7 +422,8 @@ describe('Modo sin PIN', () => {
       type('Minutos para ocultar la pantalla', wrong)
       await saveMinutes()
       expect(minutes()).toHaveAccessibleDescription('Escriba un número entero de 1 a 60.')
-      expect(screen.queryByText('Un número entero de 1 a 60.')).not.toBeInTheDocument()
+      const form = within(minutes().closest('form')!)
+      expect(form.queryByText('Un número entero de 1 a 60.')).not.toBeInTheDocument()
       expect(minutes()).toHaveFocus()
       expect(sent()).toEqual([])
     })
@@ -491,5 +492,87 @@ describe('Modo sin PIN', () => {
     await settle()
     expect(requirePin()).toBeDisabled()
     expect(requirePin()).not.toBeChecked()
+  })
+})
+
+describe('the duplicate window', () => {
+  const SETTINGS = '/api/orders/settings'
+  const LABEL = 'Minutos para avisar de un pedido repetido'
+  const field = () => screen.getByLabelText(LABEL)
+  const saveWindow = () => saveIn('Pedidos repetidos')
+  async function openLoaded() {
+    await open()
+    await settle()
+  }
+
+  it('is shown, changed and confirmed', async () => {
+    backend.orders = { ...backend.orders, duplicateMinutes: 20 }
+    await openLoaded()
+    expect(field()).toHaveValue('20')
+    type(LABEL, ' 10 ')
+    await saveWindow()
+    expect(backend.writes).toEqual([{ method: 'PUT', path: SETTINGS, body: { duplicateMinutes: 10 } }])
+    expect(screen.getAllByRole('status').map((s) => s.textContent).join('')).toContain('Ajustes guardados')
+    expect(field()).toHaveValue('10')
+  })
+
+  it('is saved without touching other unsaved settings', async () => {
+    await openLoaded()
+    fireEvent.click(requirePin())
+    type('Nombre del restaurante', 'Sabor')
+    type(LABEL, '60')
+    await saveWindow()
+    expect(backend.writes.map((c) => c.path)).toEqual([SETTINGS])
+    expect(requirePin()).toBeChecked()
+    expect(screen.getByLabelText('Nombre del restaurante')).toHaveValue('Sabor')
+  })
+
+  it.each(['0', '61', '1,5', 'diez', ''])('is refused at its field when it is «%s»', async (minutes) => {
+    await openLoaded()
+    type(LABEL, minutes)
+    await saveWindow()
+    expect(backend.writes).toEqual([])
+    expect(field()).toHaveAccessibleDescription('Escriba un número entero de 1 a 60.')
+    expect(field()).toHaveFocus()
+    type(LABEL, '1')
+    expect(field()).toBeValid()
+  })
+
+  it('shows a change from another window, but not over something typed', async () => {
+    await openLoaded()
+    const changedElsewhere = async (seq: number, duplicateMinutes: number) => {
+      backend.orders = { ...backend.orders, duplicateMinutes }
+      act(() => FakeSocket.latest().receive({ seq, type: 'orders.changed' }))
+      await settle()
+    }
+    await changedElsewhere(1, 30)
+    expect(field()).toHaveValue('30')
+    type(LABEL, '5')
+    await changedElsewhere(2, 40)
+    expect(field()).toHaveValue('5')
+  })
+
+  it('asks for the PIN when Administrar is locked, and stays as typed', async () => {
+    await openLoaded()
+    type(LABEL, '10')
+    backend.refuse('PUT', SETTINGS, 403, 'manage_locked')
+    await saveWindow()
+    expect(front()).toHaveTextContent('PIN de encargado')
+    backend.accept('PUT', SETTINGS)
+    await press(MANAGER_PIN)
+    expect(field()).toHaveValue('10')
+    await saveWindow()
+    expect(field()).toHaveValue('10')
+    expect(backend.orders.duplicateMinutes).toBe(10)
+  })
+
+  it('says when it can not be loaded, and tries again', async () => {
+    backend.unreachable('GET', '/api/orders')
+    await openLoaded()
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar los pedidos de hoy.')
+    backend.accept('GET', '/api/orders')
+    click('Reintentar')
+    await settle()
+    expect(field()).toHaveValue('15')
   })
 })

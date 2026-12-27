@@ -63,6 +63,15 @@ export const es = {
     first_manager_needed: 'Primero cree al encargado.',
     manager_needs_pin: 'Un encargado necesita un PIN.',
     employee_not_found: 'Ese empleado ya no está disponible.',
+    session_required: 'Elija quién está atendiendo e intente de nuevo.',
+    order_duplicate: 'Ya hay un pedido parecido.',
+    order_key_used: 'Este pedido ya estaba registrado.',
+    order_item_unavailable: 'Un producto del pedido ya no está disponible. Revise el pedido.',
+    order_total_changed: 'Cambió un precio. Revise el total e intente de nuevo.',
+    order_not_editable: 'Este pedido ya no se puede cambiar.',
+    order_changed: 'El pedido cambió en otra ventana.',
+    order_undo_expired: 'Ya pasó el tiempo para deshacer este pedido.',
+    order_not_found: 'Ese pedido ya no existe.',
   } as Record<string, string>,
   genericError: 'Ocurrió un error. Intente de nuevo.',
 
@@ -187,6 +196,135 @@ export const es = {
     codeDone: 'Ya lo anoté',
   },
 
+  /** The order view: the menu, the order bar and today's orders. */
+  orders: {
+    popular: 'Populares',
+    categories: 'Categorías del menú',
+    dishes: 'Productos',
+    find: 'Buscar producto',
+    findPlaceholder: 'Buscar…',
+    noMatch: (text: string) => `Ningún producto coincide con «${text}».`,
+    noMatchHint: 'Pulse Esc para limpiar la búsqueda.',
+    useAsCustomer: (text: string) => `Usar «${text}» como nombre del cliente`,
+    noDishes: 'Todavía no hay productos en el menú.',
+    noDishesHint: 'Agréguelos en Administrar → Productos.',
+    soldOut: 'Agotado',
+    inOrder: (n: number) => `${n} en el pedido`,
+
+    /** Marking a dish sold out, or available again. */
+    mark: {
+      soldOutTitle: (name: string) => `¿Marcar «${name}» como agotado?`,
+      soldOutText: 'Se verá en gris y no se podrá agregar a los pedidos hasta mañana.',
+      soldOutRemoves: (n: number) => `También se quitará del pedido actual (${n}×).`,
+      soldOutConfirm: 'Marcar agotado',
+      soldOutDone: (name: string) => `«${name}» marcado como agotado`,
+      soldOutRemoved: (name: string) => `«${name}» marcado como agotado y quitado del pedido`,
+      availableTitle: (name: string) => `¿«${name}» vuelve a estar disponible?`,
+      availableText: 'Se podrá agregar de nuevo a los pedidos.',
+      availableConfirm: 'Sí, disponible',
+      availableDone: (name: string) => `«${name}» disponible de nuevo`,
+      /** On a tile, for the mouse. */
+      soldOutHelp: 'Clic derecho para marcarlo agotado',
+      availableHelp: 'Clic derecho para volver a ofrecerlo',
+    },
+
+    bar: {
+      title: 'Pedido nuevo',
+      customer: 'Cliente',
+      customerPlaceholder: 'Nombre del cliente',
+      customerMissing: 'Falta el nombre',
+      lines: 'Pedido',
+      count: (n: number) => (n === 1 ? '1 producto' : `${n} productos`),
+      above: (n: number) => `${n} más arriba`,
+      below: (n: number) => `${n} más abajo`,
+      empty: 'Elija los productos para agregarlos al pedido',
+      emptyHint: 'Clic derecho en un producto para marcarlo agotado',
+      emptyHintTouch: 'Mantenga presionado uno para marcarlo agotado',
+      /** What to do about a dish that can't be sold any more. */
+      remove: (name: string, editing: boolean) => `Quite «${name}» para ${editing ? 'guardar' : 'registrar'}`,
+      lower: (name: string, kept: number) => `Baje «${name}» a ${kept} para guardar`,
+      service: '¿Para comer aquí o para llevar?',
+      services: { dine_in: 'Para comer aquí', takeaway: 'Para llevar' },
+      hidden: 'Ya no está en el menú',
+      addOne: (name: string) => `Agregar uno: ${name}`,
+      removeOne: (name: string) => `Quitar uno: ${name}`,
+      tooManyLines: 'Un pedido puede tener hasta 50 productos distintos.',
+
+      addNote: (name: string) => `Agregar nota: ${name}`,
+      editNote: (name: string) => `Editar nota: ${name}`,
+      note: (name: string) => `Nota para ${name}`,
+      notePlaceholder: 'Ej.: sin cebolla',
+      noteSuggestions: ['sin cebolla', 'sin llajua', 'poco picante', 'sin hielo'],
+      removeNote: 'Quitar nota',
+
+      registerEmpty: 'Registrar pedido',
+      register: (total: string) => `Registrar · ${total}`,
+      registering: 'Registrando…',
+      registered: (number: number, name: string) => `Pedido #${number} de ${name} registrado`,
+      undo: 'Deshacer pedido',
+      undone: (number: number) => `Pedido #${number} deshecho. Ya puede corregirlo.`,
+      secondsLeft: (n: number) => `(${n})`,
+      clear: 'Vaciar',
+      cleared: 'Pedido vaciado',
+      undoClear: 'Deshacer',
+      /** Orders set aside. One can be an edit, so it doesn't say «sin registrar». */
+      waiting: (n: number) =>
+        n === 1
+          ? 'Hay otro pedido sin terminar: vuelve después de este'
+          : `Hay ${n} pedidos sin terminar: vuelven después de este`,
+      back: (name: string) => (name ? `Vuelve el pedido de ${name}` : 'Vuelve el pedido que estaba sin terminar'),
+      backEditing: (number: number) => `Vuelve el pedido #${number}`,
+      /** When the backend doesn't answer. */
+      notRegistered: 'No se pudo registrar el pedido. No se perdió nada: pulse «Registrar» otra vez.',
+      notSaved: 'No se pudieron guardar los cambios. Pulse «Guardar cambios» otra vez.',
+      notUndone: (number: number) =>
+        `No se pudo deshacer el pedido #${number}. Pulse «Deshacer pedido» otra vez.`,
+
+      editing: (number: number) => `Editando el pedido #${number}`,
+      save: (total: string) => `Guardar cambios · ${total}`,
+      saving: 'Guardando…',
+      saved: (number: number) => `Cambios del pedido #${number} guardados`,
+      discard: 'Descartar',
+      alreadySaved: (number: number) =>
+        `Este pedido ya estaba registrado como #${number}. Revise los cambios y guárdelos.`,
+      conflicts: {
+        changed: (number: number) =>
+          `El pedido #${number} cambió mientras lo editaba. Estos cambios ya no se pueden guardar.`,
+        notEditable: (number: number) =>
+          `El pedido #${number} ya no se puede cambiar. Estos cambios no se guardaron.`,
+      },
+    },
+
+    duplicate: {
+      title: '¿Es un pedido repetido?',
+      items: (number: number, who: string, when: string) =>
+        `El pedido #${number} tiene exactamente los mismos productos. Lo registró ${who} ${when}.`,
+      customer: (name: string, number: number, who: string, when: string) =>
+        `Ya hay un pedido para «${name}» (#${number}). Lo registró ${who} ${when}.`,
+      show: 'Ver pedido existente',
+      registerAnyway: 'Registrar de todos modos',
+    },
+
+    today: {
+      title: 'Pedidos de hoy',
+      inProgress: (n: number) => (n === 1 ? '1 en curso' : `${n} en curso`),
+      empty: 'Todavía no hay pedidos hoy.',
+      loadFailed: 'No se pudieron cargar los pedidos de hoy.',
+      number: (n: number) => `#${n}`,
+      by: (name: string) => `por ${name}`,
+      quantity: (n: number) => `${n}×`,
+      edit: (number: number) => `Editar el pedido #${number}`,
+      undone: 'Deshecho al registrar',
+      status: {
+        new: 'Nuevo',
+        preparing: 'Preparando',
+        ready: 'Listo',
+        delivered: 'Entregado',
+        cancelled: 'Anulado',
+      },
+    },
+  },
+
   employees: {
     title: 'Empleados',
     count: (n: number) => (n === 1 ? '1 empleado' : `${n} empleados`),
@@ -229,6 +367,11 @@ export const es = {
     minutesRange: 'Un número entero de 1 a 60.',
     idleMinutesInvalid: 'Escriba un número entero de 1 a 60.',
     saved: 'Ajustes guardados',
+
+    duplicatesTitle: 'Pedidos repetidos',
+    duplicatesText:
+      'Al registrar un pedido con los mismos productos o el mismo cliente que otro reciente, la aplicación pregunta si es el mismo.',
+    duplicateMinutes: 'Minutos para avisar de un pedido repetido',
 
     pinFree: {
       title: 'Modo sin PIN',

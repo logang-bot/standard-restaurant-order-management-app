@@ -11,6 +11,7 @@ pub mod employees;
 pub mod events;
 pub mod logging;
 pub mod menu;
+pub mod orders;
 pub mod secrets;
 pub mod settings;
 pub mod startup;

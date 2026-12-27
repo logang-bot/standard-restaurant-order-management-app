@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { AccessData, Employee } from '@/lib/access'
 import type { BackupInfo, BackupStatus } from '@/lib/backups'
 import type { Category, Menu, MenuItem } from '@/lib/menu'
+import type { Order, OrderLine, OrderList, Service } from '@/lib/orders'
 
 /** Dates without a year in the UI, whenever the tests run. */
 const THIS_YEAR = new Date().getFullYear()
@@ -81,6 +82,58 @@ export function sampleMenu(): Menu {
   }
 }
 
+/** What the order view needs: *Platos* (1), *Sopas* (2) and *Bebidas* (3), with
+ *  a hidden dish, and two categories without visible ones. */
+export function counterMenu(): Menu {
+  return {
+    businessDay: '2026-12-20',
+    categories: [
+      category(1, 'Platos', { color: 'orange' }),
+      category(2, 'Sopas', { color: 'red' }),
+      category(3, 'Bebidas', { color: 'blue' }),
+      category(4, 'Desayunos', { active: false }),
+      category(5, 'Postres', { color: 'pink' }),
+    ],
+    items: [
+      menuItem(11, 1, 'Silpancho', { priceCentavos: 3500, popular: true }),
+      menuItem(12, 1, 'Pique macho', { priceCentavos: 6000 }),
+      menuItem(13, 1, 'Majadito', { priceCentavos: 3000, popular: true, active: false }),
+      menuItem(14, 1, 'Salteña de carne', { priceCentavos: 700 }),
+      menuItem(21, 2, 'Chairo', { priceCentavos: 1800 }),
+      menuItem(31, 3, 'Api', { priceCentavos: 650, popular: true }),
+      menuItem(32, 3, 'Limonada', { priceCentavos: 800 }),
+      menuItem(51, 5, 'Flan', { priceCentavos: 900, active: false }),
+    ],
+  }
+}
+
+/** Order *#n*, registered by *Ana* a moment ago: 1 *Silpancho* for *Cliente n*. */
+export function sampleOrder(n: number, changes: Partial<Order> = {}): Order {
+  return {
+    id: n,
+    businessDay: '2026-12-20',
+    number: n,
+    customerName: `Cliente ${n}`,
+    service: 'dine_in',
+    status: 'new',
+    undone: false,
+    version: 1,
+    totalCentavos: 3500,
+    createdAt: new Date().toISOString(),
+    createdBy: { id: 2, name: 'Ana' },
+    lines: [{ itemId: 11, name: 'Silpancho', unitPriceCentavos: 3500, quantity: 1, note: '' }],
+    ...changes,
+  }
+}
+
+/** The newest first, as the backend gives them. */
+export const orderList = (orders: Order[], changes: Partial<OrderList> = {}): OrderList => ({
+  businessDay: '2026-12-20',
+  duplicateMinutes: 15,
+  orders,
+  ...changes,
+})
+
 export function employee(id: number, name: string, changes: Partial<Employee> = {}): Employee {
   return { id, name, role: 'receptionist', active: true, hasPin: false, ...changes }
 }
@@ -136,19 +189,41 @@ interface SignIn {
   newPin?: string
 }
 
+interface NewLine {
+  itemId: number
+  quantity: number
+  note: string
+}
+
+interface OrderContent {
+  customerName: string
+  service: Service
+  lines: NewLine[]
+  totalCentavos: number
+}
+type NewOrder = OrderContent & { idempotencyKey: string; confirmedDuplicateId?: number }
+type OrderEdit = OrderContent & { version: number }
+
 /** Answers `fetch` by method and path, and records every call. */
 export class FakeBackend {
   status = backupStatus()
   menu = sampleMenu()
+  orders = orderList([])
   access = onlyMarcelo()
   /** *Marcelo*'s. */
   managerPin = MANAGER_PIN
+  /** Whose session each token is. */
+  private readonly sessions = new Map<string, Employee>()
+  /** The order that each key saved. */
+  private readonly keys = new Map<string, number>()
   restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
   readonly headers: Headers[] = []
   private tokens = 0
   private readonly answers = new Map<string, Answer>()
+  /** The answers it starts with. */
+  private readonly first: ReadonlyMap<string, Answer>
 
   constructor() {
     this.answer('GET', '/api/health', () =>
@@ -156,6 +231,7 @@ export class FakeBackend {
     )
     this.answer('GET', '/api/backups', () => json(200, this.status))
     this.answer('GET', '/api/menu', () => json(200, this.menu))
+    this.answer('GET', '/api/orders', () => json(200, this.orders))
     this.answer('GET', '/api/restaurant', () => json(200, this.restaurant))
     this.answer('PUT', '/api/restaurant', (body) => {
       this.restaurant = { ...this.restaurant, ...(body as { name: string }) }
@@ -180,6 +256,12 @@ export class FakeBackend {
       return json(200, { access: this.access, ...token })
     })
     this.answer('DELETE', '/api/manage', () => new Response(null, { status: 204 }))
+    this.answer('POST', '/api/orders', (body, headers) => this.register(body as NewOrder, headers))
+    this.answer('PUT', '/api/orders/settings', (body) => {
+      this.orders = { ...this.orders, ...(body as { duplicateMinutes: number }) }
+      return new Response(null, { status: 204 })
+    })
+    this.first = new Map(this.answers)
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? 'GET'
       const path = new URL(url).pathname
@@ -187,7 +269,7 @@ export class FakeBackend {
       this.calls.push({ method, path, body })
       const headers = (init.headers ?? {}) as Headers
       this.headers.push(headers)
-      const answer = this.answers.get(`${method} ${path}`)
+      const answer = this.answers.get(`${method} ${path}`) ?? this.answerById(method, path)
       if (!answer) return refusal(404, 'not_found')
       return answer(body, headers)
     })
@@ -206,7 +288,75 @@ export class FakeBackend {
       if (pin === undefined) return refusal(403, 'pin_required')
       if (pin !== (found.role === 'manager' ? this.managerPin : PIN)) return refusal(403, 'pin_wrong')
     }
-    return json(200, { token: `session-${++this.tokens}`, employeeId })
+    const token = `session-${++this.tokens}`
+    this.sessions.clear()
+    this.sessions.set(token, found)
+    return json(200, { token, employeeId })
+  }
+
+  /** The routes with the ID of an order or an item. */
+  private answerById(method: string, path: string): Answer | undefined {
+    const id = Number(/\/(\d+)(?:\/|$)/.exec(path)?.[1])
+    switch (`${method} ${path.replace(/\d+/, 'id')}`) {
+      case 'PUT /api/orders/id':
+        return (body) => this.edit(id, body as OrderEdit)
+      case 'POST /api/orders/id/undo':
+        return () => this.changeOrder(id, { status: 'cancelled', undone: true })
+      case 'PUT /api/menu/items/id/sold-out':
+        return (body) => {
+          const { soldOut } = body as { soldOut: boolean }
+          this.changeItem(id, { soldOut })
+          return json(200, { id, menu: this.menu })
+        }
+    }
+  }
+
+  /** As another window would leave it. */
+  changeItem(id: number, changes: Partial<MenuItem>): void {
+    const items = this.menu.items.map((item) => (item.id === id ? { ...item, ...changes } : item))
+    this.menu = { ...this.menu, items }
+  }
+
+  /** Changes an order without any of the rules, and answers with it. */
+  changeOrder(id: number, changes: Partial<Order>): Response {
+    const orders = this.orders.orders.map((order) => (order.id === id ? { ...order, ...changes } : order))
+    this.orders = { ...this.orders, orders }
+    return json(200, orders.find((order) => order.id === id))
+  }
+
+  private lines(lines: NewLine[], had: OrderLine[] = []): OrderLine[] {
+    return lines.map((line) => {
+      const item = this.menu.items.find((item) => item.id === line.itemId)!
+      const kept = had.find((other) => other.itemId === line.itemId)
+      const { name, unitPriceCentavos } = kept ?? { name: item.name, unitPriceCentavos: item.priceCentavos }
+      return { ...line, name, unitPriceCentavos }
+    })
+  }
+
+  /** Saves the order as whoever is signed in. Only checks the session and the
+   *  key: the other refusals are given with `refuse`. */
+  private register({ idempotencyKey, customerName, service, lines, totalCentavos }: NewOrder, headers: Headers) {
+    const user = this.sessions.get(headers['X-Session'] ?? '')
+    if (!user) return refusal(403, 'session_required')
+    const saved = this.orders.orders.find((order) => order.id === this.keys.get(idempotencyKey))
+    if (saved) return json(200, saved)
+    const n = Math.max(0, ...this.orders.orders.map((order) => order.id)) + 1
+    const order = sampleOrder(n, {
+      customerName,
+      service,
+      totalCentavos,
+      createdBy: { id: user.id, name: user.name },
+      lines: this.lines(lines),
+    })
+    this.keys.set(idempotencyKey, n)
+    this.orders = { ...this.orders, orders: [order, ...this.orders.orders] }
+    return json(201, order)
+  }
+
+  private edit(id: number, { version, customerName, service, lines, totalCentavos }: OrderEdit): Response {
+    const order = this.orders.orders.find((order) => order.id === id)!
+    const changes = { customerName, service, totalCentavos, lines: this.lines(lines, order.lines) }
+    return this.changeOrder(id, { ...changes, version: version + 1 })
   }
 
   answer(method: string, path: string, answer: Answer): void {
@@ -222,8 +372,15 @@ export class FakeBackend {
     })
   }
 
-  refuse(method: string, path: string, status: number, code: string): void {
-    this.answer(method, path, () => refusal(status, code))
+  refuse(method: string, path: string, status: number, code: string, data?: unknown): void {
+    this.answer(method, path, () => refusal(status, code, data))
+  }
+
+  /** Goes back to the answers of the start. */
+  accept(method: string, path: string): void {
+    const answer = this.first.get(`${method} ${path}`)
+    if (answer) this.answers.set(`${method} ${path}`, answer)
+    else this.answers.delete(`${method} ${path}`)
   }
 
   /** Accepts a menu change that turns the menu into `next`. */
@@ -247,8 +404,8 @@ export class FakeBackend {
   }
 }
 
-export const refusal = (status: number, code: string) =>
-  json(status, { error: { code, message: 'english detail' } })
+export const refusal = (status: number, code: string, data?: unknown) =>
+  json(status, { error: { code, message: 'english detail', data } })
 
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

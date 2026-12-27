@@ -33,6 +33,7 @@ const FREE: &[(&str, &str, &str)] = &[
     ("PATCH", "/api/menu/items/1", r#"{ "priceCentavos": 600 }"#),
     ("POST", "/api/menu/items/1/move", r#"{ "beforeId": null }"#),
     ("PUT", "/api/restaurant", r#"{ "name": "Sabor" }"#),
+    ("PUT", "/api/orders/settings", r#"{ "duplicateMinutes": 10 }"#),
     ("POST", "/api/backups", "{}"),
 ];
 

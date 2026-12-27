@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { errorText } from '@/lib/api'
+import { reducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 
@@ -21,10 +22,6 @@ const SHAKE: Keyframe[] = [
 
 /** A refusal decided in the UI, with its own text. */
 export class PinRefused extends Error {}
-
-const reducedMotion = () =>
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Asks for 4 digits, with keys on screen that also work from the keyboard.

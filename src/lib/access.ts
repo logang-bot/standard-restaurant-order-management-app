@@ -288,7 +288,7 @@ export function useLiveAccess(api: Api, client: EventClient, reloadCount: number
   // Unknown counts as yes: then a PIN opened Administrar, or the backend says.
   const hasManager = data?.hasManager !== false
 
-  const refused = useEffectEvent(() => {
+  const manageRefused = useEffectEvent(() => {
     if (manage !== 'open') return
     // The backend restarted (only in development). Without a manager there is
     // no PIN to ask for.
@@ -303,7 +303,20 @@ export function useLiveAccess(api: Api, client: EventClient, reloadCount: number
       }
     }
   })
-  useEffect(() => api.onManageLocked(() => refused()), [api])
+  const sessionRefused = useEffectEvent(() => {
+    api.setAccess('session', undefined)
+    setUserId(undefined)
+    // Perhaps they were deactivated, and this window hasn't heard about it yet.
+    load()
+  })
+  useEffect(
+    () =>
+      api.onAccessRefused((code) => {
+        if (code === 'manage_locked') manageRefused()
+        else sessionRefused()
+      }),
+    [api],
+  )
 
   // Locked before the event that found it goes on to what is under the pointer.
   const lockManageNow = useEffectEvent(() => flushSync(lockManage))

@@ -113,4 +113,11 @@ describe('useLiveMenu', () => {
     expect(result.current.failed).toBe(false)
     expect(name()).toBe('Platos')
   })
+  it('reloads when asked to', async () => {
+    const { name, result } = live()
+    await waitFor(() => expect(name()).toBe('Platos'))
+    backend.menu = named('Segundos')
+    act(() => result.current.reload())
+    await waitFor(() => expect(name()).toBe('Segundos'))
+  })
 })

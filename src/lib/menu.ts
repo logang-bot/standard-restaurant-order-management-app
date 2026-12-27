@@ -51,8 +51,10 @@ export interface MenuValue {
   /** The first load failed, so there is nothing to show. */
   failed: boolean
   retry: () => void
+  /** For when the backend says that something in it has just changed. */
+  reload: () => void
   /** Saves a change and shows the menu it returns. Gives the ID changed. */
-  change: (method: 'POST' | 'PATCH', path: string, body: unknown) => Promise<number>
+  change: (method: 'POST' | 'PUT' | 'PATCH', path: string, body: unknown) => Promise<number>
 }
 
 /** Loads the menu and keeps it current. Used once, by the provider. */
@@ -107,7 +109,7 @@ export function useLiveMenu(api: Api, client: EventClient, reloadCount: number):
     [api, show],
   )
 
-  return { menu, failed, retry, change }
+  return { menu, failed, retry, reload: load, change }
 }
 
 export const MenuContext = createContext<MenuValue | null>(null)

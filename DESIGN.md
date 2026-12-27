@@ -45,13 +45,13 @@ relax: UX-04
 Every size is in `rem` on a root font size that scales with the window: `clamp(16px, calc(11.1px + 0.36vw), 18px)`. That is 16px at 1366 wide (and below) and 18px at 1920, so body text is never under 16px and the small caps labels never under 12px. The px values above are at 16px.
 
 - **Type scale** (rem): 0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.75.
-  - 0.75 is used only for small caps labels (category name on a tile, the status badge) and the version number.
+  - 0.75 is used only for small caps labels (category name on a tile, the status badge), the version number, and *Agotado* on a tile narrower than 11rem, where 0.875 doesn't fit next to the price.
   - Body and buttons use 1. The order screen's titles use 1.25; a page title in Administrar uses 1.5. Kitchen notes and error messages use 1, never smaller.
   - Tile names snap to 1.5, 1.25 or 1.125 by tile height, and the price sits one step below (1.125 or 1). Tiles are never shorter than 108px at 16px root (a two-line name, the price and the category label); with more items the grid scrolls instead of shrinking the text.
   - Weights: 400 for text, 600 for labels and buttons, 700 for names, prices and headings. 800 only for the Register total, order numbers and the ANULADO stamp on the ticket.
   - Numbers are tabular wherever they line up (prices, totals, order numbers).
 - **Spacing scale** (rem): 0.125 / 0.25 / 0.5 / 0.75 / 1 / 1.5 / 2 / 2.5 / 3. The 2.5 step is the inset for text after a leading icon or the "Bs" prefix.
-- **Control height:** 2.5rem for buttons and fields, 3rem for large buttons, 3.25rem in the order bar, so the input, the order chips and Register line up.
+- **Control height:** 2.5rem for buttons and fields, 3rem for large buttons, 3.25rem in the order bar, so the input, the order chips and Register line up. The other controls of the bar are 2.5rem high too: *Para comer aquí* / *Para llevar*, *Vaciar*, *Descartar*, and the −, + and note buttons, which are 2.25rem wide so that a line stays short.
 - **Status colours** (`bg / text / dot`). The meaning is the same in both:
 
   | Status | Colour | Light | Dark |
@@ -76,6 +76,10 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
   | `pink` | `#d9468f` | `#ee74ae` |
 
 - **Star, switch and toast** (`--star`, `--switch-*`, `--toast*`): shapes are at least 3:1 on what is behind them, so the star and the switch's off state are darker than in the demo. The toast is dark on light and light on dark.
+- **Dish tiles** (`--tile-tint*`): in light a tile is a plain card with its category's stripe. In dark it also takes 15% of the category's colour, and its border 32%, through the `tile` utility in `index.css`. `src/theme.test.ts` checks the text on each of the eight tints. *Agotado* is a tag in the card's colour with a border, in the normal text colour, so the reason a tile doesn't respond is easy to find.
+- **Order bar** (`--bar*`): in dark it is one step lighter than the cards, so it stands out from the menu. Its lines always have the same height (two rows, or one in a short or narrow window), so the tiles don't move while dishes are added. `--bar-line` is the background of a dish's line, `--bar-button*` its − and + buttons, and `--bar-off*` Registrar while there is nothing to register. The row above the lines says how many are out of view, or, in the danger text colour, which dish keeps the order from being saved.
+- **What can only be read** (an order that changed while it was being edited) uses the muted text colour, never opacity: a faded text falls below 4.5:1. Its buttons are left out.
+- **Today's orders** (`--panel`): the column behind the cards.
 - **PIN pad** (`--pin-wrong`, `--pin-right`): the card's whole background after a PIN, a 14% tint of the danger and the success colour. The result is always written too. In short windows (the `short` variant in `index.css`) the pad drops its padlock and its keys go from 60 to 48px, so all of it stays in view.
 - **Danger:** `#c4302b` in light and `#c93339` in dark, with white text (5.5:1 and 5.2:1). Error messages use the text version, `#b02a25` and `#ff9090`.
 - **Focus:** a solid 3px outline, 2px off the control, in `--ring` (3:1 or more on every surface). The gap is transparent, so it works on any background. The toast uses its own text colour.
@@ -106,8 +110,6 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 - **Switch:** `src/lib/theme.ts` and `src/components/ThemeToggle.tsx`.
 
 **To add a colour:** give it a name that says what it is for, add its value to both `:root` and `.dark`, map it in `@theme inline`, and add its text/background pair to `src/theme.test.ts`. Components only use the names; `src/rawColors.test.ts` fails on a raw colour.
-
-**Still to bring from the demo**, each with the change that needs it: tile and order bar colours. The light values are in `docs/demo/css/themes/crisp.css`. For dark, start from `docs/demo/style-options/night.css`, with teal wherever it uses saffron.
 
 ### Desktop behaviour
 

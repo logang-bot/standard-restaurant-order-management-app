@@ -33,18 +33,64 @@ describe('createApi', () => {
     expect(await headers()).toEqual({ Authorization: 'Bearer t', 'X-Session': 'ana' })
   })
 
-  it('tells who listens that manager access is missing, and still fails', async () => {
+  it.each(['manage_locked', 'session_required'])(
+    'tells who listens that a request was refused with %s, and still fails',
+    async (code) => {
+      const fetchFn = vi.fn().mockImplementation(async () =>
+        jsonResponse(403, { error: { code, message: 'x' } }),
+      )
+      const api = createApi('http://x', 't', fetchFn)
+      const listener = vi.fn()
+      const stop = api.onAccessRefused(listener)
+      await expect(api.send('POST', '/api/thing')).rejects.toMatchObject({ code })
+      expect(listener.mock.calls).toEqual([[code]])
+      stop()
+      await expect(api.send('POST', '/api/thing')).rejects.toBeInstanceOf(ApiError)
+      expect(listener).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('says nothing about any other refusal', async () => {
     const fetchFn = vi.fn().mockImplementation(async () =>
-      jsonResponse(403, { error: { code: 'manage_locked', message: 'x' } }),
+      jsonResponse(403, { error: { code: 'pin_wrong', message: 'x' } }),
     )
     const api = createApi('http://x', 't', fetchFn)
     const listener = vi.fn()
-    const stop = api.onManageLocked(listener)
-    await expect(api.send('POST', '/api/thing')).rejects.toMatchObject({ code: 'manage_locked' })
-    expect(listener).toHaveBeenCalledTimes(1)
-    stop()
+    api.onAccessRefused(listener)
     await expect(api.send('POST', '/api/thing')).rejects.toBeInstanceOf(ApiError)
-    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('says nothing about an access that was replaced while the request was on its way', async () => {
+    let refuse = () => {}
+    const fetchFn = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(jsonResponse(403, { error: { code: 'session_required', message: 'x' } }))
+        }),
+    )
+    const api = createApi('http://x', 't', fetchFn)
+    const listener = vi.fn()
+    api.onAccessRefused(listener)
+    api.setAccess('session', 'ana')
+    const sent = api.send('POST', '/api/orders')
+    api.setAccess('session', 'luis')
+    refuse()
+    await expect(sent).rejects.toMatchObject({ code: 'session_required' })
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('gives the data an error carries, and none when it has none', async () => {
+    const order = { id: 8 }
+    const errors = [
+      { code: 'order_duplicate', message: 'x', data: { order, match: 'items' } },
+      { code: 'order_changed', message: 'x' },
+    ]
+    const fetchFn = vi.fn().mockImplementation(async () => jsonResponse(409, { error: errors.shift() }))
+    const api = createApi('http://x', 't', fetchFn)
+    const error = () => api.send('POST', '/api/orders').catch((e: unknown) => e as ApiError)
+    expect(await error()).toMatchObject({ code: 'order_duplicate', data: { order, match: 'items' } })
+    expect((await error()) as ApiError).toHaveProperty('data', undefined)
   })
 
   it('sends JSON bodies', async () => {

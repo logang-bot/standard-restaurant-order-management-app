@@ -89,16 +89,16 @@ fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Creates PINs, enters them right, wrong and malformed, and uses the
-/// recovery code. Returns everything that must not be in the log.
+/// Creates PINs, enters them right, wrong and malformed, registers an order,
+/// and uses the recovery code. Returns everything that must not be in the log.
 async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<String> {
     tokio::task::spawn_blocking(move || {
-        let send_with = |method: &str, path: &str, manage: &str, manager_pin: &str, body: &str| {
+        let send_as = |method: &str, path: &str, session: &str, manage: &str, manager_pin: &str, body: &str| {
             let response = raw_request(
                 addr,
                 &format!(
                     "{method} {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\n\
-                     X-Manage: {manage}\r\nX-Manager-Pin: {manager_pin}\r\n\
+                     X-Session: {session}\r\nX-Manage: {manage}\r\nX-Manager-Pin: {manager_pin}\r\n\
                      Content-Type: application/json\r\nContent-Length: {}\r\n\
                      Connection: close\r\n\r\n{body}",
                     body.len()
@@ -106,6 +106,9 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
             );
             let (_, body) = response.split_once("\r\n\r\n").unwrap();
             serde_json::from_str::<serde_json::Value>(body).unwrap_or_default()
+        };
+        let send_with = |method: &str, path: &str, manage: &str, manager_pin: &str, body: &str| {
+            send_as(method, path, "", manage, manager_pin, body)
         };
         // Sent and checked only by the actions that ask for it.
         let send = |method: &str, path: &str, manage: &str, body: &str| {
@@ -119,6 +122,16 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
         let first = send("POST", "/api/employees", &manage, r#"{"name":"Marcelo","role":"manager","pin":"7071"}"#);
         let code = text(&first["recoveryCode"]);
         let session = text(&send("POST", "/api/session", "", r#"{"employeeId":1}"#)["token"]);
+        send("POST", "/api/menu/categories", &manage, r#"{"name":"Platos","color":"red"}"#);
+        send("POST", "/api/menu/items", &manage, r#"{"name":"Api","categoryId":1,"priceCentavos":650}"#);
+        let order = format!(
+            r#"{{"idempotencyKey":"{:032x}","customerName":"Carla","service":"dine_in",
+                 "lines":[{{"itemId":1,"quantity":1}}],"totalCentavos":650}}"#,
+            1
+        );
+        assert_eq!(send_as("POST", "/api/orders", &session, "", "", &order)["number"], 1);
+        // Refused, which logs more than a success.
+        assert_eq!(send_as("PUT", "/api/orders/1", &session, "", "", "{}")["error"]["code"], "bad_request");
         for body in [
             r#"{"pin":"8081"}"#,
             r#"{"pin":8082}"#,

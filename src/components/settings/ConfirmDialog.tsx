@@ -17,6 +17,7 @@ export function ConfirmDialog({
   action,
   onConfirm,
   onClose,
+  returnFocus,
   children,
 }: {
   title: string
@@ -24,13 +25,22 @@ export function ConfirmDialog({
   action: string
   onConfirm: () => Promise<void>
   onClose: () => void
+  /** What gets the focus when it has closed. */
+  returnFocus?: () => HTMLElement | null
   children: ReactNode
 }) {
   const { form, errors, saving, save } = useForm<never>()
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       {/* A long explanation scrolls in a short window. */}
-      <DialogContent className="max-h-[calc(100vh-1rem)] gap-6 overflow-y-auto">
+      <DialogContent
+        className="max-h-[calc(100vh-1rem)] gap-6 overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocus) return
+          event.preventDefault()
+          returnFocus()?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription asChild className="space-y-3">

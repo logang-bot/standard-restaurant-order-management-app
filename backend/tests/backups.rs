@@ -57,7 +57,7 @@ async fn development_and_release_builds_share_a_folder_without_mixing() {
     .await
     .unwrap();
     dev.backups.save_settings(world.folder(), Some(30)).await.unwrap();
-    add_orders(&dev.db, &[1]).await;
+    add_rows(&dev.db, &[1]).await;
     let dev_name = dev.backups.take_backup().await.unwrap().name;
 
     assert!(parse(DEV_PREFIX, &dev_name).is_some());
@@ -82,7 +82,7 @@ async fn development_and_release_builds_share_a_folder_without_mixing() {
 async fn backup_is_a_whole_database_with_its_details() {
     let world = World::new();
     let running = world.start_configured().await;
-    add_orders(&running.db, &[1, 2, 3]).await;
+    add_rows(&running.db, &[1, 2, 3]).await;
 
     let before = settings::now();
     let info = running.backups.take_backup().await.unwrap();
@@ -94,7 +94,7 @@ async fn backup_is_a_whole_database_with_its_details() {
     assert_eq!(check, "ok");
     let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
     assert_eq!(mode, "delete", "reading a backup must not create files next to it");
-    assert_eq!(orders(&conn), [1, 2, 3]);
+    assert_eq!(rows(&conn), [1, 2, 3]);
     let details = settings::copy_details(&conn).unwrap().unwrap();
     assert_eq!(details.kind, CopyKind::Regular);
     assert!(details.taken_at >= before && details.taken_at <= after);
@@ -110,9 +110,29 @@ async fn database_with_only_settings_counts_as_empty() {
     let world = World::new();
     let running = world.start_configured().await;
     assert!(running.backups.take_backup().await.unwrap().source_empty);
-    running.db.call(|c| c.execute_batch("CREATE TABLE orders (n)")).await.unwrap();
+    running.db.call(|c| c.execute_batch("CREATE TABLE stand_in (n)")).await.unwrap();
     assert!(running.backups.take_backup().await.unwrap().source_empty, "a table without rows");
-    add_orders(&running.db, &[1]).await;
+    add_rows(&running.db, &[1]).await;
+    assert!(!running.backups.take_backup().await.unwrap().source_empty);
+}
+
+#[tokio::test]
+async fn an_order_counts_as_data() {
+    let world = World::new();
+    let running = world.start_configured().await;
+    running
+        .db
+        .call(|c| {
+            // Only the order: what it refers to would already count.
+            c.execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO orders (idempotency_key, business_day, daily_number, customer_name, customer_key,
+                                     service, total_centavos, created_by, created_at)
+                 VALUES ('a', '2026-12-26', 1, 'Carla', 'carla', 'dine_in', 1800, 1, '2026-12-26T16:20:11.120Z');",
+            )
+        })
+        .await
+        .unwrap();
     assert!(!running.backups.take_backup().await.unwrap().source_empty);
 }
 
@@ -141,7 +161,7 @@ async fn an_employee_counts_as_data_and_the_pin_settings_do_not() {
 async fn backup_while_another_task_keeps_writing() {
     let world = World::new();
     let running = world.start_configured().await;
-    add_orders(&running.db, &[0]).await;
+    add_rows(&running.db, &[0]).await;
     let stop = Arc::new(AtomicBool::new(false));
     let writer = tokio::spawn({
         let (db, stop) = (running.db.clone(), Arc::clone(&stop));
@@ -152,8 +172,8 @@ async fn backup_while_another_task_keeps_writing() {
                 // Two rows per transaction: a copy must never hold just one.
                 db.call(move |c| {
                     let tx = c.transaction()?;
-                    tx.execute("INSERT INTO orders VALUES (?1)", [n])?;
-                    tx.execute("INSERT INTO orders VALUES (?1)", [-n])?;
+                    tx.execute("INSERT INTO stand_in VALUES (?1)", [n])?;
+                    tx.execute("INSERT INTO stand_in VALUES (?1)", [-n])?;
                     tx.commit()
                 })
                 .await
@@ -166,7 +186,7 @@ async fn backup_while_another_task_keeps_writing() {
         let info = running.backups.take_backup().await.unwrap();
         let conn = Connection::open(world.folder().join(info.name)).unwrap();
         let (sum, rows): (i64, i64) = conn
-            .query_row("SELECT sum(n), count(*) FROM orders", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row("SELECT sum(n), count(*) FROM stand_in", [], |r| Ok((r.get(0)?, r.get(1)?)))
             .unwrap();
         assert_eq!((sum, rows % 2), (0, 1), "no half-applied transaction");
     }
@@ -215,7 +235,7 @@ async fn interrupted_copy_leaves_no_final_file_and_deletes_nothing() {
 
     assert_eq!(err.code(), "backup_failed");
     assert_eq!(world.files(), ["pedidos-2020-01-01_100000.db"], "a failed backup deletes nothing");
-    add_orders(&running.db, &[1]).await; // the app keeps working
+    add_rows(&running.db, &[1]).await; // the app keeps working
 }
 
 #[tokio::test]
@@ -270,7 +290,7 @@ async fn listing_uses_the_recorded_time_and_falls_back_to_the_name() {
 async fn successful_backup_deletes_only_old_backups() {
     let world = World::new();
     let running = world.start_configured().await;
-    add_orders(&running.db, &[1]).await;
+    add_rows(&running.db, &[1]).await;
     world.put_backup("pedidos-2020-01-01_100000.db", "2020-01-01T14:00:00Z", CopyKind::Regular, &[1]);
     for other in ["fotos.zip", "pedidos-copia.db"] {
         std::fs::write(world.folder().join(other), b"x").unwrap();
@@ -294,7 +314,7 @@ async fn backup_without_data_deletes_nothing_until_there_is_some() {
     assert_eq!(kept(), 90, "after the one at close");
     assert_eq!(world.files().len(), 92);
 
-    add_orders(&running.db, &[1]).await;
+    add_rows(&running.db, &[1]).await;
     running.backups.take_backup().await.unwrap();
     assert!((29..=31).contains(&kept()), "back to 30 days: {}", kept());
 }
@@ -327,7 +347,7 @@ async fn second_backup_is_refused_while_the_first_completes() {
 
     let second = running.backups.take_backup().await.unwrap_err();
     assert!(matches!(second, BackupError::InProgress), "{second:?}");
-    add_orders(&running.db, &[1]).await; // the slow folder does not hold the database
+    add_rows(&running.db, &[1]).await; // the slow folder does not hold the database
 
     release_tx.send(()).unwrap();
     first.await.unwrap().unwrap();

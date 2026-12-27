@@ -93,6 +93,25 @@ describe('useLiveAccess', () => {
     expect(result.current.manage).toBe('locked')
   })
 
+  it('drops the current user when a request is refused because nobody is working', async () => {
+    const { result, api, first } = live()
+    await waitFor(() => expect(first()).toBe('Ana'))
+    await act(async () => (await result.current.signIn(2))())
+    await act(async () => (await result.current.openManage(MANAGER_PIN))())
+    expect(result.current.user?.name).toBe('Ana')
+
+    // Deactivated in another window that this one hasn't heard about.
+    backend.access = only('Luis')
+    backend.refuse('POST', '/api/orders', 403, 'session_required')
+    await act(() => api.send('POST', '/api/orders').catch(() => {}))
+    expect(result.current.user).toBeUndefined()
+    // The list to choose from is the current one.
+    expect(first()).toBe('Luis')
+    expect(result.current.manage).toBe('open')
+    await api.get('/api/menu')
+    expect(backend.headers.at(-1)).not.toHaveProperty('X-Session')
+  })
+
   it('sends the access of the current user and of Administrar', async () => {
     const { result, api, first } = live()
     await waitFor(() => expect(first()).toBe('Ana'))

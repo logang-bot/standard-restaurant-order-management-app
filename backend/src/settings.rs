@@ -20,6 +20,10 @@ pub const MAX_IDLE_LOCK_MINUTES: u32 = 60;
 
 pub const DEFAULT_HIDE_AFTER_MINUTES: u32 = 5;
 
+pub const DEFAULT_DUPLICATE_MINUTES: u32 = 15;
+pub const MIN_DUPLICATE_MINUTES: u32 = 1;
+pub const MAX_DUPLICATE_MINUTES: u32 = 60;
+
 const MAX_RESTAURANT_NAME: usize = 60;
 
 const RESTAURANT_NAME: &str = "restaurant.name";
@@ -40,6 +44,7 @@ const IDLE_LOCK_MINUTES: &str = "access.idle_lock_minutes";
 const PIN_FREE: &str = "access.pin_free";
 const HIDE_AFTER_MINUTES: &str = "access.hide_after_minutes";
 const RECOVERY_CODE_HASH: &str = "access.recovery_code_hash";
+const DUPLICATE_MINUTES: &str = "orders.duplicate_minutes";
 
 /// The current time at the precision settings are stored with.
 pub fn now() -> DateTime<Utc> {
@@ -122,7 +127,8 @@ fn delete(conn: &Connection, key: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn format_time(at: DateTime<Utc>) -> String {
+/// Always as long, so as text they sort by time.
+pub(crate) fn format_time(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
@@ -282,6 +288,18 @@ pub fn hide_after_minutes(conn: &Connection) -> rusqlite::Result<u32> {
 
 pub fn set_hide_after_minutes(conn: &Connection, minutes: u32) -> rusqlite::Result<()> {
     set(conn, HIDE_AFTER_MINUTES, &minutes.to_string())
+}
+
+/// For how many minutes a registered order counts for the duplicate warning.
+pub fn duplicate_minutes(conn: &Connection) -> rusqlite::Result<u32> {
+    Ok(get(conn, DUPLICATE_MINUTES)?
+        .and_then(|text| text.parse().ok())
+        .filter(|minutes| (MIN_DUPLICATE_MINUTES..=MAX_DUPLICATE_MINUTES).contains(minutes))
+        .unwrap_or(DEFAULT_DUPLICATE_MINUTES))
+}
+
+pub fn set_duplicate_minutes(conn: &Connection, minutes: u32) -> rusqlite::Result<()> {
+    set(conn, DUPLICATE_MINUTES, &minutes.to_string())
 }
 
 pub fn recovery_code_hash(conn: &Connection) -> rusqlite::Result<Option<String>> {

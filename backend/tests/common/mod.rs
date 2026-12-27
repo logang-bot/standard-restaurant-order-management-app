@@ -122,18 +122,18 @@ impl World {
         files_in(&self.folder())
     }
 
-    /// Writes a backup file holding `orders`.
-    pub fn put_backup(&self, name: &str, taken_at: &str, kind: CopyKind, orders: &[i64]) {
+    /// Writes a backup file holding `rows`.
+    pub fn put_backup(&self, name: &str, taken_at: &str, kind: CopyKind, rows: &[i64]) {
         let tmp = tempfile::tempdir().unwrap();
         let conn = db::open_and_migrate(tmp.path(), MIGRATIONS).unwrap();
-        insert_orders(&conn, orders);
+        insert_rows(&conn, rows);
         settings::set_copy_details(
             &conn,
             &CopyDetails {
                 taken_at: at(taken_at),
                 kind,
                 restoring_taken_at: None,
-                source_empty: orders.is_empty(),
+                source_empty: rows.is_empty(),
             },
         )
         .unwrap();
@@ -172,16 +172,17 @@ pub fn close_as_single_file(conn: Connection) {
     conn.close().unwrap();
 }
 
-/// Stand-in for restaurant data until domain tables exist.
-pub fn insert_orders(conn: &Connection, orders: &[i64]) {
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS orders (n INTEGER)").unwrap();
-    for n in orders {
-        conn.execute("INSERT INTO orders VALUES (?1)", [n]).unwrap();
+/// Stand-in for restaurant data, so that tests about copying and restoring
+/// don't depend on what the real tables need.
+pub fn insert_rows(conn: &Connection, rows: &[i64]) {
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS stand_in (n INTEGER)").unwrap();
+    for n in rows {
+        conn.execute("INSERT INTO stand_in VALUES (?1)", [n]).unwrap();
     }
 }
 
-pub fn orders(conn: &Connection) -> Vec<i64> {
-    conn.prepare("SELECT n FROM orders ORDER BY rowid")
+pub fn rows(conn: &Connection) -> Vec<i64> {
+    conn.prepare("SELECT n FROM stand_in ORDER BY rowid")
         .unwrap()
         .query_map([], |r| r.get(0))
         .unwrap()
@@ -189,17 +190,17 @@ pub fn orders(conn: &Connection) -> Vec<i64> {
         .collect()
 }
 
-pub async fn add_orders(db: &Db, new: &'static [i64]) {
+pub async fn add_rows(db: &Db, new: &'static [i64]) {
     db.call(move |conn| {
-        insert_orders(conn, new);
+        insert_rows(conn, new);
         Ok(())
     })
     .await
     .unwrap();
 }
 
-pub async fn live_orders(db: &Db) -> Vec<i64> {
-    db.call(|conn| Ok(orders(conn))).await.unwrap()
+pub async fn live_rows(db: &Db) -> Vec<i64> {
+    db.call(|conn| Ok(rows(conn))).await.unwrap()
 }
 
 pub async fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {

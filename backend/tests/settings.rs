@@ -196,3 +196,18 @@ fn the_pin_free_mode_is_off_with_5_minutes_by_default_and_round_trips() {
     conn.execute("UPDATE settings SET value = 'diez' WHERE key = 'access.hide_after_minutes'", []).unwrap();
     assert_eq!(settings::hide_after_minutes(&conn).unwrap(), 5);
 }
+
+#[test]
+fn the_duplicate_window_is_15_minutes_when_missing_or_unreadable() {
+    let (_tmp, conn) = open();
+    assert_eq!(settings::duplicate_minutes(&conn).unwrap(), 15);
+    for unreadable in ["", "x", "0", "61", "-5", "1.5"] {
+        conn.execute("INSERT OR REPLACE INTO settings VALUES ('orders.duplicate_minutes', ?1)", [unreadable])
+            .unwrap();
+        assert_eq!(settings::duplicate_minutes(&conn).unwrap(), 15, "{unreadable:?}");
+    }
+    for minutes in [1, 60] {
+        settings::set_duplicate_minutes(&conn, minutes).unwrap();
+        assert_eq!(settings::duplicate_minutes(&conn).unwrap(), minutes);
+    }
+}

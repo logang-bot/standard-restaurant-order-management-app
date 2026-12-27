@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::AppState;
+use super::auth::CurrentUser;
 use super::error::{ApiError, ApiJson, ApiPath};
 use crate::menu::{
     self, CategoryChanges, ItemChanges, MENU_CHANGED, Menu, MenuError, NewCategory, NewItem,
@@ -29,6 +30,13 @@ pub struct Move {
     /// `null` moves it last. Required, so forgetting it isn't read as "last".
     #[serde(deserialize_with = "Option::deserialize")]
     before_id: Option<i64>,
+}
+
+/// Nothing else: this route needs no manager access.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SoldOut {
+    sold_out: bool,
 }
 
 /// Saves one change, then tells every window.
@@ -93,6 +101,18 @@ pub async fn update_item(
     ApiPath(id): ApiPath<i64>,
     ApiJson(changes): ApiJson<ItemChanges>,
 ) -> Result<Json<Changed>, ApiError> {
+    change(&state, move |tx, today| menu::update_item(tx, id, changes, today)).await
+}
+
+/// `PUT /api/menu/items/{id}/sold-out`: the one change that anyone who is
+/// working can make, from the order view.
+pub async fn set_sold_out(
+    State(state): State<AppState>,
+    CurrentUser(_): CurrentUser,
+    ApiPath(id): ApiPath<i64>,
+    ApiJson(SoldOut { sold_out }): ApiJson<SoldOut>,
+) -> Result<Json<Changed>, ApiError> {
+    let changes = ItemChanges { sold_out: Some(sold_out), ..Default::default() };
     change(&state, move |tx, today| menu::update_item(tx, id, changes, today)).await
 }
 

@@ -139,14 +139,17 @@ Everything below is stored in the local SQLite database.
 | Field | Notes |
 |---|---|
 | id | Internal |
-| idempotency key | UUID created when the order draft starts; UNIQUE in the DB, so a double-submit can never create two orders |
+| idempotency key | 16 random bytes made when the order draft starts; UNIQUE in the DB, so a double-submit can never create two orders |
 | daily number | #1, #2… restarting every business day, easy to call out. It is also the **talonario number** printed on the ticket. See "Daily order numbers" below |
-| customer name | Required. It's how the customer is called when the order is ready |
-| lines | One or more order lines |
+| customer name | Required, up to 40 characters. It's how the customer is called when the order is ready |
+| service | **For here** or **to take away**. Always one of them; a new order starts as *for here* *(decided 2026-12-26)* |
+| lines | 1 to 50 order lines, each for a different item |
 | status | See the state machine below |
 | total | Computed from the lines and stored |
 | created by / created at | Employee and timestamp |
-| cancel reason | Required when cancelled |
+| version | Goes up with each edit. An edit from an older version is refused, so two windows can't overwrite each other |
+| undone | Cancelled with *Undo* right after registering, instead of with a reason |
+| cancel reason | Required when cancelled, unless it was undone |
 
 **Daily order numbers.** Every order has two identifiers:
 - An **internal ID** that never repeats. Only the system uses it.
@@ -164,11 +167,13 @@ Rules:
 |---|---|
 | item | Reference to the menu item |
 | name and price snapshot | **Copied at order time**, so later price or name changes never rewrite past orders |
-| quantity | ≥ 1 |
-| note | Optional free text, for example "no onions" |
+| quantity | 1 to 99 |
+| note | Optional free text, up to 80 characters, for example "no onions" |
+
+An edit doesn't change the lines: it saves all of them again with the next version. What an order had before each edit is therefore kept.
 
 ### Status change (audit trail)
-Order, from status, to status, employee, timestamp. Every change is recorded, including creation, edits and cancellation.
+Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, undoing and cancellation.
 
 ### Print record *(follow-up, with physical printing)*
 Order (daily number + date), kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
@@ -248,14 +253,20 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
    - **Type to find:** typing any letter, without clicking a search box first, filters the whole menu. Esc clears it. *(Builder call)* All search and name matching ignores case and accents ("jose" finds "José"), including the same-customer-name duplicate check.
    - Tap a tile to add one, tap again for +1.
    - Sold-out items appear greyed out and can't be added.
+   - A search with no results offers to use what was typed as the customer's name.
 3. **Review in the order bar.**
    - Highlighted (dark, raised) so it reads as "this is what will be saved".
    - Shows each line with −/+, a way to add a note to a line, the item count and the total.
+   - **For here** or **to take away**, next to Register. *For here* is preselected, because asking every time would add a tap to each order *(decided 2026-12-26)*.
+   - A line whose item sells out or is hidden meanwhile says so, and the order can't be registered until it is removed.
+   - **Empty** (*Vaciar*) clears the bar without asking, and can be undone for 8 seconds.
+   - **Nothing half made is lost.** What is in the bar survives a lock, a hidden screen, Manage and a change of user; whoever registers it is recorded. Undoing or editing another order sets it aside, and it comes back afterwards. It isn't kept after the app closes.
 4. **Customer name.** Required. Register can't proceed without it, and the field is highlighted if missing. Enter in the name field registers.
 5. **Register.** The total is shown on the button.
    - **Duplicate check:** if an order registered within the last 15 minutes (configurable) has **exactly the same items**, or **the same customer name**, a dialog shows that order, when it was registered and by whom, with **Show existing order** (default) and **Register anyway**.
-   - Otherwise the order is saved, appears at the top of recent orders with a brief highlight, and the form clears for the next customer.
-   - An **Undo** bar appears for 8 seconds. Undo puts the order back into the form for correction. *(Builder call)* In the database the order is **not deleted**: it is moved to Cancelled with the reason "Undone", recorded in the audit trail, and its daily number is **not reused**, so no number is ever called out twice. Registering the corrected draft creates a new order with a new number and a new idempotency key.
+     Registering anyway only skips the order that was shown and older ones: if another one like it arrives meanwhile, it asks again.
+   - Otherwise the order is saved, appears at the top of recent orders with a brief highlight, and the form clears for the next customer. *(Until `order-queue`, recent orders are simply the newest first; that change brings the grouping of §5.3.)*
+   - An **Undo** bar appears for 8 seconds. Undo puts the order back into the form for correction. *(Builder call)* In the database the order is **not deleted**: it is moved to Cancelled and marked as undone, recorded in the audit trail, and its daily number is **not reused**, so no number is ever called out twice. Registering the corrected draft creates a new order with a new number and a new idempotency key. The backend accepts it for 30 seconds, for a slow click; without a limit it would be a way to cancel without a reason.
    - **No confirmation dialog on every order.** It gets clicked through by habit within days and stops protecting anything. The rare duplicate warning and the Undo bar replace it.
 
 ### 5.3 Move an order through statuses
@@ -264,7 +275,9 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - Recent orders lists active orders first, grouped by status and oldest first within each status so the **next order is obvious**, followed by the last few Delivered/Cancelled ones. The group order is a setting (**Queue order**): *Ready first* (Ready → New → Preparing, the default, so orders waiting for pickup are always visible) or *New first* (New → Preparing → Ready). The "Next" marker always points to the oldest New order (or, if there is none, the oldest Preparing, then Ready). Delivered orders drop off after 10 minutes but stay findable with search (by name or number, for today and previous days).
 
 ### 5.4 Edit a registered order
-- Only while **New**: tapping the card loads it into the order bar in "editing #43" mode (clearly labelled, with Save changes / Discard).
+- Only while **New**: an **Edit** button on the card loads it into the order bar in "editing #43" mode (clearly labelled, with Save changes / Discard). *(Decided 2026-12-26: it was tapping the card, but `order-queue` puts the large next-step button there, and a near miss would open the edit.)*
+- The order keeps its number, its day, and when and by whom it was registered. Items it already had keep their price, and one that sold out since can stay or go down, but not up. Added items have today's price. There is no duplicate check.
+- If it moves on, or another window changes it, while it is being edited, the bar says so and only offers Discard.
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
 ### 5.5 Manage area (items, categories, employees, backups, settings)
@@ -466,7 +479,7 @@ Still to confirm with the restaurant:
 
 To confirm with the restaurant:
 1. **Modifiers/extras** ("extra cheese +Bs 5", "no onions" as a choice rather than free text) and **allergens** on menu items.
-2. **Dine-in vs takeaway** flag on orders.
+2. ~~**Dine-in vs takeaway** flag on orders.~~ Decided 2026-12-26: every order says it, and *for here* is preselected (§4, §5.2).
 3. **CSV/spreadsheet import** of the menu at setup.
 4. Whether the laptop has a **touchscreen**. This affects tile sizing and long-press vs right-click. *(Decided 2026-12-20: the app supports both **Linux and Windows**, so the restaurant's operating system no longer limits the choice of laptop. Both are built and tested in CI.)*
 5. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).

@@ -37,8 +37,8 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn read_orders(path: &Path) -> Vec<i64> {
-    orders(&Connection::open(path).unwrap())
+fn read_rows(path: &Path) -> Vec<i64> {
+    rows(&Connection::open(path).unwrap())
 }
 
 // --- 5.1 validation ---
@@ -61,7 +61,7 @@ async fn invalid_choices_are_refused_and_change_nothing() {
         .unwrap();
 
     let running = world.start_configured().await;
-    add_orders(&running.db, &[7]).await;
+    add_rows(&running.db, &[7]).await;
     let files = world.files();
     let data = snapshot(&world.data_dir());
 
@@ -83,7 +83,7 @@ async fn invalid_choices_are_refused_and_change_nothing() {
         assert!(after == before, "{} or {} changed", after.0, before.0);
     }
     assert_eq!(snapshot(&world.data_dir()).len(), data.len());
-    assert_eq!(live_orders(&running.db).await, [7]);
+    assert_eq!(live_rows(&running.db).await, [7]);
     assert_eq!(world.restart_count(), 0);
 }
 
@@ -94,7 +94,7 @@ async fn restore_saves_the_current_data_stages_the_copy_and_restarts_once() {
     let world = World::new();
     world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
-    add_orders(&running.db, &[1, 2, 3]).await;
+    add_rows(&running.db, &[1, 2, 3]).await;
     let (_, mut events) = running.events.subscribe();
 
     running.backups.restore(&OLD).await.unwrap();
@@ -102,12 +102,12 @@ async fn restore_saves_the_current_data_stages_the_copy_and_restarts_once() {
 
     assert_eq!(events.recv().await.unwrap().kind, "backups.restoring");
     let data = world.data_dir();
-    assert_eq!(read_orders(&data.join(PENDING)), [1]);
+    assert_eq!(read_rows(&data.join(PENDING)), [1]);
     assert!(data.join(CARRYOVER_STAGED).is_file());
     let safety: Vec<String> = world.files().into_iter().filter(|f| *f != *OLD).collect();
     assert_eq!(safety.len(), 1);
     let conn = Connection::open(world.folder().join(&safety[0])).unwrap();
-    assert_eq!(orders(&conn), [1, 2, 3]);
+    assert_eq!(rows(&conn), [1, 2, 3]);
     let details = settings::copy_details(&conn).unwrap().unwrap();
     assert_eq!(details.kind, CopyKind::BeforeRestore);
     assert_eq!(details.restoring_taken_at, Some(at(&OLD_AT)));
@@ -125,14 +125,14 @@ async fn failing_safety_backup_refuses_the_restore() {
     config.copy_file = CopyFile::new(|_, _| Err(std::io::Error::other("disk full")));
     let running = start(config).await.unwrap();
     running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
-    add_orders(&running.db, &[7]).await;
+    add_rows(&running.db, &[7]).await;
 
     let err = running.backups.restore(&OLD).await.unwrap_err();
 
     assert_eq!(err.code(), "restore_failed");
     let data = files_in(&world.data_dir());
     assert!(!data.iter().any(|f| f.contains("restore")), "{data:?}");
-    assert_eq!(live_orders(&running.db).await, [7], "the app keeps working");
+    assert_eq!(live_rows(&running.db).await, [7], "the app keeps working");
     tokio::time::sleep(std::time::Duration::from_millis(600)).await;
     assert_eq!(world.restart_count(), 0);
 }
@@ -151,13 +151,13 @@ async fn failure_while_staging_leaves_the_app_running() {
     });
     let running = start(config).await.unwrap();
     running.backups.save_settings(world.folder(), Some(30)).await.unwrap();
-    add_orders(&running.db, &[7]).await;
+    add_rows(&running.db, &[7]).await;
 
     assert_eq!(running.backups.restore(&OLD).await.unwrap_err().code(), "restore_failed");
 
     let data = files_in(&world.data_dir());
     assert!(!data.iter().any(|f| f.contains("restore")), "{data:?}");
-    assert_eq!(live_orders(&running.db).await, [7]);
+    assert_eq!(live_rows(&running.db).await, [7]);
 }
 
 // --- 5.3 the swap at startup ---
@@ -168,15 +168,15 @@ async fn restart_opens_the_restored_data_and_keeps_the_settings() {
     world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start().await;
     running.backups.save_settings(world.folder(), Some(90)).await.unwrap();
-    add_orders(&running.db, &[7, 8]).await;
+    add_rows(&running.db, &[7, 8]).await;
     running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
 
     let running = world.start().await;
 
-    assert_eq!(live_orders(&running.db).await, [1], "replaced, not merged");
+    assert_eq!(live_rows(&running.db).await, [1], "replaced, not merged");
     let data = world.data_dir();
-    assert_eq!(read_orders(&data.join(BEFORE)), [7, 8]);
+    assert_eq!(read_rows(&data.join(BEFORE)), [7, 8]);
     for gone in [PENDING, CARRYOVER, CARRYOVER_STAGED] {
         assert!(!data.join(gone).exists(), "{gone}");
     }
@@ -205,7 +205,7 @@ async fn crash_at_any_point_of_the_swap_is_finished_by_the_next_start() {
         let world = World::new();
         world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
         let running = world.start_configured().await;
-        add_orders(&running.db, &[7]).await;
+        add_rows(&running.db, &[7]).await;
         running.backups.restore(&OLD).await.unwrap();
         world.wait_for_restart(1).await;
         for step in &steps[..done] {
@@ -214,8 +214,8 @@ async fn crash_at_any_point_of_the_swap_is_finished_by_the_next_start() {
 
         let running = world.start().await;
 
-        assert_eq!(live_orders(&running.db).await, [1], "after step {done}");
-        assert_eq!(read_orders(&world.data_dir().join(BEFORE)), [7], "after step {done}");
+        assert_eq!(live_rows(&running.db).await, [1], "after step {done}");
+        assert_eq!(read_rows(&world.data_dir().join(BEFORE)), [7], "after step {done}");
         let status = running.backups.status().await.unwrap();
         assert_eq!(status.folder.as_deref(), world.folder().to_str(), "after step {done}");
         assert_eq!(status.restore_notice.unwrap().restored_taken_at, at(&OLD_AT), "after step {done}");
@@ -226,7 +226,7 @@ async fn crash_at_any_point_of_the_swap_is_finished_by_the_next_start() {
 async fn restore_that_never_reached_the_staged_copy_is_forgotten() {
     let world = World::new();
     let running = world.start_configured().await;
-    add_orders(&running.db, &[7]).await;
+    add_rows(&running.db, &[7]).await;
     drop(running);
     let data = world.data_dir();
     std::fs::write(data.join(CARRYOVER_STAGED), "{}").unwrap();
@@ -234,7 +234,7 @@ async fn restore_that_never_reached_the_staged_copy_is_forgotten() {
 
     let running = world.start().await;
 
-    assert_eq!(live_orders(&running.db).await, [7]);
+    assert_eq!(live_rows(&running.db).await, [7]);
     assert_eq!(running.backups.status().await.unwrap().restore_notice, None);
     assert!(!data.join(CARRYOVER_STAGED).exists());
     assert!(!data.join(BEFORE).exists());
@@ -248,7 +248,7 @@ fn writes_left_in_the_wal_reach_the_before_restore_copy() {
     // A copy of the files of an open database: its row is only in the WAL.
     let source = world.path("open");
     let conn = db::open_and_migrate(&source, MIGRATIONS).unwrap();
-    insert_orders(&conn, &[7]);
+    insert_rows(&conn, &[7]);
     std::fs::create_dir(&data).unwrap();
     for name in ["pedidos.db", "pedidos.db-wal"] {
         std::fs::copy(source.join(name), data.join(name)).unwrap();
@@ -258,8 +258,8 @@ fn writes_left_in_the_wal_reach_the_before_restore_copy() {
 
     let restored = db::open_and_migrate(&data, MIGRATIONS).unwrap();
 
-    assert_eq!(orders(&restored), [1]);
-    assert_eq!(read_orders(&data.join(BEFORE)), [7]);
+    assert_eq!(rows(&restored), [1]);
+    assert_eq!(read_rows(&data.join(BEFORE)), [7]);
 }
 
 #[tokio::test]
@@ -267,7 +267,7 @@ async fn backup_from_before_the_settings_table_is_migrated_and_keeps_the_folder(
     let world = World::new();
     let old = world.path("old");
     let conn = db::open_and_migrate(&old, &MIGRATIONS[..1]).unwrap();
-    insert_orders(&conn, &[5]);
+    insert_rows(&conn, &[5]);
     close_as_single_file(conn);
     std::fs::copy(db::db_path(&old), world.folder().join(&*OLD)).unwrap();
 
@@ -276,7 +276,7 @@ async fn backup_from_before_the_settings_table_is_migrated_and_keeps_the_folder(
     world.wait_for_restart(1).await;
     let running = world.start().await;
 
-    assert_eq!(live_orders(&running.db).await, [5]);
+    assert_eq!(live_rows(&running.db).await, [5]);
     assert_eq!(
         running.db.schema_version().await.unwrap(),
         db::migrations::latest_version(MIGRATIONS)
@@ -303,11 +303,11 @@ async fn same_backup_can_be_restored_twice() {
     world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let mut running = world.start_configured().await;
     for round in 1..=2 {
-        add_orders(&running.db, &[7]).await;
+        add_rows(&running.db, &[7]).await;
         running.backups.restore(&OLD).await.unwrap();
         world.wait_for_restart(round).await;
         running = world.start().await;
-        assert_eq!(live_orders(&running.db).await, [1], "round {round}");
+        assert_eq!(live_rows(&running.db).await, [1], "round {round}");
     }
 }
 
@@ -316,7 +316,7 @@ async fn before_restore_backup_undoes_the_restore() {
     let world = World::new();
     world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
-    add_orders(&running.db, &[1, 2, 3]).await;
+    add_rows(&running.db, &[1, 2, 3]).await;
     running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
     let running = world.start().await;
@@ -326,7 +326,7 @@ async fn before_restore_backup_undoes_the_restore() {
     world.wait_for_restart(2).await;
     let running = world.start().await;
 
-    assert_eq!(live_orders(&running.db).await, [1, 2, 3]);
+    assert_eq!(live_rows(&running.db).await, [1, 2, 3]);
     let notice = running.backups.status().await.unwrap().restore_notice.unwrap();
     assert_eq!(notice.restored_taken_at, safety[0].taken_at, "the notice names the new source");
 }
@@ -338,7 +338,7 @@ async fn notice_on_the_same_laptop_offers_the_before_restore_copy() {
     let world = World::new();
     world.put_backup(&OLD, &OLD_AT, CopyKind::Regular, &[1]);
     let running = world.start_configured().await;
-    add_orders(&running.db, &[1, 2]).await;
+    add_rows(&running.db, &[1, 2]).await;
     running.backups.restore(&OLD).await.unwrap();
     world.wait_for_restart(1).await;
 
@@ -434,7 +434,7 @@ async fn restoring_over_data_follows_the_days_to_keep() {
     let world = World::new();
     let old = world.put_daily_backups(90);
     let running = world.start_configured().await;
-    add_orders(&running.db, &[7]).await;
+    add_rows(&running.db, &[7]).await;
     running.backups.restore(old.last().unwrap()).await.unwrap();
     world.wait_for_restart(1).await;
     let files = world.files();

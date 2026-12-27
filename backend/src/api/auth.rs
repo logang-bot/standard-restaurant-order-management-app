@@ -1,7 +1,8 @@
 //! Access control: allowed browser origins and the per-launch access token.
 
-use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, header};
+use axum::extract::{FromRequestParts, Request, State};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use base64::Engine;
@@ -10,6 +11,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use super::AppState;
 use super::error::ApiError;
+use crate::employees::Employee;
 use crate::secrets::Pin;
 
 /// Origin of the app window on Linux (and macOS).
@@ -122,6 +124,28 @@ pub async fn require_manager(
 ) -> Result<Response, ApiError> {
     state.access.require_manager(access_token(request.headers(), &MANAGE_HEADER)).await?;
     Ok(next.run(request).await)
+}
+
+/// Who is using the app, for the routes that record it. A handler that takes
+/// it refuses everyone else, before its body is read.
+#[derive(Debug)]
+pub struct CurrentUser(pub Employee);
+
+impl FromRequestParts<AppState> for CurrentUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let user = match access_token(&parts.headers, &SESSION_HEADER) {
+            Some(token) => state.access.current_user(token).await?,
+            None => None,
+        };
+        user.map(Self).ok_or_else(|| ApiError::Rule {
+            status: StatusCode::FORBIDDEN,
+            code: "session_required",
+            message: "nobody is signed in with that session".into(),
+            data: None,
+        })
+    }
 }
 
 /// CORS for the allowed origins. Outermost layer, so preflight requests and

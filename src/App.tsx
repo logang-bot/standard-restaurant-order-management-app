@@ -12,6 +12,9 @@ import { Header } from '@/components/Header'
 import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
 import { SetupScreen } from '@/components/setup/SetupScreen'
 import { MenuProvider } from '@/components/menu/MenuProvider'
+import { DraftProvider } from '@/components/orders/DraftProvider'
+import { OrdersProvider } from '@/components/orders/OrdersProvider'
+import { OrderView } from '@/components/orders/OrderView'
 import { ToastProvider, useToast } from '@/components/ui/toast'
 import { isCode, useAccess, type Employee } from '@/lib/access'
 import type { RestoreRequest } from '@/lib/backups'
@@ -141,7 +144,7 @@ function Shell() {
       />
       <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
       {manage === 'closed' ? (
-        <main className="flex-1" />
+        <OrderView />
       ) : (
         <ManageArea
           section={place.section}
@@ -197,9 +200,13 @@ function ConnectedApp({
       <AccessProvider>
         <BackupStatusProvider>
           <MenuProvider>
-            <ToastProvider>
-              <Shell />
-            </ToastProvider>
+            <OrdersProvider>
+              <ToastProvider>
+                <DraftProvider>
+                  <Shell />
+                </DraftProvider>
+              </ToastProvider>
+            </OrdersProvider>
           </MenuProvider>
         </BackupStatusProvider>
       </AccessProvider>
