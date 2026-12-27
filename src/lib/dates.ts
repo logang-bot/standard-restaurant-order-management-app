@@ -4,6 +4,12 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
+/** `2026-12-26` as a date of this laptop, whatever its time zone. */
+export function localDate(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(year!, month! - 1, date)
+}
+
 /** "20 dic", or "20 dic 2025" when the year differs from `now`'s. */
 export function formatShortDate(date: Date, now: Date = new Date()): string {
   const base = `${date.getDate()} ${es.dates.months[date.getMonth()]}`

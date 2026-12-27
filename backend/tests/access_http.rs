@@ -34,6 +34,7 @@ const FREE: &[(&str, &str, &str)] = &[
     ("POST", "/api/menu/items/1/move", r#"{ "beforeId": null }"#),
     ("PUT", "/api/restaurant", r#"{ "name": "Sabor" }"#),
     ("PUT", "/api/orders/settings", r#"{ "duplicateMinutes": 10 }"#),
+    ("PUT", "/api/orders/settings", r#"{ "queueOrder": "new_first" }"#),
     ("POST", "/api/backups", "{}"),
 ];
 

@@ -1,3 +1,5 @@
+import type { OrderStatus } from '@/lib/orders'
+
 /**
  * Every text the user sees, in Spanish (es-BO). Components never contain
  * text literals; the `react/jsx-no-literals` lint rule enforces it.
@@ -70,7 +72,8 @@ export const es = {
     order_total_changed: 'Cambió un precio. Revise el total e intente de nuevo.',
     order_not_editable: 'Este pedido ya no se puede cambiar.',
     order_changed: 'El pedido cambió en otra ventana.',
-    order_undo_expired: 'Ya pasó el tiempo para deshacer este pedido.',
+    order_status_changed: 'El pedido ya había cambiado.',
+    order_undo_expired: 'Ya pasó el tiempo para deshacerlo.',
     order_not_found: 'Ese pedido ya no existe.',
   } as Record<string, string>,
   genericError: 'Ocurrió un error. Intente de nuevo.',
@@ -295,6 +298,46 @@ export const es = {
       },
     },
 
+    /** Taking an order to its next status, and back. */
+    moves: {
+      steps: {
+        new: 'Empezar a preparar',
+        preparing: 'Marcar listo',
+        ready: 'Marcar entregado',
+      } as Partial<Record<OrderStatus, string>>,
+      // `order` is its number, with the date when it is of another day.
+      stepOf: (step: string, order: string) => `${step}: pedido ${order}`,
+      moved: (order: string, status: OrderStatus): string => `Pedido ${order}: ${es.orders.today.status[status]}`,
+      undo: 'Deshacer',
+      changed: (order: string) => `El pedido ${order} ya había cambiado. Revise cómo está ahora.`,
+      /** When the backend doesn't answer. The move can have been saved, and
+       *  then trying again would be the step after it. */
+      notMoved: (order: string, from: OrderStatus, to: OrderStatus): string => {
+        const { status } = es.orders.today
+        return `No se pudo pasar el pedido ${order} a «${status[to]}». Si sigue como «${status[from]}», intente de nuevo.`
+      },
+      /** It stays longer than *Deshacer*, so it doesn't say to press it. */
+      notUndone: (order: string, status: OrderStatus): string =>
+        `No se pudo deshacer. Revise si el pedido ${order} sigue como «${es.orders.today.status[status]}».`,
+    },
+
+    cancel: {
+      more: 'Más opciones',
+      moreOf: (order: string) => `Más opciones del pedido ${order}`,
+      title: (order: string) => `Anular el pedido ${order}`,
+      text: 'Un pedido anulado no se puede recuperar. Su número no se vuelve a usar.',
+      reason: 'Motivo',
+      reasonPlaceholder: 'Elija uno o escríbalo',
+      reasons: ['El cliente se fue', 'Pedido repetido', 'Error al registrar', 'Cambió de pedido'],
+      reasonMissing: 'Elija o escriba un motivo',
+      confirm: 'Anular pedido',
+      back: 'Volver',
+      done: (order: string) => `Pedido ${order} anulado`,
+      /** When the backend doesn't answer. */
+      notSent: (order: string) =>
+        `No se pudo anular el pedido ${order}. El motivo sigue aquí: pulse «Anular pedido» otra vez.`,
+    },
+
     duplicate: {
       title: '¿Es un pedido repetido?',
       items: (number: number, who: string, when: string) =>
@@ -309,12 +352,26 @@ export const es = {
       title: 'Pedidos de hoy',
       inProgress: (n: number) => (n === 1 ? '1 en curso' : `${n} en curso`),
       empty: 'Todavía no hay pedidos hoy.',
+      /** The day has orders, but all of them finished. */
+      noneInProgress: 'No hay pedidos en curso.',
       loadFailed: 'No se pudieron cargar los pedidos de hoy.',
+      next: 'Siguiente',
+      finished: 'Terminados',
+      find: 'Buscar por nombre o número',
+      leaveSearch: 'Borrar búsqueda',
+      results: 'Resultados',
+      noMatch: (text: string) => `Ningún pedido coincide con «${text}».`,
+      more: 'Hay más pedidos. Escriba más del nombre para encontrarlos.',
+      searchFailed: 'No se pudieron buscar los pedidos.',
       number: (n: number) => `#${n}`,
       by: (name: string) => `por ${name}`,
       quantity: (n: number) => `${n}×`,
+      /** After the number, for an order of another day. */
+      day: (date: string) => `· ${date}`,
       edit: (number: number) => `Editar el pedido #${number}`,
       undone: 'Deshecho al registrar',
+      delivered: (when: string) => `Entregado ${when}`,
+      reason: (reason: string) => `Motivo: ${reason}`,
       status: {
         new: 'Nuevo',
         preparing: 'Preparando',
@@ -372,6 +429,20 @@ export const es = {
     duplicatesText:
       'Al registrar un pedido con los mismos productos o el mismo cliente que otro reciente, la aplicación pregunta si es el mismo.',
     duplicateMinutes: 'Minutos para avisar de un pedido repetido',
+
+    queueTitle: 'Orden de los pedidos',
+    queueText:
+      'Cómo se ordena la lista «Pedidos de hoy». Dentro de cada estado, siempre va primero el más antiguo.',
+    queueOrders: {
+      ready_first: {
+        name: 'Listos primero',
+        text: 'Los pedidos listos para entregar quedan arriba, siempre a la vista. Ideal si en el mostrador se entregan los pedidos.',
+      },
+      new_first: {
+        name: 'Nuevos primero',
+        text: 'Los pedidos por empezar quedan arriba. Ideal si desde el mostrador también se organiza la cocina.',
+      },
+    },
 
     pinFree: {
       title: 'Modo sin PIN',

@@ -7,6 +7,6 @@
     "recovery_code_wrong", "employee_name_taken", "last_manager", "first_manager_needed",
     "manager_needs_pin", "employee_not_found", "session_required", "order_duplicate",
     "order_key_used", "order_item_unavailable", "order_total_changed", "order_not_editable",
-    "order_changed", "order_undo_expired", "order_not_found"],
+    "order_changed", "order_status_changed", "order_undo_expired", "order_not_found"],
   "startup": ["database_open_failed", "database_too_new", "migration_failed", "server_failed"]
 }

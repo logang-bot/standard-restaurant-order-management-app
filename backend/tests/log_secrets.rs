@@ -90,7 +90,7 @@ fn has_word(text: &str, word: &str) -> bool {
 }
 
 /// Creates PINs, enters them right, wrong and malformed, registers an order,
-/// and uses the recovery code. Returns everything that must not be in the log.
+/// searches one, and uses the recovery code. Returns everything that must not be in the log.
 async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<String> {
     tokio::task::spawn_blocking(move || {
         let send_as = |method: &str, path: &str, session: &str, manage: &str, manager_pin: &str, body: &str| {
@@ -130,6 +130,12 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
             1
         );
         assert_eq!(send_as("POST", "/api/orders", &session, "", "", &order)["number"], 1);
+        // What someone searches is a customer's name.
+        let found = send("GET", "/api/orders/search?text=zacarias", "", "");
+        assert_eq!(found["more"], false, "{found}");
+        for wrong in ["text=zacarias&zacarias=1", "zacarias=1", "text=zacarias%ff"] {
+            send("GET", &format!("/api/orders/search?{wrong}"), "", "");
+        }
         // Refused, which logs more than a success.
         assert_eq!(send_as("PUT", "/api/orders/1", &session, "", "", "{}")["error"]["code"], "bad_request");
         for body in [
@@ -155,6 +161,7 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
             ["7071", "8081", "8082", "8083", "8084", "8085", "9091", "6061", "606263", "60a4"]
                 .map(String::from)
                 .into();
+        secrets.push("zacarias".into());
         secrets.extend([manage, session, code.replace('-', ""), code]);
         secrets.extend([text(&recovered["token"]), text(&recovered["recoveryCode"]), new_code]);
         secrets

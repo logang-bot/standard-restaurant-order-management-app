@@ -72,22 +72,33 @@ export function useForm<Field extends string>() {
   return { form, errors, saving, refuse, clearError, save }
 }
 
-/** A dialog with a form. The buttons stay in view while long forms scroll. */
+/** A dialog with a form. The buttons, and an error that belongs to no field,
+ *  stay in view while long forms scroll. */
 export function FormDialog({
   title,
   submitLabel,
+  submitIcon,
+  closeLabel = es.common.cancel,
+  danger = false,
   form,
   saving,
   error,
+  returnFocus,
   onSubmit,
   onClose,
   children,
 }: {
   title: string
   submitLabel: string
+  submitIcon?: ReactNode
+  closeLabel?: string
+  /** What it does can't be undone. */
+  danger?: boolean
   form: React.RefObject<HTMLFormElement | null>
   saving: boolean
   error?: string
+  /** What gets the focus when it has closed. */
+  returnFocus?: () => HTMLElement | null
   onSubmit: () => void
   onClose: () => void
   children: ReactNode
@@ -102,21 +113,27 @@ export function FormDialog({
         className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-xl"
         aria-describedby={undefined}
         onInteractOutside={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          if (!returnFocus) return
+          event.preventDefault()
+          returnFocus()?.focus()
+        }}
       >
         <DialogTitle className="px-6 pt-6 pb-2">{title}</DialogTitle>
         <form ref={form} noValidate className="flex min-h-0 flex-col" onSubmit={submit}>
-          <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-4">
-            {children}
+          <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-4">{children}</div>
+          <div className="space-y-4 border-t px-6 py-4">
             {error && <FieldError>{error}</FieldError>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+                {closeLabel}
+              </Button>
+              <Button type="submit" variant={danger ? 'destructive' : 'default'} disabled={saving} aria-busy={saving}>
+                {submitIcon}
+                {submitLabel}
+              </Button>
+            </DialogFooter>
           </div>
-          <DialogFooter className="border-t px-6 py-4">
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-              {es.common.cancel}
-            </Button>
-            <Button type="submit" disabled={saving} aria-busy={saving}>
-              {submitLabel}
-            </Button>
-          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

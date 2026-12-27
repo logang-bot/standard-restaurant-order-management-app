@@ -4,8 +4,7 @@ import { ToastBox, useToast } from '@/components/ui/toast'
 import { reducedMotion } from '@/lib/motion'
 import { es } from '@/strings/es'
 
-/** How long something can be undone. The bar that counts down takes the same
- *  time (src/index.css). */
+/** How long a registration or an emptied bar can be undone. */
 export const UNDO_MS = 8000
 
 export interface UndoNotice {
@@ -15,6 +14,8 @@ export interface UndoNotice {
   /** The button. */
   action: string
   disabled?: boolean
+  /** The time it had at first. */
+  duration: number
   /** When its time is over. */
   until: number
   onAction: () => void
@@ -46,11 +47,12 @@ export function NoticeArea({ notices }: { notices: UndoNotice[] }) {
 
 const secondsTo = (time: number) => Math.max(1, Math.ceil((time - Date.now()) / 1000))
 
-function Notice({ notice: { text, action, disabled, until, onAction } }: { notice: UndoNotice }) {
+function Notice({ notice }: { notice: UndoNotice }) {
+  const { text, action, disabled, duration, until, onAction } = notice
   const [still] = useState(reducedMotion)
   const [secondsLeft, setSecondsLeft] = useState(() => secondsTo(until))
   /** Negative when it appears with part of its time gone. */
-  const [barDelay] = useState(() => until - Date.now() - UNDO_MS)
+  const [barDelay] = useState(() => until - Date.now() - duration)
 
   useEffect(() => {
     const tick = setInterval(() => setSecondsLeft(secondsTo(until)), 250)
@@ -76,7 +78,7 @@ function Notice({ notice: { text, action, disabled, until, onAction } }: { notic
         <span
           aria-hidden="true"
           className="absolute inset-x-0 bottom-0 h-0.75 origin-left animate-countdown bg-toast-success"
-          style={{ animationDelay: `${barDelay}ms` }}
+          style={{ animationDuration: `${duration}ms`, animationDelay: `${barDelay}ms` }}
         />
       )}
     </ToastBox>

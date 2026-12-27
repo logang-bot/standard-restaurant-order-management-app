@@ -34,7 +34,7 @@ const STATUSES = ['new', 'preparing', 'ready', 'delivered', 'cancelled']
 /** Text colour, then every surface it is used on. */
 const TEXT: [string, string[]][] = [
   ['foreground', [...SURFACES, 'secondary', 'secondary-hover', 'muted', 'warning-soft']],
-  ['card-foreground', ['card']],
+  ['card-foreground', ['card', 'accent']],
   ['popover-foreground', ['popover', 'pin-wrong', 'pin-right']],
   ['muted-foreground', [...SURFACES, 'secondary', 'muted', 'pin-wrong', 'pin-right']],
   ['primary-foreground', ['primary', 'primary-hover']],
@@ -42,7 +42,7 @@ const TEXT: [string, string[]][] = [
   ['secondary-foreground', ['secondary', 'secondary-hover']],
   ['accent-foreground', ['accent']],
   ['destructive-foreground', ['destructive', 'destructive-hover']],
-  ['destructive-text', [...SURFACES, 'warning-soft', 'pin-wrong']],
+  ['destructive-text', [...SURFACES, 'secondary', 'warning-soft', 'pin-wrong']],
   ['warning-text', ['warning-soft', 'card']],
   ['success-text', [...SURFACES, 'pin-right']],
   ['toast-foreground', ['toast', 'toast-hover']],

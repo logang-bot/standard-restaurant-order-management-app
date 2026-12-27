@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { ChevronRightIcon } from 'lucide-react'
+import { Fragment, useId, useState, type FormEvent } from 'react'
 import { LoadFailed, ScreenHeading } from '@/components/manage/parts'
 import { Button } from '@/components/ui/button'
 import { FieldError, SwitchField, TextField, useForm } from '@/components/ui/form'
 import { useToast } from '@/components/ui/toast'
 import { useAccess, type AccessData } from '@/lib/access'
-import { useOrders } from '@/lib/orders'
+import { useOrders, type QueueOrder } from '@/lib/orders'
+import { GROUPS } from '@/lib/queue'
 import { useRestaurant } from '@/lib/restaurant'
+import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 import { ConfirmDialog } from './ConfirmDialog'
 import { MinutesField, validMinutes } from './MinutesField'
@@ -19,8 +22,8 @@ interface Draft {
   minutes: string
 }
 
-/** *Ajustes*: the restaurant's name, the duplicate warning, PIN login, the idle
- *  lock, the PIN-free mode and the recovery code. */
+/** *Ajustes*: the restaurant's name, the duplicate warning, the order of the
+ *  queue, PIN login, the idle lock, the PIN-free mode and the recovery code. */
 export function SettingsScreen() {
   const { data } = useAccess()
   return (
@@ -28,6 +31,7 @@ export function SettingsScreen() {
       <ScreenHeading title={es.settings.title} />
       <RestaurantName />
       <DuplicateWindow />
+      <OrderOfQueue />
       {data && <PinSettings data={data} />}
       {data && <PinFreeMode data={data} />}
       {data && <RecoveryCode />}
@@ -93,7 +97,7 @@ function RestaurantName() {
 
 /** For how long an order counts for the duplicate warning. */
 function DuplicateWindow() {
-  const { list, failed, retry, saveDuplicateMinutes } = useOrders()
+  const { list, failed, retry, saveSettings } = useOrders()
   const { showDone } = useToast()
   const { form, errors, saving, refuse, clearError, save } = useForm<'minutes'>()
   /** What was typed and not saved yet. */
@@ -106,7 +110,7 @@ function DuplicateWindow() {
     if (!validMinutes(minutes)) return refuse({ minutes: text.idleMinutesInvalid })
     void save(
       async () => {
-        await saveDuplicateMinutes(Number(minutes))
+        await saveSettings({ duplicateMinutes: Number(minutes) })
         setDraft(undefined)
         showDone(text.saved)
       },
@@ -140,6 +144,87 @@ function DuplicateWindow() {
           clearError('minutes')
         }}
       />
+      {errors.form && <FieldError>{errors.form}</FieldError>}
+      <Button type="submit" disabled={saving} aria-busy={saving}>
+        {es.common.save}
+      </Button>
+    </form>
+  )
+}
+
+/** How the orders in progress are grouped. */
+function OrderOfQueue() {
+  const { list, saveSettings } = useOrders()
+  const { showDone } = useToast()
+  const { form, errors, saving, clearError, save } = useForm<'order'>()
+  /** What was chosen and not saved yet. */
+  const [draft, setDraft] = useState<QueueOrder>()
+  const id = useId()
+  const text = es.settings
+  // The section above already says when the orders can't be loaded.
+  if (!list) return null
+  const chosen = draft ?? list.queueOrder
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    void save(
+      async () => {
+        await saveSettings({ queueOrder: chosen })
+        setDraft(undefined)
+        showDone(text.saved)
+      },
+      () => undefined,
+    )
+  }
+
+  return (
+    <form ref={form} noValidate aria-labelledby={id} className="space-y-6" onSubmit={submit}>
+      <div className="space-y-4">
+        <h3 id={id} className="text-lg font-bold">
+          {text.queueTitle}
+        </h3>
+        <p className="measure">{text.queueText}</p>
+      </div>
+      <div role="radiogroup" aria-labelledby={id} className="grid gap-4 md:grid-cols-2">
+        {(['ready_first', 'new_first'] as const).map((option) => (
+          <label
+            key={option}
+            className={cn(
+              'flex gap-3 rounded-md border bg-card p-4 text-card-foreground transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+              option === chosen ? 'border-primary bg-accent' : 'hover:bg-secondary',
+            )}
+          >
+            <input
+              type="radio"
+              name={id}
+              className="mt-0.5 size-5 shrink-0 accent-primary outline-none"
+              aria-labelledby={`${id}-${option}`}
+              aria-describedby={`${id}-${option}-text`}
+              checked={option === chosen}
+              onChange={() => {
+                setDraft(option)
+                clearError('order')
+              }}
+            />
+            <span className="space-y-2">
+              <span id={`${id}-${option}`} className="block font-bold">
+                {text.queueOrders[option].name}
+              </span>
+              <span id={`${id}-${option}-text`} className="block">
+                {text.queueOrders[option].text}
+              </span>
+              <span data-order className="flex flex-wrap items-center gap-1 font-semibold">
+                {GROUPS[option].map((status, i) => (
+                  <Fragment key={status}>
+                    {i > 0 && <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />}
+                    <span>{es.orders.today.status[status]}</span>
+                  </Fragment>
+                ))}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
       {errors.form && <FieldError>{errors.form}</FieldError>}
       <Button type="submit" disabled={saving} aria-busy={saving}>
         {es.common.save}

@@ -31,6 +31,8 @@ const order: Order = {
   service: 'takeaway',
   status: 'new',
   undone: false,
+    cancelReason: null,
+    finishedAt: null,
   version: 2,
   totalCentavos: 3600,
   createdAt: '2026-12-26T16:20:11.120Z',

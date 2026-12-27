@@ -5,7 +5,7 @@
 //! also have `data`, what the UI needs to offer a way out.
 
 use axum::Json;
-use axum::extract::rejection::{JsonRejection, PathRejection};
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
@@ -55,6 +55,7 @@ pub const ERROR_CODES: &[&str] = &[
     "order_total_changed",
     "order_not_editable",
     "order_changed",
+    "order_status_changed",
     "order_undo_expired",
     "order_not_found",
 ];
@@ -157,6 +158,12 @@ impl From<PathRejection> for ApiError {
     }
 }
 
+impl From<QueryRejection> for ApiError {
+    fn from(rejection: QueryRejection) -> Self {
+        Self::BadRequest(rejection.body_text())
+    }
+}
+
 impl From<DbError> for ApiError {
     fn from(err: DbError) -> Self {
         Self::Internal(err.to_string())
@@ -236,6 +243,7 @@ impl From<OrderError> for ApiError {
             OrderError::TotalChanged => (StatusCode::CONFLICT, "order_total_changed"),
             OrderError::NotEditable => (StatusCode::CONFLICT, "order_not_editable"),
             OrderError::Changed => (StatusCode::CONFLICT, "order_changed"),
+            OrderError::StatusChanged => (StatusCode::CONFLICT, "order_status_changed"),
             OrderError::UndoExpired => (StatusCode::CONFLICT, "order_undo_expired"),
             OrderError::NotFound => (StatusCode::NOT_FOUND, "order_not_found"),
             OrderError::ItemNotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
@@ -254,6 +262,11 @@ pub struct ApiJson<T>(pub T);
 #[derive(Debug, axum::extract::FromRequestParts)]
 #[from_request(via(axum::extract::Path), rejection(ApiError))]
 pub struct ApiPath<T>(pub T);
+
+/// Query string extractor whose rejections use the uniform error format.
+#[derive(Debug, axum::extract::FromRequestParts)]
+#[from_request(via(axum::extract::Query), rejection(ApiError))]
+pub struct ApiQuery<T>(pub T);
 
 /// Router fallback for paths, and methods of a path, the API does not define.
 pub async fn not_found() -> ApiError {

@@ -45,7 +45,7 @@ relax: UX-04
 Every size is in `rem` on a root font size that scales with the window: `clamp(16px, calc(11.1px + 0.36vw), 18px)`. That is 16px at 1366 wide (and below) and 18px at 1920, so body text is never under 16px and the small caps labels never under 12px. The px values above are at 16px.
 
 - **Type scale** (rem): 0.75 / 0.875 / 1 / 1.125 / 1.25 / 1.5 / 1.75.
-  - 0.75 is used only for small caps labels (category name on a tile, the status badge), the version number, and *Agotado* on a tile narrower than 11rem, where 0.875 doesn't fit next to the price.
+  - 0.75 is used only for small caps labels (category name on a tile, the status badge, *Siguiente* and *Terminados* in the queue), the version number, and *Agotado* on a tile narrower than 11rem, where 0.875 doesn't fit next to the price.
   - Body and buttons use 1. The order screen's titles use 1.25; a page title in Administrar uses 1.5. Kitchen notes and error messages use 1, never smaller.
   - Tile names snap to 1.5, 1.25 or 1.125 by tile height, and the price sits one step below (1.125 or 1). Tiles are never shorter than 108px at 16px root (a two-line name, the price and the category label); with more items the grid scrolls instead of shrinking the text.
   - Weights: 400 for text, 600 for labels and buttons, 700 for names, prices and headings. 800 only for the Register total, order numbers and the ANULADO stamp on the ticket.
@@ -80,6 +80,14 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 - **Order bar** (`--bar*`): in dark it is one step lighter than the cards, so it stands out from the menu. Its lines always have the same height (two rows, or one in a short or narrow window), so the tiles don't move while dishes are added. `--bar-line` is the background of a dish's line, `--bar-button*` its − and + buttons, and `--bar-off*` Registrar while there is nothing to register. The row above the lines says how many are out of view, or, in the danger text colour, which dish keeps the order from being saved.
 - **What can only be read** (an order that changed while it was being edited) uses the muted text colour, never opacity: a faded text falls below 4.5:1. Its buttons are left out.
 - **Today's orders** (`--panel`): the column behind the cards.
+- **Queue cards:**
+  - The row of actions has the next step (2.75rem high, as wide as it can be) and **⋯** next to it. *Editar* stays one row above, away from both.
+  - Only *Registrar* is solid teal. The next-step buttons are outlined, and the one of the *Siguiente* card has the soft teal (`--accent`).
+  - *Siguiente* is a small caps tag in solid teal on the card's top edge, and that card has a teal border.
+  - There is 0.75rem between cards, 1.5 between status groups and 2 above *Terminados*. In a search there are no groups.
+  - While an order is being edited, the buttons of its card have the muted background and text at full opacity, so they can still be read.
+  - Finished cards are smaller: no background, shadow or dishes, muted text, and the reason, or how long ago it was delivered. A cancelled one has its name crossed out. In a search they are full size, with their dishes, except the ones undone at registration.
+  - *Terminados* is a small caps heading in the same list.
 - **PIN pad** (`--pin-wrong`, `--pin-right`): the card's whole background after a PIN, a 14% tint of the danger and the success colour. The result is always written too. In short windows (the `short` variant in `index.css`) the pad drops its padlock and its keys go from 60 to 48px, so all of it stays in view.
 - **Danger:** `#c4302b` in light and `#c93339` in dark, with white text (5.5:1 and 5.2:1). Error messages use the text version, `#b02a25` and `#ff9090`.
 - **Focus:** a solid 3px outline, 2px off the control, in `--ring` (3:1 or more on every surface). The gap is transparent, so it works on any background. The toast uses its own text colour.
@@ -90,8 +98,8 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 - **Contrast:** every text/background pair is at least 4.5:1, including the muted text on tiles and pills and the disabled Register button.
 - **Motion:**
   - Changing category: the new tiles replace the old ones at once, never leaving the grid blank, and settle in from half opacity (220 ms, 8 ms stagger). Pages in Administrar fade in only when you switch tabs; filters and toggles inside a page update it in place.
-  - Queue changes: an order slides in when it's added (380 ms). The others slide to their new place (420 ms). An order that changes status gets a ring and a pop on its badge (≈ 900 ms). A removed order fades out (320 ms).
-  - Toast: slides and fades in over 250 ms. The undo bar counts down 8 s. Every status change shows a toast with Deshacer for 5 s. A plain notice that arrives while an Undo is showing stacks above it instead of replacing it.
+  - Queue changes: an order slides in from the right when it's added (380 ms), with its full height from the start. The others slide to their new place (420 ms). An order that changes status gets a ring and a pop on its badge (≈ 900 ms). A removed order fades out (320 ms). While searching, cards don't slide.
+  - Toast: slides and fades in over 250 ms. The undo bar counts down 8 s after registering or emptying the bar, and 5 s after a status change. Each of the three has its own message, and they stack above the order bar with the status change on top. A plain notice goes above them instead of replacing one. A newer status change replaces the one before.
   - Dialogs and popovers: the backdrop and popovers fade in over 200 ms; dialogs zoom out of the button that opened them (360 ms) and back into it (240 ms).
   - Manager PIN: right PIN shows a check for about 0.7 s, then Administrar opens. Wrong PIN: the card shakes (420 ms) and stays red 1.2 s, then fades back (600 ms); it never blocks typing.
   - Locate-it highlight: a new queue card or a saved Administrar row glows once for 1.4 s, so the eye finds it.
@@ -100,7 +108,7 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 
 ## Relaxed rules
 
-- **UX-04** (animations run 200–500 ms): hover and press feedback on tiles, pills and buttons runs 80–150 ms. `docs/design.md` §8 asks for motion that is "short, never blocking". At a busy counter a 200 ms hover feels slow. Animations that show a change (queue, toast, dialogs) stay at 200–500 ms. The longer ones are on purpose and never block: the printing feed (~2.2 s) is a progress indicator, the 8 s undo bar is a countdown, the status ring (~0.9 s), the locate-it highlight (1.4 s) and the wrong-PIN red (1.2 s + 0.6 s fade) mark something the eye has to find.
+- **UX-04** (animations run 200–500 ms): hover and press feedback on tiles, pills and buttons runs 80–150 ms. `docs/design.md` §8 asks for motion that is "short, never blocking". At a busy counter a 200 ms hover feels slow. Animations that show a change (queue, toast, dialogs) stay at 200–500 ms. The longer ones are on purpose and never block: the printing feed (~2.2 s) is a progress indicator, the 8 s and 5 s undo bars are countdowns, the status ring (~0.9 s), the locate-it highlight (1.4 s) and the wrong-PIN red (1.2 s + 0.6 s fade) mark something the eye has to find.
 
 ## Where it lives in the app
 

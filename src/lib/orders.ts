@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { es } from '@/strings/es'
 import type { Api } from './api'
+import { formatShortDate, localDate } from './dates'
 import type { EventClient } from './events'
 
 export type Service = 'dine_in' | 'takeaway'
@@ -25,6 +27,10 @@ export interface Order {
   status: OrderStatus
   /** Cancelled by undoing the registration. */
   undone: boolean
+  /** Why it was cancelled, unless it was undone. */
+  cancelReason: string | null
+  /** When it was delivered or cancelled. */
+  finishedAt: string | null
   /** Goes up with each edit. */
   version: number
   totalCentavos: number
@@ -33,17 +39,37 @@ export interface Order {
   lines: OrderLine[]
 }
 
-export interface OrderList {
-  businessDay: string
+/** How the orders in progress are grouped: the ready ones or the new ones on
+ *  top. */
+export type QueueOrder = 'ready_first' | 'new_first'
+
+export interface OrderSettings {
   /** For how long an order counts for the duplicate warning. */
   duplicateMinutes: number
+  queueOrder: QueueOrder
+}
+
+export interface OrderList extends OrderSettings {
+  businessDay: string
   /** The newest first. Also has those of the previous business day that still
    *  count for that warning. */
   orders: Order[]
 }
 
+/** *#12*, or *#12 · 20 dic* when it isn't of `today`: other days have a #12
+ *  too. */
+export function orderLabel({ number, businessDay }: Order, today: string | undefined, now?: Date): string {
+  const text = es.orders.today
+  if (!today || businessDay === today) return text.number(number)
+  return `${text.number(number)} ${text.day(formatShortDate(localDate(businessDay), now))}`
+}
+
+/** For how long the backend undoes a registration or a move
+ *  (backend/src/orders.rs). */
+export const UNDO_LIMIT_MS = 30_000
+
 /** The orders say who registered them, with the name they have now. */
-const RELOAD_ON = ['orders.changed', 'business_day.changed', 'access.changed']
+export const RELOAD_ON = ['orders.changed', 'business_day.changed', 'access.changed']
 
 export interface OrdersValue {
   /** `undefined` until the first load. */
@@ -52,14 +78,17 @@ export interface OrdersValue {
   failed: boolean
   retry: () => void
   reload: () => void
-  /** Registers, edits or undoes an order, and shows it as it is saved. */
+  /** Registers or changes an order, and shows it as it is saved. */
   save: (method: 'POST' | 'PUT', path: string, body: unknown) => Promise<Order>
-  saveDuplicateMinutes: (minutes: number) => Promise<void>
+  /** Saves only the settings it gets. */
+  saveSettings: (changes: Partial<OrderSettings>) => Promise<void>
 }
 
-/** The list with `order` in its place. */
+/** The list with `order` in its place. One of an earlier day, which a search
+ *  found, has none unless it is there already. */
 function withOrder(list: OrderList, order: Order): OrderList {
   const others = list.orders.filter((other) => other.id !== order.id)
+  if (others.length === list.orders.length && order.businessDay < list.businessDay) return list
   return { ...list, orders: [...others, order].sort((a, b) => b.id - a.id) }
 }
 
@@ -71,6 +100,9 @@ export function useLiveOrders(api: Api, client: EventClient, reloadCount: number
   // As in lib/menu.ts: an answer older than the one shown is dropped.
   const sent = useRef(0)
   const shown = useRef(0)
+  /** The request that brought the list. The answers to other changes came
+   *  after it. */
+  const listed = useRef(0)
 
   const load = useCallback(() => {
     const request = ++sent.current
@@ -79,6 +111,7 @@ export function useLiveOrders(api: Api, client: EventClient, reloadCount: number
       .then((next) => {
         if (request < shown.current) return
         shown.current = request
+        listed.current = request
         setList(next)
         setFailed(false)
       })
@@ -111,7 +144,7 @@ export function useLiveOrders(api: Api, client: EventClient, reloadCount: number
       if (shown.current === 0) return order
       // A list that was asked for later may not have a new order yet, but what
       // it says about one it has is newer.
-      const newerList = request < shown.current
+      const newerList = request < listed.current
       shown.current = Math.max(shown.current, request)
       setList((current) => {
         if (!current) return current
@@ -123,16 +156,16 @@ export function useLiveOrders(api: Api, client: EventClient, reloadCount: number
     [api],
   )
 
-  const saveDuplicateMinutes = useCallback(
-    async (minutes: number) => {
-      await api.send<void>('PUT', '/api/orders/settings', { duplicateMinutes: minutes })
+  const saveSettings = useCallback<OrdersValue['saveSettings']>(
+    async (changes) => {
+      await api.send<void>('PUT', '/api/orders/settings', changes)
       // Until the event brings the list that goes with it.
-      setList((current) => current && { ...current, duplicateMinutes: minutes })
+      setList((current) => current && { ...current, ...changes })
     },
     [api],
   )
 
-  return { list, failed, retry, reload: load, save, saveDuplicateMinutes }
+  return { list, failed, retry, reload: load, save, saveSettings }
 }
 
 export const OrdersContext = createContext<OrdersValue | null>(null)

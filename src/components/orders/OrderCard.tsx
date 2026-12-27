@@ -1,6 +1,7 @@
 import { PencilIcon, ShoppingBagIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { formatRelative, formatShortDate } from '@/lib/dates'
+import { formatRelative, formatShortDate, localDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import type { Order, OrderStatus } from '@/lib/orders'
 import { cn } from '@/lib/utils'
@@ -22,59 +23,87 @@ const DOT: Record<OrderStatus, string> = {
   cancelled: 'bg-status-cancelled-dot',
 }
 
-/** `2026-12-26` as a date of this laptop, whatever its time zone. */
-function localDate(day: string): Date {
-  const [year, month, date] = day.split('-').map(Number)
-  return new Date(year!, month! - 1, date)
-}
-
 /** One registered order. */
 export function OrderCard({
   order,
   now,
   today,
+  compact = false,
+  next = false,
   highlighted = false,
   onEdit,
   canEdit = true,
+  children,
 }: {
   order: Order
   now: Date
   /** The business day. An order of another one says which. */
   today?: string
+  /** Smaller, without its dishes. One that was undone always is. */
+  compact?: boolean
+  /** The one to work on next. */
+  next?: boolean
   highlighted?: boolean
   onEdit?: () => void
   /** Not while another one is being edited, or `later` when one is being saved.
    *  The button keeps its place, so the cards don't move. */
   canEdit?: boolean | 'later'
+  /** What can be done with it, at the bottom. */
+  children?: ReactNode
 }) {
   const text = es.orders.today
-  const { undone } = order
+  const { undone, cancelReason } = order
+  const small = compact || undone
+  const otherDay = !!today && order.businessDay !== today
+  const registered = (
+    <>
+      <span className="whitespace-nowrap">{formatRelative(new Date(order.createdAt), now)}</span>{' '}
+      {text.by(order.createdBy.name)}
+    </>
+  )
+  let about: ReactNode = registered
+  if (undone) about = text.undone
+  else if (cancelReason) about = text.reason(cancelReason)
+  // "Has it gone out?" is what it is asked for.
+  else if (order.status === 'delivered' && order.finishedAt) {
+    about = text.delivered(formatRelative(new Date(order.finishedAt), now))
+  }
   return (
     <article
       className={cn(
-        'min-h-0 space-y-2 rounded-md border px-4 py-3',
-        undone ? 'text-muted-foreground' : 'bg-card text-card-foreground shadow-sm',
+        'relative space-y-2 rounded-md border px-4 py-3',
+        small ? 'text-muted-foreground' : 'bg-card text-card-foreground shadow-sm',
+        next && 'border-primary',
         highlighted && 'animate-locate',
       )}
     >
-      <div className="flex items-baseline gap-2">
-        <span data-number className={cn('font-extrabold tabular-nums', !undone && 'text-lg')}>
+      {next && (
+        <span className="absolute -top-2.5 left-3 flex h-5 items-center rounded-full bg-primary px-2 text-xs font-bold tracking-wider text-primary-foreground uppercase">
+          {text.next}
+        </span>
+      )}
+      {/* With a date there is no room left for the name, which goes below. */}
+      <div className={cn('flex items-baseline gap-x-2 gap-y-1', otherDay && 'flex-wrap')}>
+        <span data-number className={cn('font-extrabold tabular-nums', !small && 'text-lg')}>
           {text.number(order.number)}
         </span>
-        {today && order.businessDay !== today && (
-          <span className="whitespace-nowrap text-muted-foreground">
-            {formatShortDate(localDate(order.businessDay), now)}
+        {otherDay && (
+          <span className="flex-1 whitespace-nowrap text-muted-foreground">
+            {text.day(formatShortDate(localDate(order.businessDay), now))}
           </span>
         )}
         <span
           className={cn(
-            'min-w-0 flex-1 leading-snug font-bold wrap-anywhere',
-            undone ? 'line-through' : 'text-lg/6',
+            'min-w-0 leading-snug font-bold wrap-anywhere',
+            otherDay ? 'order-last basis-full' : 'flex-1',
+            !small && 'text-lg/6',
+            order.status === 'cancelled' && 'line-through',
           )}
         >
           {order.customerName}
         </span>
         <span
+          data-badge
           className={cn(
             'inline-flex h-6 shrink-0 items-center gap-2 self-start rounded-full px-3 text-xs font-bold',
             BADGE[order.status],
@@ -84,8 +113,8 @@ export function OrderCard({
           {text.status[order.status]}
         </span>
       </div>
-      {undone ? (
-        <p>{text.undone}</p>
+      {small ? (
+        <p className="wrap-anywhere">{about}</p>
       ) : (
         <>
           <ul className="space-y-0.5">
@@ -112,11 +141,9 @@ export function OrderCard({
             )}
             <span className="ml-auto font-bold tabular-nums">{formatMoney(order.totalCentavos)}</span>
           </div>
+          {cancelReason && <p className="wrap-anywhere">{text.reason(cancelReason)}</p>}
           <div className="flex items-center gap-3">
-            <p className="min-w-0 flex-1 wrap-anywhere text-muted-foreground">
-              <span className="whitespace-nowrap">{formatRelative(new Date(order.createdAt), now)}</span>{' '}
-              {text.by(order.createdBy.name)}
-            </p>
+            <p className="min-w-0 flex-1 wrap-anywhere text-muted-foreground">{registered}</p>
             {onEdit && (
               <Button
                 variant="outline"
@@ -130,6 +157,7 @@ export function OrderCard({
               </Button>
             )}
           </div>
+          {children}
         </>
       )}
     </article>

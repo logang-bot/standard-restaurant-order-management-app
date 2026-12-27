@@ -6,7 +6,6 @@ Last updated: 2026-12-27.
 
 ## Before you start
 
-- **Don't give the restaurant `order-registration` without `order-queue`.** With the first alone, an order can be registered, undone for 8 seconds and edited, but not cancelled afterwards or moved on to *Preparando*.
 - **Use a fresh build.** Installers built before `first-time-setup` don't have the setup or the restaurant's name. Take them from the CI run, or build with `npx tauri build`.
 - **Go through the setup, and write the recovery code down.** A new installation opens in it: *Empezar de cero*, the restaurant's name, the backup folder (*Elegir más tarde* is fine, except for section 9) and the first *Encargado*. It ends in *Administrar*. From then on the app asks *¿Quién está atendiendo?* every time it opens, and *Administrar* asks for that PIN. It also asks again after 5 minutes without use.
 - **Create a category before the restore checks.** A database without categories, items or orders counts as empty, and the app never offers an empty backup as *Restaurar la copia más reciente*. In the app: *Administrar* → *Categorías* → *Nueva categoría*, for example *Sopas*.
@@ -64,11 +63,11 @@ Uninstall:
 
 ## 5. Reduced motion
 
-*`app-foundation` tasks 6.7 and 9.1, and `order-registration` task 10.4.*
+*`app-foundation` tasks 6.7 and 9.1, `order-registration` task 10.4, and `order-queue` task 9.5.*
 
-Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar.
+Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar. Move an order: its card is in its new place at once, without a ring, and *Deshacer* counts from (5) down.
 
-- [x] Linux: animations off in the desktop settings (`gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards). Passed on 2026-12-27 in the packaged app: changing category, registering, the undo countdown, the PIN pad, and a wrong and a right PIN. It only works with the app on Wayland. Under X11 it doesn't see that setting.
+- [x] Linux: animations off in the desktop settings (`gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards). Passed on 2026-12-27 in the packaged app: changing category, registering, the undo countdown, the PIN pad, a wrong and a right PIN, and moving an order and undoing it. It only works with the app on Wayland. Under X11 it doesn't see that setting.
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
 
 ## 6. Look and shortcuts
@@ -218,6 +217,34 @@ On a touch screen, with any system:
 - [ ] Scroll a long category with a finger that starts on a dish: nothing is added and the question doesn't appear.
 - [ ] Tap two neighbouring dishes quickly, one after the other: both are added. The same with two neighbouring digits of the PIN pad. The app ignores the second click of a double click when it lands on another button, and a touch screen could take two quick taps close together for one.
 
+## 12. The queue on Windows and on a touch screen
+
+*`order-queue`. It passed on Linux on 2026-12-27, in the packaged app, at 1366×768 and 800×600, in light and dark, with real double clicks and a second client. Windows uses another web engine, and a touch screen wasn't tried anywhere.*
+
+In the installed app on Windows, with five or more orders:
+
+- [ ] *Empezar a preparar* on an order: its card slides to the *Preparando* ones with an amber ring, the others make room, and *Deshacer* shows a bar that shrinks for 5 seconds. Click it: the order is back in its place.
+- [ ] Scroll *Pedidos de hoy* halfway and double-click the next step of several orders, one after the other: each one moves a single step, and no other order moves.
+- [ ] Hold Enter down on a next-step button reached with Tab: the order moves one step. (The key's repeats could only be simulated.)
+- [ ] Click *Empezar a preparar* on an order with the mouse and press Enter: it moves one step only.
+- [ ] The texts of the buttons fit on the cards at 125% scale on a 1366×768 screen, and nothing scrolls sideways. With enough orders for a scrollbar, *Empezar a preparar* still has room on both sides.
+- [ ] Double-click **⋯**: its menu stays open. Click it again a moment later: it closes.
+- [ ] **⋯** → *Anular pedido*, with the mouse and with only the keyboard (Tab, Enter, the arrows, Esc). After *Volver*, **⋯** has the teal ring.
+- [ ] Open **⋯** and type letters: no dish is searched. Close it with Esc and type: now they are.
+- [ ] With a Spanish keyboard, search an order with `ñ` and with an accent (´ and then a vowel) in *Buscar por nombre o número*: it is found, and the dishes don't change. Esc, and type a dish: it is searched.
+- [ ] Scroll the queue halfway and search *1*: the results start at the first one. (Changed after the run by hand on Linux, so only covered by an automated test.)
+- [ ] Search an order of another day: its date is next to the number, and the name is whole on the line below.
+- [ ] Register an order while the end of the new ones is out of view: the list scrolls to it, with its whole card in view.
+- [ ] Leave the app open with an order that was just marked *Entregado*: after 10 minutes it fades out of *Terminados* by itself.
+- [ ] With Narrator, a move says *Pedido #n: Preparando* once and doesn't read the seconds, and the next-step button says which order it is for.
+
+On a touch screen, with any system:
+
+- [ ] Tap the next step of an order, and then quickly the one of the card next to it: both orders move. The app ignores the second click of a double click when it lands on another button, and a touch screen could take two quick taps close together for one.
+- [ ] Tap **⋯**: the menu opens and stays open. Scroll the list with a finger that starts on **⋯**: the menu shouldn't open.
+- [ ] Scroll the list with a finger that starts on a next-step button: the order doesn't move.
+- [ ] In *Anular pedido*, the on-screen keyboard doesn't cover the suggestions or the buttons.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
@@ -262,13 +289,25 @@ Found while doing `order-registration` (2026-12-27):
   - Some spacing isn't in the scale of `DESIGN.md` (`px-3.5`, `px-5`, `gap-5`).
 - [ ] **A click just as *Deshacer pedido* disappears** adds the dish that was behind it. It is a single click, so ignoring double clicks doesn't cover it. The extra dish shows in the bar and − removes it. Decide whether that is acceptable.
 
+Found while doing `order-queue` (2026-12-27):
+
+- [x] **A double click on ⋯ opened the menu and closed it again.** Decided and fixed on 2026-12-27: the second click is ignored, as on the other buttons. Checked in WebKitGTK with real mouse events.
+- [x] `/code-review` and `/design-audit` were done on 2026-12-27. The three findings of the first, and the serious and medium ones of the second, are fixed.
+- [ ] The minor findings of that design audit:
+  - **Cards:** when an edit is set aside, nothing says why the buttons of that order are grey. *Editar* looks as strong as the next step. The next step and *Anular pedido* only show that they are working with the mouse pointer.
+  - **Messages:** moving or cancelling an order takes away an error about another one. *No se pudo deshacer el pedido…*, of a registration, says to press a button that goes away before the message.
+  - **Search:** a delivered order that was found shows when it was registered, not when it was delivered. The small card in *Terminados* does. With more than 50 results it says to write more of the name, which doesn't help with a number.
+  - **Keyboard:** *Deshacer* is far from the cards with Tab, and the focus is lost after *Marcar entregado*.
+  - **Dates:** the bar says *Editando el pedido #12* without the date when it is of another day.
+  - **Motion, from before:** toasts take 200 ms and dialogs grow from their centre in 200 ms. `DESIGN.md` says 250 ms, and 360 and 240 ms from the button that opened them.
+
 ## For later changes
 
 Left open on purpose. Each one belongs in the proposal of the change it names.
 
 - [x] **`order-registration`**: the current user on each order, sold out without a PIN, the half-made order kept when the app locks, and the reduced-motion check on Linux. Done on 2026-12-27.
-- [ ] **`order-queue`**: *Deshacer pedido* already goes away, and an edit can only be discarded, when an order stops being *Nuevo*. Until now that was only checked by changing the database. Check it again with the real buttons, in two windows if possible.
+- [x] **`order-queue`**: *Deshacer pedido* goes away, and an edit can only be discarded, when an order stops being *Nuevo*. Done on 2026-12-27, in the packaged app and a second client: also that the edit can be saved again once the move is undone.
 - [ ] **`talonarios`**: print the restaurant's name on the ticket. Data from before `first-time-setup` can have none.
-- [ ] **The rest of *Ajustes***: business day start (from the next business day), queue order and ticket texts, each with the change that needs it.
+- [ ] **The rest of *Ajustes***: business day start (from the next business day) and ticket texts, each with the change that needs it. The queue order came with `order-queue`.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

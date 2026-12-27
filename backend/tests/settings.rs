@@ -1,7 +1,7 @@
 //! persistence-and-backups 1.2: typed access to the `settings` table.
 
 use backend::db::{self, MIGRATIONS};
-use backend::settings::{self, CopyDetails, CopyKind, LastError, RestaurantName, RestoreNotice};
+use backend::settings::{self, CopyDetails, CopyKind, LastError, QueueOrder, RestaurantName, RestoreNotice};
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
@@ -209,5 +209,19 @@ fn the_duplicate_window_is_15_minutes_when_missing_or_unreadable() {
     for minutes in [1, 60] {
         settings::set_duplicate_minutes(&conn, minutes).unwrap();
         assert_eq!(settings::duplicate_minutes(&conn).unwrap(), minutes);
+    }
+}
+
+#[test]
+fn the_queue_order_is_ready_first_when_missing_or_unknown() {
+    let (_tmp, conn) = open();
+    assert_eq!(settings::queue_order(&conn).unwrap(), QueueOrder::ReadyFirst);
+    for unknown in ["", "x", "NEW_FIRST", "ready"] {
+        conn.execute("INSERT OR REPLACE INTO settings VALUES ('orders.queue_order', ?1)", [unknown]).unwrap();
+        assert_eq!(settings::queue_order(&conn).unwrap(), QueueOrder::ReadyFirst, "{unknown:?}");
+    }
+    for order in [QueueOrder::NewFirst, QueueOrder::ReadyFirst] {
+        settings::set_queue_order(&conn, order).unwrap();
+        assert_eq!(settings::queue_order(&conn).unwrap(), order);
     }
 }

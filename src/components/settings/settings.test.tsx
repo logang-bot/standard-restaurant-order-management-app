@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccessData } from '@/lib/access'
+import type { QueueOrder } from '@/lib/orders'
 import { FakeBackend, MANAGER_PIN, json, sampleAccess } from '@/test/fakeBackend'
 import { FakeSocket } from '@/test/fakeSocket'
 import {
@@ -574,5 +575,97 @@ describe('the duplicate window', () => {
     click('Reintentar')
     await settle()
     expect(field()).toHaveValue('15')
+  })
+})
+
+describe('the order of the queue', () => {
+  const SETTINGS = '/api/orders/settings'
+  const option = (name: string) => screen.getByRole('radio', { name })
+  const chosen = () =>
+    ['Listos primero', 'Nuevos primero'].filter((name) => (option(name) as HTMLInputElement).checked)
+  const saveOrder = () => saveIn('Orden de los pedidos')
+  async function openLoaded() {
+    await open()
+    await settle()
+  }
+
+  it('shows the saved one, and what each one means', async () => {
+    backend.orders = { ...backend.orders, queueOrder: 'new_first' }
+    await openLoaded()
+    expect(chosen()).toEqual(['Nuevos primero'])
+    const orderOf = (name: string) => option(name).closest('label')!.querySelector('[data-order]')!.textContent
+    expect(orderOf('Listos primero')).toBe('ListoNuevoPreparando')
+    expect(orderOf('Nuevos primero')).toBe('NuevoPreparandoListo')
+    expect(option('Listos primero')).toHaveAccessibleDescription(/^Los pedidos listos para entregar quedan arriba/)
+  })
+
+  it('is saved with its own button, without touching other unsaved settings', async () => {
+    await openLoaded()
+    expect(chosen()).toEqual(['Listos primero'])
+    type('Minutos para avisar de un pedido repetido', '20')
+    fireEvent.click(requirePin())
+    fireEvent.click(option('Nuevos primero'))
+    expect(backend.writes).toEqual([])
+    await saveOrder()
+    expect(backend.writes).toEqual([{ method: 'PUT', path: SETTINGS, body: { queueOrder: 'new_first' } }])
+    expect(screen.getAllByRole('status').map((s) => s.textContent).join('')).toContain('Ajustes guardados')
+    expect(chosen()).toEqual(['Nuevos primero'])
+    expect(screen.getByLabelText('Minutos para avisar de un pedido repetido')).toHaveValue('20')
+    expect(requirePin()).toBeChecked()
+    expect(backend.orders.duplicateMinutes).toBe(15)
+  })
+
+  it('is not saved by leaving without Guardar', async () => {
+    await openLoaded()
+    fireEvent.click(option('Nuevos primero'))
+    click('Volver a pedidos')
+    await openManage()
+    goTo('Ajustes')
+    expect(chosen()).toEqual(['Listos primero'])
+    expect(backend.writes).toEqual([])
+  })
+
+  it('stays as chosen when it can not be saved', async () => {
+    await openLoaded()
+    fireEvent.click(option('Nuevos primero'))
+    backend.unreachable('PUT', SETTINGS)
+    await saveOrder()
+    expect(screen.getByRole('alert')).toHaveTextContent('No hay conexión')
+    expect(chosen()).toEqual(['Nuevos primero'])
+    // Another choice is another try.
+    fireEvent.click(option('Listos primero'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(option('Nuevos primero'))
+    backend.accept('PUT', SETTINGS)
+    await saveOrder()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(backend.orders.queueOrder).toBe('new_first')
+  })
+
+  it('asks for the PIN when Administrar is locked, and stays as chosen', async () => {
+    await openLoaded()
+    fireEvent.click(option('Nuevos primero'))
+    backend.refuse('PUT', SETTINGS, 403, 'manage_locked')
+    await saveOrder()
+    expect(front()).toHaveTextContent('PIN de encargado')
+    backend.accept('PUT', SETTINGS)
+    await press(MANAGER_PIN)
+    expect(chosen()).toEqual(['Nuevos primero'])
+    await saveOrder()
+    expect(backend.orders.queueOrder).toBe('new_first')
+  })
+
+  it('shows a change from another window, but not over a choice', async () => {
+    await openLoaded()
+    const changedElsewhere = async (seq: number, queueOrder: QueueOrder) => {
+      backend.orders = { ...backend.orders, queueOrder }
+      act(() => FakeSocket.latest().receive({ seq, type: 'orders.changed' }))
+      await settle()
+    }
+    await changedElsewhere(1, 'new_first')
+    expect(chosen()).toEqual(['Nuevos primero'])
+    fireEvent.click(option('Listos primero'))
+    await changedElsewhere(2, 'new_first')
+    expect(chosen()).toEqual(['Listos primero'])
   })
 })

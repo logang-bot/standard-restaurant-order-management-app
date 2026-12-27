@@ -90,7 +90,11 @@ describe('the order bar', () => {
     await announce('menu.changed')
     const all = tiles()
     expect(all).toHaveLength(51)
-    for (const dish of all) fireEvent.click(dish)
+    // In one go: showing the whole view again for each one takes seconds.
+    act(() => all.slice(0, 50).forEach((dish) => dish.click()))
+    expect(barLines()).toHaveLength(50)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(all[50]!)
     expect(barLines()).toHaveLength(50)
     expect(screen.getByRole('alert')).toHaveTextContent('Un pedido puede tener hasta 50 productos distintos.')
   })
@@ -269,7 +273,7 @@ describe('registering', () => {
         totalCentavos: 4150,
       },
     ])
-    expect(cardNumbers()).toEqual(['#9', '#8'])
+    expect(cardNumbers()).toEqual(['#8', '#9'])
     expect(highlighted()).toEqual(['#9'])
     expect(said()).toEqual(['Pedido #9 de Fernando registrado'])
     expect([barLines(), customer().value]).toEqual([[], ''])

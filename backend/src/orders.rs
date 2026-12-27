@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::business_day::{Clock, Moment};
-use crate::settings;
+use crate::settings::{self, QueueOrder};
 use crate::text::name_key;
 
 /// Published after every saved change to an order, or to which ones are
@@ -23,9 +23,13 @@ const MAX_CUSTOMER_NAME: usize = 40;
 const MAX_LINES: usize = 50;
 const MAX_QUANTITY: i64 = 99;
 const MAX_NOTE: usize = 80;
-/// How long a registration can be undone. The window offers it for 8 seconds;
-/// the rest is for a slow click or a slow laptop. Without a limit it would be
-/// a way to cancel an order without a reason.
+const MAX_REASON: usize = 80;
+/// How many orders a search gives.
+const MAX_FOUND: usize = 50;
+/// How long a registration or a move can be undone. The window offers it for 8
+/// and 5 seconds; the rest is for a slow click or a slow laptop. Without a
+/// limit it would be a way to cancel an order without a reason, or to go
+/// backwards.
 const UNDO_SECONDS: i64 = 30;
 /// 16 random bytes.
 const KEY_LENGTH: usize = 32;
@@ -46,7 +50,9 @@ pub enum OrderError {
     NotEditable,
     #[error("the order has changed since that version")]
     Changed,
-    #[error("the order was registered more than {UNDO_SECONDS} seconds ago")]
+    #[error("the order can not go from the status it has to that one")]
+    StatusChanged,
+    #[error("that was done more than {UNDO_SECONDS} seconds ago")]
     UndoExpired,
     #[error("no such order")]
     NotFound,
@@ -96,7 +102,14 @@ text_enum!(Status {
 
 text_enum!(
     /// What happened to an order. The list the database column refers to.
-    EventKind { Registered = "registered", Edited = "edited", Undone = "undone" }
+    EventKind {
+        Registered = "registered",
+        Edited = "edited",
+        Undone = "undone",
+        Moved = "moved",
+        MoveUndone = "move_undone",
+        Cancelled = "cancelled",
+    }
 );
 
 /// Why an order looks like another one.
@@ -120,6 +133,10 @@ pub struct Order {
     pub status: Status,
     /// Cancelled by undoing the registration.
     pub undone: bool,
+    /// Why it was cancelled, unless it was undone.
+    pub cancel_reason: Option<String>,
+    /// When it was delivered or cancelled. `None` while it is in progress.
+    pub finished_at: Option<DateTime<Utc>>,
     /// Goes up with each edit.
     pub version: i64,
     pub total_centavos: i64,
@@ -190,8 +207,18 @@ pub struct OrderList {
     pub business_day: NaiveDate,
     /// For how long an order counts for the duplicate warning.
     pub duplicate_minutes: u32,
+    /// How the window groups them.
+    pub queue_order: QueueOrder,
     /// The newest first.
     pub orders: Vec<Order>,
+}
+
+/// What a search found.
+#[derive(Debug, Serialize)]
+pub struct Found {
+    pub orders: Vec<Order>,
+    /// There are more than those.
+    pub more: bool,
 }
 
 /// An order after a request that was accepted.
@@ -409,12 +436,92 @@ pub fn undo(conn: &mut Connection, clock: &Clock, employee: i64, id: i64) -> Res
     })
 }
 
+/// Moves an order on to its next status, as `employee`.
+///
+/// The request says where the order should go, not "one step more". So one that
+/// arrives twice, or from two windows, never moves it further than someone
+/// asked.
+pub fn move_to(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, to: Status) -> Result<Saved> {
+    let from = match to {
+        Status::Preparing => Status::New,
+        Status::Ready => Status::Preparing,
+        Status::Delivered => Status::Ready,
+        // Reached by undoing a move, and with a reason.
+        Status::New | Status::Cancelled => return Err(invalid("an order can't be moved to that status")),
+    };
+    write(conn, clock, |tx, now| {
+        let order = find(tx, id)?;
+        if order.status == to {
+            return Ok(Saved { order, changed: false });
+        }
+        if order.status != from {
+            return Err(OrderError::StatusChanged);
+        }
+        set_status(tx, id, to)?;
+        record(tx, id, EventKind::Moved, Some(from), employee, now)?;
+        Ok(Saved { order: find(tx, id)?, changed: true })
+    })
+}
+
+/// Undoes the move that led to the status `from`, as `employee`, while it is
+/// the last thing that happened to the order. One that was already undone stays
+/// as it is, so a lost answer can be asked for again.
+pub fn undo_move(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, from: Status) -> Result<Saved> {
+    write(conn, clock, |tx, now| {
+        let order = find(tx, id)?;
+        let last = last_event(tx, id)?;
+        if last.kind == EventKind::MoveUndone && last.from == Some(from) {
+            return Ok(Saved { order, changed: false });
+        }
+        let (EventKind::Moved, true, Some(before)) = (last.kind, last.to == from, last.from) else {
+            return Err(OrderError::StatusChanged);
+        };
+        if now.at - last.at > TimeDelta::seconds(UNDO_SECONDS) {
+            return Err(OrderError::UndoExpired);
+        }
+        set_status(tx, id, before)?;
+        record(tx, id, EventKind::MoveUndone, Some(from), employee, now)?;
+        Ok(Saved { order: find(tx, id)?, changed: true })
+    })
+}
+
+/// Cancels an order in progress, as `employee`. Doing it again with the same
+/// reason succeeds, so a lost answer can be asked for again. With another one
+/// it doesn't: the user would think that theirs was saved.
+pub fn cancel(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, reason: &str) -> Result<Saved> {
+    let reason = valid_text("reason", reason, MAX_REASON)?;
+    if reason.is_empty() {
+        return Err(invalid("reason is required"));
+    }
+    write(conn, clock, |tx, now| {
+        let order = find(tx, id)?;
+        if order.cancel_reason.as_ref() == Some(&reason) {
+            return Ok(Saved { order, changed: false });
+        }
+        if matches!(order.status, Status::Delivered | Status::Cancelled) {
+            return Err(OrderError::StatusChanged);
+        }
+        tx.execute(
+            "UPDATE orders SET status = ?2, cancel_reason = ?3 WHERE id = ?1",
+            params![id, Status::Cancelled, reason],
+        )?;
+        record(tx, id, EventKind::Cancelled, Some(order.status), employee, now)?;
+        Ok(Saved { order: find(tx, id)?, changed: true })
+    })
+}
+
+fn set_status(conn: &Connection, order: i64, status: Status) -> rusqlite::Result<()> {
+    conn.execute("UPDATE orders SET status = ?2 WHERE id = ?1", params![order, status])?;
+    Ok(())
+}
+
 /// The orders of the business day, and the earlier ones that still count for
 /// the duplicate warning: it offers to go to the existing order.
 pub fn list(conn: &Connection, now: Moment) -> rusqlite::Result<OrderList> {
     Ok(OrderList {
         business_day: now.today,
         duplicate_minutes: settings::duplicate_minutes(conn)?,
+        queue_order: settings::queue_order(conn)?,
         orders: select(
             conn,
             "o.business_day = ?1 OR o.created_at > ?2",
@@ -495,6 +602,55 @@ fn record(
     Ok(())
 }
 
+/// The orders of any day with that number, or with that text in the name.
+/// Those of today go first, then the ones found by number, then the newest.
+///
+/// It looks through the whole table, but only reads the lines and the history
+/// of the orders it gives: the text can match most of them.
+pub fn search(conn: &Connection, now: Moment, text: &str) -> Result<Found> {
+    let key = name_key(text);
+    if key.is_empty() {
+        return Err(invalid("text is required"));
+    }
+    let digits = key.strip_prefix('#').unwrap_or(&key);
+    let is_number = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+    // One that is too long for a number is none's.
+    let number: Option<i64> = if is_number { digits.parse().ok() } else { None };
+    let name = (!is_number || digits.len() == key.len()).then_some(&key);
+
+    let best_first = "o.business_day = ?3 DESC, o.daily_number IS ?1 DESC, o.id DESC";
+    let mut orders = select_by(
+        conn,
+        &format!(
+            "o.id IN (SELECT o.id FROM orders o WHERE o.daily_number IS ?1 OR instr(o.customer_key, ?2)
+                      ORDER BY {best_first} LIMIT {})",
+            MAX_FOUND + 1
+        ),
+        best_first,
+        params![number, name, now.today.to_string()],
+    )?;
+    let more = orders.len() > MAX_FOUND;
+    orders.truncate(MAX_FOUND);
+    Ok(Found { orders, more })
+}
+
+/// One entry of an order's history.
+struct Event {
+    kind: EventKind,
+    from: Option<Status>,
+    to: Status,
+    at: DateTime<Utc>,
+}
+
+/// The last thing that happened to an order. By ID, as in [`select`].
+fn last_event(conn: &Connection, order: i64) -> rusqlite::Result<Event> {
+    conn.query_row(
+        "SELECT kind, from_status, to_status, at FROM order_events WHERE order_id = ?1 ORDER BY id DESC LIMIT 1",
+        [order],
+        |row| Ok(Event { kind: row.get(0)?, from: row.get(1)?, to: row.get(2)?, at: parsed(row, 3)? }),
+    )
+}
+
 pub fn find(conn: &Connection, id: i64) -> Result<Order> {
     select(conn, "o.id = ?1", [id])?.pop().ok_or(OrderError::NotFound)
 }
@@ -502,12 +658,27 @@ pub fn find(conn: &Connection, id: i64) -> Result<Order> {
 /// The orders that match a condition on `orders o`, the newest first. By ID
 /// and not by time, which goes back when someone corrects the laptop's clock.
 fn select(conn: &Connection, condition: &str, params: impl rusqlite::Params) -> rusqlite::Result<Vec<Order>> {
+    select_by(conn, condition, "o.id DESC", params)
+}
+
+/// The same in another order.
+///
+/// Nothing happens to an order after it is finished, except undoing it, so its
+/// last event says when that was.
+fn select_by(
+    conn: &Connection,
+    condition: &str,
+    order_by: &str,
+    params: impl rusqlite::Params,
+) -> rusqlite::Result<Vec<Order>> {
     let mut orders: Vec<Order> = conn
         .prepare_cached(&format!(
             "SELECT o.id, o.business_day, o.daily_number, o.customer_name, o.service, o.status, o.undone,
-                    o.version, o.total_centavos, o.created_at, e.id, e.name
+                    o.version, o.total_centavos, o.created_at, e.id, e.name, o.cancel_reason,
+                    CASE WHEN o.status IN ('delivered', 'cancelled') THEN
+                        (SELECT at FROM order_events WHERE order_id = o.id ORDER BY id DESC LIMIT 1) END
              FROM orders o JOIN employees e ON e.id = o.created_by
-             WHERE {condition} ORDER BY o.id DESC"
+             WHERE {condition} ORDER BY {order_by}"
         ))?
         .query_map(params, read_order)?
         .collect::<rusqlite::Result<_>>()?;
@@ -540,6 +711,11 @@ fn read_order(row: &Row) -> rusqlite::Result<Order> {
         total_centavos: row.get(8)?,
         created_at: parsed(row, 9)?,
         created_by: Author { id: row.get(10)?, name: row.get(11)? },
+        cancel_reason: row.get(12)?,
+        finished_at: match row.get_ref(13)? {
+            ValueRef::Null => None,
+            _ => Some(parsed(row, 13)?),
+        },
         lines: Vec::new(),
     })
 }

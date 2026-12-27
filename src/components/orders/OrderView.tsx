@@ -4,12 +4,15 @@ import { EmptyState, useHighlight } from '@/components/manage/parts'
 import { MenuLoadFailed } from '@/components/menu/parts'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
+import { isCode } from '@/lib/access'
 import { ApiError, errorText } from '@/lib/api'
 import { MAX_CUSTOMER_NAME, addProblem, editOf, newDraft, type Draft } from '@/lib/draft'
 import { useMenu, type Menu, type MenuItem } from '@/lib/menu'
-import { useOrders, type Order } from '@/lib/orders'
+import { UNDO_LIMIT_MS, orderLabel, useOrders, type Order } from '@/lib/orders'
+import { queueOf } from '@/lib/queue'
 import { searchKey } from '@/lib/text'
 import { es } from '@/strings/es'
+import { CancelDialog } from './CancelDialog'
 import { CategoryPills, type PillData, type PillId } from './CategoryPills'
 import { useDraft, type Match } from './DraftProvider'
 import { DuplicateDialog } from './DuplicateDialog'
@@ -18,12 +21,13 @@ import { OrderBar } from './OrderBar'
 import { SoldOutDialog } from './SoldOutDialog'
 import { TileGrid, type Dish } from './TileGrid'
 import { ORDER_ROW, TodaysOrders } from './TodaysOrders'
+import { useHere } from './useHere'
+import { MOVE_UNDO_MS, useMoves } from './useMoves'
 import { useOffer } from './useOffer'
+import { useOrderSearch } from './useOrderSearch'
 import { useSecondClick } from './useSecondClick'
 import { useTypeToFind } from './useTypeToFind'
 
-/** For how long the backend undoes a registration (backend/src/orders.rs). */
-const UNDO_LIMIT_MS = 30_000
 /** The refusals that asking again doesn't change. */
 const CAN_NOT_UNDO = ['order_undo_expired', 'order_not_editable', 'order_not_found']
 
@@ -80,13 +84,48 @@ export function OrderView() {
   const [refusals, setRefusals] = useState(0)
 
   // An answer can arrive when this view isn't there any more.
-  const here = useRef(false)
-  useEffect(() => {
-    here.current = true
-    return () => {
-      here.current = false
-    }
-  }, [])
+  const here = useHere()
+
+  /** What is searched in *Pedidos de hoy*. */
+  const [orderQuery, setOrderQuery] = useState('')
+  const orderSearch = useOrderSearch(orderQuery)
+  /** The one that was searched to highlight it. */
+  const [sought, setSought] = useState<Order>()
+  if (sought && orderSearch.results?.orders.some((order) => order.id === sought.id)) {
+    setSought(undefined)
+    highlight(sought.id)
+  }
+
+  function findOrders(next: string) {
+    setSought(undefined)
+    setOrderQuery(next)
+  }
+
+  const labelOf = (order: Order) => orderLabel(order, orders.list?.businessDay)
+  /** Sends a change of an order, and shows it wherever it is. */
+  async function post(order: Order, action: string, body: unknown) {
+    const saved = await orders.save('POST', `/api/orders/${order.id}/${action}`, body)
+    orderSearch.show(saved)
+    return saved
+  }
+  function reloadOrders() {
+    orders.reload()
+    orderSearch.reload()
+  }
+  const moves = useMoves({ labelOf, post, reload: reloadOrders })
+  const [cancelling, setCancelling] = useState<Order>()
+  /** An order as it is by now. One of another day is only in a search. */
+  const current = (order: Order) =>
+    [...(orders.list?.orders ?? []), ...(orderSearch.results?.orders ?? [])]
+      .find((other) => other.id === order.id) ?? order
+
+  function showOrder(order: Order) {
+    const queue = orders.list && queueOf(orders.list, new Date())
+    const inQueue = queue && [...queue.active, ...queue.finished].some((other) => other.id === order.id)
+    setOrderQuery(inQueue ? '' : es.orders.today.number(order.number))
+    if (inQueue) highlight(order.id)
+    else setSought(order)
+  }
 
   const pills = menu ? pillsOf(menu) : []
   const pill = pills.find((pill) => pill.id === selected) ?? pills[0]
@@ -120,7 +159,10 @@ export function OrderView() {
     startsAgain: () => searchUsed.current && query !== '',
     onEscape: () => {
       search('')
+      // Outside a field, for example after moving an order that was found, it
+      // leaves both searches.
       if (document.activeElement === searchField.current) searchField.current?.blur()
+      else findOrders('')
     },
   })
 
@@ -183,6 +225,7 @@ export function OrderView() {
         // Unless they are already for the next customer.
         setQuery((current) => (current === query ? '' : current))
         setSelected((current) => (current === selected ? 'popular' : current))
+        setOrderQuery('')
         highlight(order.id)
         return
       }
@@ -202,6 +245,18 @@ export function OrderView() {
     }
   }
 
+  async function cancel(order: Order, reason: string) {
+    clear()
+    try {
+      await post(order, 'cancel', { reason })
+      showDone(es.orders.cancel.done(labelOf(order)))
+    } catch (err) {
+      if (!isCode(err, 'order_status_changed')) throw err
+      showError(es.orders.moves.changed(labelOf(order)))
+      reloadOrders()
+    }
+  }
+
   async function undoRegistration(order: Order) {
     clear()
     try {
@@ -218,14 +273,29 @@ export function OrderView() {
 
   // Only while it is as it was registered, and nobody is changing it. If it is
   // already undone, that answer was lost: asking again brings the dishes back.
-  const offered = registered?.value
-  const now = offered && (orders.list?.orders.find((order) => order.id === offered.id) ?? offered)
+  const now = registered && current(registered.value)
   const isAsRegistered = now?.status === 'new' && now.version === 1
   const canUndo = (isAsRegistered || now?.undone) && draft.editing?.id !== now.id
+  // The one that comes and goes most is on top, where it doesn't move the rest.
   const notices: UndoNotice[] = []
+  if (moves.last) {
+    const { value: { order }, until } = moves.last
+    if (current(order).status === order.status) {
+      notices.push({
+        id: `move-${order.id}`,
+        duration: MOVE_UNDO_MS,
+        until,
+        text: es.orders.moves.moved(labelOf(order), order.status),
+        action: es.orders.moves.undo,
+        disabled: moves.isBusy(order),
+        onAction: moves.undo,
+      })
+    }
+  }
   if (cleared) {
     notices.push({
       id: cleared.value.key,
+      duration: UNDO_MS,
       until: cleared.until,
       text: es.orders.bar.cleared,
       action: es.orders.bar.undoClear,
@@ -240,6 +310,7 @@ export function OrderView() {
     const { value: order, until } = registered
     notices.push({
       id: order.id,
+      duration: UNDO_MS,
       until,
       text: es.orders.bar.registered(order.number, order.customerName),
       action: es.orders.bar.undo,
@@ -311,17 +382,30 @@ export function OrderView() {
         </div>
       </div>
       <TodaysOrders
+        query={orderQuery}
+        search={orderSearch}
         highlighted={highlighted}
+        moves={moves}
+        onQuery={findOrders}
         onEdit={(order) => dispatch({ type: 'open', draft: editOf(order) })}
+        onCancel={setCancelling}
       />
       {marking && <SoldOutDialog item={marking} onClose={() => setMarking(undefined)} />}
+      {cancelling && (
+        <CancelDialog
+          order={current(cancelling)}
+          today={orders.list?.businessDay}
+          onCancel={(reason) => cancel(cancelling, reason)}
+          onClose={() => setCancelling(undefined)}
+        />
+      )}
       {duplicate && (
         <DuplicateDialog
           {...duplicate}
           returnFocus={returnFocus}
           onShow={() => {
             setDuplicate(undefined)
-            highlight(duplicate.order.id)
+            showOrder(duplicate.order)
           }}
           onRegister={() => {
             setDuplicate(undefined)

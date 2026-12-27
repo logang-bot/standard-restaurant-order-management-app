@@ -149,7 +149,7 @@ Everything below is stored in the local SQLite database.
 | created by / created at | Employee and timestamp |
 | version | Goes up with each edit. An edit from an older version is refused, so two windows can't overwrite each other |
 | undone | Cancelled with *Undo* right after registering, instead of with a reason |
-| cancel reason | Required when cancelled, unless it was undone |
+| cancel reason | Required when cancelled, unless it was undone. 1 to 80 characters: one of the suggestions or free text |
 
 **Daily order numbers.** Every order has two identifiers:
 - An **internal ID** that never repeats. Only the system uses it.
@@ -159,6 +159,7 @@ Rules:
 - Numbers are given out in registration order and never reused within the day. An order that is undone or cancelled keeps its number, and the next order gets the next one.
 - The same number exists on different days, so anywhere outside "today" (search results, history) the number is always shown with its date, for example *#12 · 20 dic*.
 - Searching "12" or "#12" finds today's #12 first. Older orders with that number appear below, labelled with their dates.
+- "12" also finds customers whose name contains it, because some restaurants write *Mesa 12* as the customer. "#12" finds only the number *(decided 2026-12-27)*. A search gives at most 50 orders, and says when there are more.
 - **The daily number is the talonario number.** Talonarios don't have a numbering of their own: the ticket shows the order's daily number and date, and a ticket is identified by both (for example *20/12 · N° 12*). See §5.6.
 - The future kitchen screen uses the same numbers.
 
@@ -173,7 +174,7 @@ Rules:
 An edit doesn't change the lines: it saves all of them again with the next version. What an order had before each edit is therefore kept.
 
 ### Status change (audit trail)
-Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, undoing and cancellation.
+Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, moves, cancellation, and undoing a registration or a move.
 
 ### Print record *(follow-up, with physical printing)*
 Order (daily number + date), kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
@@ -203,8 +204,9 @@ Backup folder, number of backups to keep, duplicate-check window (default 15 min
 ```
 
 - Allowed moves: New → Preparing → Ready → Delivered. Any state except Delivered → Cancelled.
-- No going backwards, except an "undo last status change" for a short time, for mis-taps.
-- The backend enforces the rules. The UI only offers valid buttons.
+- No going backwards, except an "undo last status change" for a short time, for mis-taps. The view offers it for 5 seconds and the backend accepts it for 30, as for undoing a registration *(decided 2026-12-27)*. Only the last change can be undone, and only while nothing else has happened to the order. A cancellation can't be undone.
+- The backend enforces the rules. The UI only offers valid buttons. A request says which status the order should have, not "one step more", so one that arrives twice or from two windows never moves it further than someone asked.
+- An order of a previous business day follows the same rules: it can still be moved on or cancelled.
 - **Edit** is allowed only while the order is **New**. After that, cancel it and register a new one.
 
 ## 5. Flows
@@ -264,15 +266,20 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 4. **Customer name.** Required. Register can't proceed without it, and the field is highlighted if missing. Enter in the name field registers.
 5. **Register.** The total is shown on the button.
    - **Duplicate check:** if an order registered within the last 15 minutes (configurable) has **exactly the same items**, or **the same customer name**, a dialog shows that order, when it was registered and by whom, with **Show existing order** (default) and **Register anyway**.
+     Showing it highlights its card in the queue. If it already left the queue, it is searched by its number and highlighted there.
      Registering anyway only skips the order that was shown and older ones: if another one like it arrives meanwhile, it asks again.
-   - Otherwise the order is saved, appears at the top of recent orders with a brief highlight, and the form clears for the next customer. *(Until `order-queue`, recent orders are simply the newest first; that change brings the grouping of §5.3.)*
+   - Otherwise the order is saved, appears in its place in the queue (after the other new orders, see §5.3), scrolled into view and with a brief highlight, and the form clears for the next customer. So does the search of the orders, if there was one.
    - An **Undo** bar appears for 8 seconds. Undo puts the order back into the form for correction. *(Builder call)* In the database the order is **not deleted**: it is moved to Cancelled and marked as undone, recorded in the audit trail, and its daily number is **not reused**, so no number is ever called out twice. Registering the corrected draft creates a new order with a new number and a new idempotency key. The backend accepts it for 30 seconds, for a slow click; without a limit it would be a way to cancel without a reason.
    - **No confirmation dialog on every order.** It gets clicked through by habit within days and stops protecting anything. The rare duplicate warning and the Undo bar replace it.
 
 ### 5.3 Move an order through statuses
-- Each card in Recent orders has **one large "next step" button**: *Start preparing* → *Mark ready* → *Delivered*. One tap, no menus.
-- **Cancel** is behind a small "⋯" button, with a confirmation and a required reason. This is the one place a confirmation is worth it: it's rare and destructive.
-- Recent orders lists active orders first, grouped by status and oldest first within each status so the **next order is obvious**, followed by the last few Delivered/Cancelled ones. The group order is a setting (**Queue order**): *Ready first* (Ready → New → Preparing, the default, so orders waiting for pickup are always visible) or *New first* (New → Preparing → Ready). The "Next" marker always points to the oldest New order (or, if there is none, the oldest Preparing, then Ready). Delivered orders drop off after 10 minutes but stay findable with search (by name or number, for today and previous days).
+- Each card in Recent orders has **one large "next step" button**: *Start preparing* → *Mark ready* → *Delivered*. One tap, no menus. A double click moves the order one step only.
+- **Undo a mis-tap:** each move shows a message with *Undo* for 5 seconds. A newer move takes its place. It goes away if the order changes again.
+- **Cancel** is behind a small "⋯" button, with a confirmation and a required reason: one of four suggestions, which can be completed, or free text of up to 80 characters. This is the one place a confirmation is worth it: it's rare and destructive. It can't be undone, and it needs a current user but no PIN.
+- **An order being edited waits** *(decided 2026-12-27)*: it can't be moved on or cancelled from the same window until its changes are saved or discarded. Otherwise one tap would throw away what was typed.
+- Recent orders lists active orders first, grouped by status and oldest first within each status so the **next order is obvious**, followed by the ones that have just finished. The group order is a setting (**Queue order**): *Ready first* (Ready → New → Preparing, the default, so orders waiting for pickup are always visible) or *New first* (New → Preparing → Ready). The "Next" marker always points to the oldest New order (or, if there is none, the oldest Preparing, then Ready). Delivered, cancelled and undone orders drop off 10 minutes after they finished *(decided 2026-12-27; it was only the delivered ones)* but stay findable with search.
+- **Search** (by name or number, for today and previous days) is a field above the queue. While it has text, the column shows what it finds instead of the queue: today's orders first, and the date on the others. A button in the field or Esc brings the queue back. An order found there can be moved on, edited or cancelled as usual.
+- **An order nobody finished leaves the queue when the next business day starts,** and is still found by search. Keeping it would put every order nobody marked *Delivered* on top of the next morning's queue.
 
 ### 5.4 Edit a registered order
 - Only while **New**: an **Edit** button on the card loads it into the order bar in "editing #43" mode (clearly labelled, with Save changes / Discard). *(Decided 2026-12-26: it was tapping the card, but `order-queue` puts the large next-step button there, and a near miss would open the edit.)*
@@ -290,7 +297,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - **Settings:**
   - Restaurant name and business day start.
   - Duplicate-check window.
-  - Queue order: Ready first (default) or New first. See §5.3.
+  - Queue order: Ready first (default) or New first, each with its order of statuses. See §5.3. Like every setting, it is saved with the button of its own section.
   - **Require PIN to use the app**, and the idle lock.
   - **PIN-free mode**, and the minutes until it hides the screen (see §3.1).
   - **Generate a new recovery code** (see §4).

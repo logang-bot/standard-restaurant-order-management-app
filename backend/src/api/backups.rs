@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
-use super::AppState;
 use super::auth::{MANAGE_HEADER, SESSION_HEADER, access_token, manager_pin};
 use super::error::{ApiError, ApiJson};
+use super::{AppState, present};
 use crate::backup::list::BackupInfo;
 use crate::backup::status::Status;
 use crate::settings::{MAX_KEEP_DAYS, MIN_KEEP_DAYS};
@@ -21,10 +21,6 @@ pub struct BackupSettings {
     /// Left out, the days stay as they are. `null` is refused.
     #[serde(default, deserialize_with = "present")]
     keep_days: Option<u32>,
-}
-
-fn present<'de, D: Deserializer<'de>>(input: D) -> Result<Option<u32>, D::Error> {
-    u32::deserialize(input).map(Some)
 }
 
 #[derive(Debug, Serialize)]

@@ -2,12 +2,12 @@ import { MessageSquarePlusIcon, MessageSquareTextIcon } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { PILL, PILL_ON } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { MAX_NOTE, type BarLine } from '@/lib/draft'
 import { searchKey } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
+import { Suggestions } from './Suggestions'
 
 /** The button for a line's note, and where it is written. Only Esc leaves the
  *  note as it was: whatever else closes it, what was written is kept. */
@@ -137,22 +137,8 @@ function NoteForm({
           if (event.key === 'Enter') onSave()
         }}
       />
-      <div className="mt-3 mb-4 flex flex-wrap gap-2">
-        {text.noteSuggestions.map((suggestion) => (
-          <button
-            key={suggestion}
-            type="button"
-            aria-pressed={has(suggestion)}
-            className={cn(
-              PILL,
-              'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              has(suggestion) && PILL_ON,
-            )}
-            onClick={() => toggle(suggestion)}
-          >
-            {suggestion}
-          </button>
-        ))}
+      <div className="mt-3 mb-4">
+        <Suggestions texts={text.noteSuggestions} isOn={has} onPick={toggle} />
       </div>
       <div className="flex justify-end gap-2">
         {line.note && (

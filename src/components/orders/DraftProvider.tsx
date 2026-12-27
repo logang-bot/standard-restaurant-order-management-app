@@ -7,6 +7,7 @@ import {
 import { useMenu } from '@/lib/menu'
 import { useOrders, type Order } from '@/lib/orders'
 import { es } from '@/strings/es'
+import { useEdited } from './useEdited'
 
 /** Why an order looks like another one. */
 export type Match = 'items' | 'customer'
@@ -32,6 +33,8 @@ export interface DraftValue {
   next: Draft | undefined
   /** An order is being edited, in the bar or set aside. */
   editing: boolean
+  /** Whether it is this one. */
+  isEdited: (order: Order) => boolean
   /** The one in the bar is on its way. Nothing in it may change. */
   saving: boolean
   /** An undo is on its way, and will put its order in the bar. */
@@ -64,6 +67,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const busy = useRef(false)
 
   const draft = drafts.at(-1)!
+  const edited = useEdited(draft)
   const lines = barLines(draft, menu)
   const { key, editing } = draft
 
@@ -145,10 +149,11 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       value={{
         draft,
         lines,
-        conflict: saving ? undefined : conflictOf(draft, orders.list?.orders),
+        conflict: saving ? undefined : conflictOf(draft, edited),
         waiting: drafts.length - 1,
         next: drafts.at(-2),
         editing: drafts.some((other) => other.editing),
+        isEdited: (order) => drafts.some((other) => other.editing?.id === order.id),
         saving,
         undoing,
         dispatch,
@@ -163,9 +168,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
 
 /** Compares an order being edited with how it is now. While its changes are on
  *  their way this says nothing: the news of them can arrive before the answer. */
-function conflictOf({ editing, conflict }: Draft, orders: Order[] | undefined): Conflict | undefined {
+function conflictOf({ editing, conflict }: Draft, now: Order | undefined): Conflict | undefined {
   if (!editing) return undefined
-  const now = orders?.find((order) => order.id === editing.id)
   if (now && now.status !== 'new') return 'notEditable'
   if (now && now.version !== editing.version) return 'changed'
   return conflict

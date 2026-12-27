@@ -16,6 +16,7 @@ use axum::extract::Request;
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{get, patch, post, put};
+use serde::{Deserialize, Deserializer};
 
 use std::time::Duration;
 
@@ -25,7 +26,12 @@ use crate::business_day::Clock;
 use crate::db::Db;
 use crate::events::EventBus;
 
-pub use error::{ApiError, ApiJson, ApiPath};
+pub use error::{ApiError, ApiJson, ApiPath, ApiQuery};
+
+/// For a field that can be left out, but not be `null`.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(input: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(input).map(Some)
+}
 
 /// Shared state for every handler.
 #[derive(Clone)]
@@ -81,8 +87,12 @@ fn open_routes() -> Router<AppState> {
         // These need the current user instead: their handlers take it.
         .route("/api/menu/items/{id}/sold-out", put(menu::set_sold_out))
         .route("/api/orders", get(orders::list).post(orders::register))
-        .route("/api/orders/{id}", put(orders::edit))
+        .route("/api/orders/{id}", get(orders::one).put(orders::edit))
         .route("/api/orders/{id}/undo", post(orders::undo))
+        .route("/api/orders/{id}/status", post(orders::move_to))
+        .route("/api/orders/{id}/status/undo", post(orders::undo_move))
+        .route("/api/orders/{id}/cancel", post(orders::cancel))
+        .route("/api/orders/search", get(orders::search))
         .route("/api/restaurant", get(restaurant::data))
         .route("/api/backups", get(backups::status))
         // Checks by itself who may do it.
@@ -111,7 +121,7 @@ fn management_routes() -> Router<AppState> {
 }
 
 /// Logs method, path and status. Never the query string, which can carry the
-/// access token.
+/// access token or a customer's name.
 async fn log_request(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_owned();

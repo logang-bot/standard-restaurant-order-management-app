@@ -45,17 +45,17 @@
       transform: scale(0.55);
     }
   }
-  /* A new order slides in, and the ones below move down to make room. */
+  /* A new order slides in. It has its height from the start, so it can be
+     scrolled into view; the ones below make room (useSlide.ts). */
   --animate-card-in: card-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
   @keyframes card-in {
     from {
-      grid-template-rows: 0fr;
       opacity: 0;
       transform: translateX(1.5rem);
     }
   }
-  /* The time left to undo, 8 seconds. */
-  --animate-countdown: countdown 8s linear forwards;
+  /* The time left to undo. Each notice sets its own duration. */
+  --animate-countdown: countdown linear forwards;
   @keyframes countdown {
     to {
       transform: scaleX(0);

@@ -42,15 +42,13 @@ async function registerCarla() {
 }
 
 describe('Pedidos de hoy', () => {
-  it('has the newest first and how many are in progress', async () => {
+  it('says how many are in progress', async () => {
     const statuses: OrderStatus[] = ['delivered', 'ready', 'preparing', 'new']
     backend.orders = orderList(statuses.map((status, i) => sampleOrder(4 - i, { status })))
     await openCounter(backend)
-    expect(cardNumbers()).toEqual(['#4', '#3', '#2', '#1'])
     expect(today().getByText('3 en curso')).toBeInTheDocument()
     backend.orders = orderList([sampleOrder(5), ...backend.orders.orders])
     await ordersChanged()
-    expect(cardNumbers()[0]).toBe('#5')
     expect(today().getByText('4 en curso')).toBeInTheDocument()
   })
 
@@ -86,7 +84,8 @@ describe('Pedidos de hoy', () => {
     ['delivered', 'Entregado'],
     ['cancelled', 'Anulado'],
   ] as const)('says that an order is %s', async (status, text) => {
-    backend.orders = orderList([sampleOrder(1, { status })])
+    const cancelReason = status === 'cancelled' ? 'Pedido repetido' : null
+    backend.orders = orderList([sampleOrder(1, { status, cancelReason })])
     await openCounter(backend)
     expect(card(1)).toHaveTextContent(text)
     expect(editButton(1) !== null).toBe(status === 'new')
@@ -132,11 +131,11 @@ describe('Pedidos de hoy', () => {
     const before = sampleOrder(58, { businessDay: '2026-12-19', createdAt: minutesAgo(7) })
     backend.orders = orderList([sampleOrder(59, { number: 1, createdAt: minutesAgo(0) }), before])
     await openCounter(backend)
-    expect(cardNumbers()).toEqual(['#1', '#58'])
-    expect(card(58)).toHaveTextContent('19 dic')
+    expect(cardNumbers()).toEqual(['#58', '#1'])
+    expect(card(58)).toHaveTextContent('#58· 19 dic')
     expect(card(1)).not.toHaveTextContent('20 dic')
     pass(7.5 * 60_000)
-    expect(cardNumbers()).toEqual(['#1', '#58'])
+    expect(cardNumbers()).toEqual(['#58', '#1'])
     pass(60_000)
     expect(cardNumbers()).toEqual(['#1'])
   })

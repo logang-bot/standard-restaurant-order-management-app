@@ -119,6 +119,45 @@ describe('the order that a request saves', () => {
     expect(hook.result.current.list?.orders[1]!.customerName).toBe('Otra')
   })
 
+  it('is shown also when that of a later request for another one arrived first', async () => {
+    backend.orders = orderList([sampleOrder(2), sampleOrder(1)])
+    const hook = live()
+    await waitFor(() => expect(hook.numbers()).toEqual([2, 1]))
+    let answer = () => {}
+    backend.answer('PUT', '/api/orders/1', () => new Promise((resolve) => {
+      answer = () => resolve(json(200, sampleOrder(1, { status: 'preparing' })))
+    }))
+    const first = hook.result.current.save('PUT', '/api/orders/1', {})
+    await save(hook, sampleOrder(2, { status: 'ready' }))
+    await act(async () => {
+      answer()
+      await first
+    })
+    expect(hook.result.current.list?.orders.map((order) => order.status)).toEqual(['ready', 'preparing'])
+  })
+
+  it('is not added to the list of today when it is of another day', async () => {
+    const hook = live()
+    await waitFor(() => expect(hook.numbers()).toEqual([1]))
+    await save(hook, sampleOrder(57, { businessDay: '2026-12-19', status: 'delivered' }))
+    expect(hook.numbers()).toEqual([1])
+  })
+
+  it('takes its place when it is of the day before and still listed', async () => {
+    backend.orders = orderList([sampleOrder(2), sampleOrder(1, { businessDay: '2026-12-19' })])
+    const hook = live()
+    await waitFor(() => expect(hook.numbers()).toEqual([2, 1]))
+    await save(hook, sampleOrder(1, { businessDay: '2026-12-19', status: 'preparing' }))
+    expect(hook.result.current.list?.orders.map((order) => order.status)).toEqual(['new', 'preparing'])
+  })
+
+  it('is added when the new day started and the list is still of the one before', async () => {
+    const hook = live()
+    await waitFor(() => expect(hook.numbers()).toEqual([1]))
+    await save(hook, sampleOrder(2, { businessDay: '2026-12-21' }))
+    expect(hook.numbers()).toEqual([2, 1])
+  })
+
   it('stays when a load sent before it arrives late', async () => {
     const answers = heldLoads()
     const hook = live()
@@ -147,5 +186,27 @@ describe('the order that a request saves', () => {
       await saved
     })
     expect(hook.result.current.list?.orders[0]!.version).toBe(3)
+  })
+})
+
+describe('the settings of the orders', () => {
+  it('are saved one at a time, and shown at once', async () => {
+    const { result } = live()
+    await waitFor(() => expect(result.current.list).toBeDefined())
+    backend.unreachable('GET', '/api/orders')
+    await act(() => result.current.saveSettings({ queueOrder: 'new_first' }))
+    await act(() => result.current.saveSettings({ duplicateMinutes: 20 }))
+    expect(backend.writes.map((call) => call.body)).toEqual([{ queueOrder: 'new_first' }, { duplicateMinutes: 20 }])
+    expect(result.current.list).toMatchObject({ queueOrder: 'new_first', duplicateMinutes: 20 })
+  })
+
+  it('stay as they were when they can not be saved', async () => {
+    const { result } = live()
+    await waitFor(() => expect(result.current.list).toBeDefined())
+    backend.unreachable('PUT', '/api/orders/settings')
+    await act(async () => {
+      await expect(result.current.saveSettings({ queueOrder: 'new_first' })).rejects.toThrow()
+    })
+    expect(result.current.list?.queueOrder).toBe('ready_first')
   })
 })

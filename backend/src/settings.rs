@@ -45,6 +45,7 @@ const PIN_FREE: &str = "access.pin_free";
 const HIDE_AFTER_MINUTES: &str = "access.hide_after_minutes";
 const RECOVERY_CODE_HASH: &str = "access.recovery_code_hash";
 const DUPLICATE_MINUTES: &str = "orders.duplicate_minutes";
+const QUEUE_ORDER: &str = "orders.queue_order";
 
 /// The current time at the precision settings are stored with.
 pub fn now() -> DateTime<Utc> {
@@ -83,6 +84,16 @@ pub struct CopyDetails {
 pub struct RestoreNotice {
     pub restored_taken_at: DateTime<Utc>,
     pub restored_at: DateTime<Utc>,
+}
+
+/// How the orders in progress are grouped on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QueueOrder {
+    /// *Listo*, *Nuevo*, *Preparando*.
+    ReadyFirst,
+    /// *Nuevo*, *Preparando*, *Listo*.
+    NewFirst,
 }
 
 /// 1 to 60 characters, without spaces at its ends.
@@ -300,6 +311,21 @@ pub fn duplicate_minutes(conn: &Connection) -> rusqlite::Result<u32> {
 
 pub fn set_duplicate_minutes(conn: &Connection, minutes: u32) -> rusqlite::Result<()> {
     set(conn, DUPLICATE_MINUTES, &minutes.to_string())
+}
+
+pub fn queue_order(conn: &Connection) -> rusqlite::Result<QueueOrder> {
+    Ok(match get(conn, QUEUE_ORDER)?.as_deref() {
+        Some("new_first") => QueueOrder::NewFirst,
+        _ => QueueOrder::ReadyFirst,
+    })
+}
+
+pub fn set_queue_order(conn: &Connection, order: QueueOrder) -> rusqlite::Result<()> {
+    let text = match order {
+        QueueOrder::ReadyFirst => "ready_first",
+        QueueOrder::NewFirst => "new_first",
+    };
+    set(conn, QUEUE_ORDER, text)
 }
 
 pub fn recovery_code_hash(conn: &Connection) -> rusqlite::Result<Option<String>> {

@@ -5,9 +5,10 @@ function takesText(element: Element | null): boolean {
   return !!element?.closest('textarea, select, input:not([type="radio"], [type="checkbox"])')
 }
 
-/** Dialogs and popovers, also the PIN pad. Not the ones that are closing. */
+/** Dialogs and popovers, also the PIN pad, and menus, where letters choose an
+ *  entry. Not the ones that are closing. */
 const isSomethingOpen = () =>
-  document.querySelector('[role="dialog"][data-state="open"]') !== null
+  document.querySelector(':is([role="dialog"], [role="menu"])[data-state="open"]') !== null
 
 /**
  * Typing anywhere outside a field goes to the search. It only moves the focus

@@ -26,6 +26,9 @@ const PIQUE: i64 = 3;
 const API: i64 = 4;
 const PLATOS: i64 = 1;
 
+/// The way of an order that nobody cancels.
+const STEPS: [Status; 4] = [Status::New, Status::Preparing, Status::Ready, Status::Delivered];
+
 /// A menu and two employees in a real database, at a time the test sets.
 struct Fixture {
     _tmp: tempfile::TempDir,
@@ -156,6 +159,28 @@ impl Fixture {
         self.register(new)
     }
 
+    /// Registers an order at a time, with a number and a name.
+    fn numbered(&mut self, local: &str, number: i64, customer: &str) -> i64 {
+        self.time.set(local);
+        let new = NewOrder { customer_name: customer.into(), ..self.unique_order() };
+        // They can have the name of another one.
+        let id = match self.try_register(new.clone()) {
+            Err(OrderError::Duplicate { order, .. }) => {
+                self.register(NewOrder { confirmed_duplicate_id: Some(order.id), ..new }).id
+            }
+            saved => saved.unwrap().order.id,
+        };
+        self.conn.execute("UPDATE orders SET daily_number = ?2 WHERE id = ?1", (id, number)).unwrap();
+        id
+    }
+
+    /// The numbers of the orders that a search finds, with their names, and
+    /// whether there are more.
+    fn found(&self, text: &str) -> (Vec<(i64, String)>, bool) {
+        let found = orders::search(&self.conn, self.time.clock().moment(), text).unwrap();
+        (found.orders.into_iter().map(|order| (order.number, order.customer_name)).collect(), found.more)
+    }
+
     /// Undoes as *Luis*.
     fn undo(&mut self, id: i64) -> Result<Saved> {
         self.unless_refused(|conn, time| orders::undo(conn, &time.clock(), LUIS, id))
@@ -166,12 +191,53 @@ impl Fixture {
         self.unless_refused(|conn, time| orders::edit(conn, &time.clock(), LUIS, id, edit))
     }
 
-    /// As `order-queue` will do it.
-    fn set_status(&self, id: i64, status: &str) {
-        let reason = (status == "cancelled").then_some("x");
+    /// Moves as *Luis*.
+    fn move_to(&mut self, id: i64, to: Status) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::move_to(conn, &time.clock(), LUIS, id, to))
+    }
+
+    /// Undoes the move that led to `from`, as *Luis*.
+    fn undo_move(&mut self, id: i64, from: Status) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::undo_move(conn, &time.clock(), LUIS, id, from))
+    }
+
+    /// Cancels as *Luis*.
+    fn cancel(&mut self, id: i64, reason: &str) -> Result<Saved> {
+        self.unless_refused(|conn, time| orders::cancel(conn, &time.clock(), LUIS, id, reason))
+    }
+
+    /// Takes a new order to a status, step by step.
+    fn bring_to(&mut self, id: i64, status: Status) -> Order {
+        match status {
+            Status::Cancelled => _ = self.cancel(id, "El cliente se fue").unwrap(),
+            _ => {
+                for step in STEPS.into_iter().skip(1) {
+                    if self.saved(id).status != status {
+                        self.move_to(id, step).unwrap();
+                    }
+                }
+            }
+        }
+        let order = self.saved(id);
+        assert_eq!(order.status, status);
+        order
+    }
+
+    /// The order's history: what happened, who did it, and the status before
+    /// and after it.
+    fn events(&self, id: i64) -> Vec<(String, i64, Option<Status>, Status)> {
         self.conn
-            .execute("UPDATE orders SET status = ?2, cancel_reason = ?3 WHERE id = ?1", (id, status, reason))
-            .unwrap();
+            .prepare("SELECT kind, employee_id, from_status, to_status FROM order_events WHERE order_id = ?1 ORDER BY id")
+            .unwrap()
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .map(std::result::Result::unwrap)
+            .collect()
+    }
+
+    /// The kinds of its events.
+    fn kinds(&self, id: i64) -> Vec<String> {
+        self.events(id).into_iter().map(|(kind, ..)| kind).collect()
     }
 
     /// The order's history: what happened, who did it, and the version after it.
@@ -270,6 +336,8 @@ fn an_order_is_saved_with_its_content_total_and_author() {
             "service": "takeaway",
             "status": "new",
             "undone": false,
+            "cancelReason": null,
+            "finishedAt": null,
             "version": 1,
             "totalCentavos": 7650,
             "createdAt": f.time.clock().moment().at,
@@ -665,7 +733,7 @@ fn a_confirmed_duplicate_and_older_ones_do_not_ask_again_and_a_newer_one_does() 
 
 // --- 3.1 undo ---
 
-const NOT_NEW: [&str; 4] = ["preparing", "ready", "delivered", "cancelled"];
+const NOT_NEW: [Status; 4] = [Status::Preparing, Status::Ready, Status::Delivered, Status::Cancelled];
 
 #[test]
 fn an_undone_order_keeps_its_number_and_lines_and_is_marked() {
@@ -673,7 +741,8 @@ fn an_undone_order_keeps_its_number_and_lines_and_is_marked() {
     let order = f.registered();
     let undone = f.undo(order.id).unwrap();
     assert!(undone.changed);
-    assert_eq!(undone.order, Order { status: Status::Cancelled, undone: true, ..order.clone() });
+    let finished_at = Some(order.created_at);
+    assert_eq!(undone.order, Order { status: Status::Cancelled, undone: true, finished_at, ..order.clone() });
     assert_eq!(f.saved(order.id), undone.order);
     assert_eq!(f.history(order.id), [("registered".into(), ANA, 1), ("undone".into(), LUIS, 1)]);
 
@@ -705,8 +774,8 @@ fn an_order_that_was_edited_or_moved_on_can_not_be_undone() {
     refused!(f.undo(order.id), OrderError::NotEditable, "edited");
     for status in NOT_NEW {
         let order = f.registered();
-        f.set_status(order.id, status);
-        refused!(f.undo(order.id), OrderError::NotEditable, status);
+        f.bring_to(order.id, status);
+        refused!(f.undo(order.id), OrderError::NotEditable, format!("{status:?}"));
     }
 }
 
@@ -827,10 +896,10 @@ fn only_a_new_order_can_be_edited() {
     let mut f = Fixture::new();
     for status in NOT_NEW {
         let order = f.registered();
-        f.set_status(order.id, status);
+        f.bring_to(order.id, status);
         let edit = OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) };
-        refused!(f.edit(order.id, edit), OrderError::NotEditable, status);
-        refused!(f.edit(order.id, edit_of(&order)), OrderError::NotEditable, format!("{status}, without changes"));
+        refused!(f.edit(order.id, edit), OrderError::NotEditable, format!("{status:?}"));
+        refused!(f.edit(order.id, edit_of(&order)), OrderError::NotEditable, format!("{status:?}, without changes"));
     }
     let order = f.registered();
     f.undo(order.id).unwrap();
@@ -993,4 +1062,450 @@ fn an_order_has_the_name_its_author_has_now() {
     .unwrap();
     let list = orders::list(&f.conn, f.time.clock().moment()).unwrap();
     assert_eq!((list.orders[0].id, list.orders[0].created_by.name.as_str()), (order.id, "Ana María"));
+}
+
+// --- order-queue 1.1 when an order was finished, and why ---
+
+#[test]
+fn only_a_finished_order_has_a_time_and_only_a_cancelled_one_a_reason() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    assert_eq!((order.finished_at, &order.cancel_reason), (None, &None));
+    let edit = OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) };
+    let edited = f.edit(order.id, edit).unwrap().order;
+    assert_eq!((edited.finished_at, edited.cancel_reason), (None, None), "an edit is not the end");
+
+    let order = f.registered();
+    f.time.set("2026-12-26T12:00:07");
+    let undone = f.undo(order.id).unwrap().order;
+    assert_eq!((undone.finished_at, &undone.cancel_reason), (Some(f.time.clock().moment().at), &None));
+    assert_eq!(f.saved(order.id), undone);
+    let json = serde_json::to_value(&undone).unwrap();
+    assert_eq!((&json["finishedAt"], &json["cancelReason"]), (&json!(undone.finished_at), &json!(null)));
+}
+
+// --- order-queue 1.2 moving an order on ---
+
+const UNFINISHED: [Status; 3] = [Status::New, Status::Preparing, Status::Ready];
+
+#[test]
+fn an_order_moves_on_one_step_at_a_time() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    for (second, to) in [(5, Status::Preparing), (6, Status::Ready), (7, Status::Delivered)] {
+        f.time.set(&format!("2026-12-26T12:00:0{second}"));
+        let moved = f.move_to(order.id, to).unwrap();
+        assert!(moved.changed, "{to:?}");
+        let finished_at = (to == Status::Delivered).then(|| f.time.clock().moment().at);
+        assert_eq!(moved.order, Order { status: to, finished_at, ..order.clone() }, "nothing else changes");
+        assert_eq!(f.saved(order.id), moved.order);
+    }
+    assert_eq!(f.kinds(order.id), ["registered", "moved", "moved", "moved"]);
+}
+
+#[test]
+fn any_other_move_is_refused() {
+    let mut f = Fixture::new();
+    for (from, status) in STEPS.into_iter().chain([Status::Cancelled]).enumerate() {
+        let order = f.registered();
+        f.bring_to(order.id, status);
+        for (to, target) in STEPS.into_iter().enumerate().skip(1) {
+            let next = status != Status::Cancelled && to == from + 1;
+            if target != status && !next {
+                refused!(f.move_to(order.id, target), OrderError::StatusChanged, format!("{status:?} to {target:?}"));
+            }
+        }
+        for target in [Status::New, Status::Cancelled] {
+            refused!(f.move_to(order.id, target), OrderError::Invalid(_), format!("{status:?} to {target:?}"));
+        }
+    }
+    let undone = f.registered();
+    f.undo(undone.id).unwrap();
+    refused!(f.move_to(undone.id, Status::Preparing), OrderError::StatusChanged, "undone");
+    refused!(f.move_to(999, Status::Preparing), OrderError::NotFound, "an unknown order");
+}
+
+#[test]
+fn moving_to_the_status_it_has_is_accepted_and_recorded_once() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    for to in STEPS.into_iter().skip(1) {
+        let first = f.move_to(order.id, to).unwrap().order;
+        let before = dump(&f.conn);
+        f.time.set("2026-12-26T13:00:00");
+        let again = f.move_to(order.id, to).unwrap();
+        assert_eq!((again.changed, again.order), (false, first), "{to:?}");
+        assert_eq!(dump(&f.conn), before);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_same_move_sent_together_is_recorded_once() {
+    let mut f = Fixture::new();
+    let id = f.registered().id;
+    let (db, clock) = (Db::new(f.conn), f.time.clock());
+    let tasks: Vec<_> = [ANA, LUIS]
+        .into_iter()
+        .map(|employee| {
+            let (db, clock) = (db.clone(), clock.clone());
+            tokio::spawn(async move {
+                let to = Status::Preparing;
+                db.call(move |conn| Ok(orders::move_to(conn, &clock, employee, id, to))).await.unwrap().unwrap()
+            })
+        })
+        .collect();
+    let mut changed = Vec::new();
+    for task in tasks {
+        let saved = task.await.unwrap();
+        assert_eq!(saved.order.status, Status::Preparing);
+        changed.push(saved.changed);
+    }
+    changed.sort_unstable();
+    assert_eq!(changed, [false, true]);
+    let events = db.call(|conn| conn.query_row("SELECT count(*) FROM order_events", [], |r| r.get::<_, i64>(0)));
+    assert_eq!(events.await.unwrap(), 2);
+}
+
+#[test]
+fn an_order_of_the_previous_business_day_can_still_move() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    f.bring_to(order.id, Status::Ready);
+    f.time.set("2026-12-27T12:00:00");
+    let moved = f.move_to(order.id, Status::Delivered).unwrap().order;
+    assert_eq!((moved.status, moved.number, moved.business_day), (Status::Delivered, order.number, order.business_day));
+}
+
+// --- order-queue 1.3 undoing a move ---
+
+#[test]
+fn each_move_can_be_undone() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    for (step, to) in STEPS.into_iter().enumerate().skip(1) {
+        let before = f.saved(order.id);
+        f.move_to(order.id, to).unwrap();
+        let undone = f.undo_move(order.id, to).unwrap();
+        assert!(undone.changed);
+        assert_eq!((&undone.order, undone.order.status), (&before, STEPS[step - 1]), "{to:?}");
+        assert_eq!(f.saved(order.id), before);
+        f.move_to(order.id, to).unwrap();
+    }
+}
+
+#[test]
+fn a_move_can_be_undone_for_30_seconds() {
+    let mut f = Fixture::new();
+    for (local, in_time) in [("2026-12-26T12:10:30", true), ("2026-12-26T12:10:30.001", false), ("2026-12-26T12:10:31", false)] {
+        f.time.set("2026-12-26T12:00:00");
+        let order = f.registered();
+        f.time.set("2026-12-26T12:10:00");
+        f.move_to(order.id, Status::Preparing).unwrap();
+        f.time.set(local);
+        if in_time {
+            assert_eq!(f.undo_move(order.id, Status::Preparing).unwrap().order.status, Status::New);
+        } else {
+            refused!(f.undo_move(order.id, Status::Preparing), OrderError::UndoExpired, local);
+            assert_eq!(f.saved(order.id).status, Status::Preparing);
+        }
+    }
+}
+
+#[test]
+fn a_move_can_not_be_undone_after_something_else_happened() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    for from in STEPS.into_iter().chain([Status::Cancelled]) {
+        refused!(f.undo_move(order.id, from), OrderError::StatusChanged, format!("never moved, {from:?}"));
+    }
+    f.bring_to(order.id, Status::Ready);
+    refused!(f.undo_move(order.id, Status::Preparing), OrderError::StatusChanged, "moved on");
+    f.time.set("2026-12-26T12:05:00");
+    refused!(f.undo_move(order.id, Status::Preparing), OrderError::StatusChanged, "moved on, and late");
+    f.time.set("2026-12-26T12:00:00");
+
+    // Only one step back.
+    f.undo_move(order.id, Status::Ready).unwrap();
+    refused!(f.undo_move(order.id, Status::Preparing), OrderError::StatusChanged, "a second step back");
+    assert_eq!(f.saved(order.id).status, Status::Preparing);
+
+    f.move_to(order.id, Status::Ready).unwrap();
+    f.cancel(order.id, "El cliente se fue").unwrap();
+    refused!(f.undo_move(order.id, Status::Ready), OrderError::StatusChanged, "cancelled");
+    refused!(f.undo_move(999, Status::Ready), OrderError::NotFound, "an unknown order");
+}
+
+#[test]
+fn undoing_a_move_twice_succeeds_and_is_recorded_once() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    f.move_to(order.id, Status::Preparing).unwrap();
+    let first = f.undo_move(order.id, Status::Preparing).unwrap().order;
+    f.time.set("2026-12-26T13:00:00");
+    let again = f.undo_move(order.id, Status::Preparing).unwrap();
+    assert_eq!((again.changed, again.order), (false, first));
+    assert_eq!(f.kinds(order.id), ["registered", "moved", "move_undone"]);
+}
+
+#[test]
+fn an_order_that_is_new_again_can_be_edited_and_undone() {
+    let mut f = Fixture::new();
+    let new_again = |f: &mut Fixture| {
+        f.time.set("2026-12-26T12:00:00");
+        let order = f.registered();
+        f.time.set("2026-12-26T12:00:10");
+        f.move_to(order.id, Status::Preparing).unwrap();
+        f.undo_move(order.id, Status::Preparing).unwrap().order
+    };
+    let order = new_again(&mut f);
+    f.time.set("2026-12-26T12:00:30");
+    assert!(f.undo(order.id).unwrap().order.undone, "within 30 seconds of the registration");
+
+    let order = new_again(&mut f);
+    f.time.set("2026-12-26T12:00:31");
+    refused!(f.undo(order.id), OrderError::UndoExpired, "the time is not counted from the move");
+    let edit = OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) };
+    assert_eq!(f.edit(order.id, edit).unwrap().order.version, 2);
+    refused!(f.undo_move(order.id, Status::Preparing), OrderError::StatusChanged, "edited since");
+}
+
+// --- order-queue 1.4 cancelling ---
+
+#[test]
+fn an_order_in_progress_can_be_cancelled_with_a_reason() {
+    let mut f = Fixture::new();
+    for status in UNFINISHED {
+        let order = f.registered();
+        let before = f.bring_to(order.id, status);
+        f.time.set("2026-12-26T12:03:00");
+        let cancelled = f.cancel(order.id, "  El cliente se fue ").unwrap();
+        assert!(cancelled.changed);
+        let expected = Order {
+            status: Status::Cancelled,
+            cancel_reason: Some("El cliente se fue".into()),
+            finished_at: Some(f.time.clock().moment().at),
+            ..before
+        };
+        assert_eq!(cancelled.order, expected, "{status:?}: number and lines are kept, and it is not undone");
+        assert_eq!(f.saved(order.id), expected);
+        f.time.set("2026-12-26T12:00:00");
+    }
+}
+
+#[test]
+fn a_cancellation_needs_a_reason_of_up_to_80_characters() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    for reason in ["", "   ", "\u{a0}", &"ñ".repeat(81)] {
+        refused!(f.cancel(order.id, reason), OrderError::Invalid(_), reason);
+    }
+    for reason in ["x".to_owned(), format!(" {} ", "ñ".repeat(80))] {
+        let order = f.registered();
+        let cancelled = f.cancel(order.id, &reason).unwrap().order;
+        assert_eq!(cancelled.cancel_reason.as_deref(), Some(reason.trim()));
+    }
+}
+
+#[test]
+fn a_finished_order_can_not_be_cancelled() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    f.bring_to(order.id, Status::Delivered);
+    refused!(f.cancel(order.id, "El cliente se fue"), OrderError::StatusChanged, "delivered");
+
+    let order = f.registered();
+    f.undo(order.id).unwrap();
+    refused!(f.cancel(order.id, "El cliente se fue"), OrderError::StatusChanged, "undone");
+
+    let order = f.registered();
+    let first = f.cancel(order.id, "El cliente se fue").unwrap().order;
+    refused!(f.cancel(order.id, "Pedido repetido"), OrderError::StatusChanged, "another reason");
+    f.time.set("2026-12-26T13:00:00");
+    let again = f.cancel(order.id, " El cliente se fue").unwrap();
+    assert_eq!((again.changed, again.order), (false, first), "the same reason again");
+    assert_eq!(f.kinds(order.id), ["registered", "cancelled"]);
+    refused!(f.cancel(999, "El cliente se fue"), OrderError::NotFound, "an unknown order");
+}
+
+#[test]
+fn a_cancelled_order_does_not_change_again() {
+    let mut f = Fixture::new();
+    let order = f.registered();
+    let cancelled = f.cancel(order.id, "El cliente se fue").unwrap().order;
+    refused!(f.undo(order.id), OrderError::NotEditable, "undo");
+    refused!(f.edit(order.id, edit_of(&order)), OrderError::NotEditable, "edit");
+    refused!(f.move_to(order.id, Status::Preparing), OrderError::StatusChanged, "move");
+    refused!(f.undo_move(order.id, Status::Cancelled), OrderError::StatusChanged, "undo as if it were a move");
+    assert_eq!(f.saved(order.id), cancelled);
+}
+
+#[test]
+fn a_cancelled_order_is_not_a_duplicate() {
+    let mut f = Fixture::new();
+    let new = f.order("Doña Elena", &[(SILPANCHO, 2)]);
+    let order = f.register(new);
+    f.cancel(order.id, "El cliente se fue").unwrap();
+    let again = f.order("Doña Elena", &[(SILPANCHO, 2)]);
+    assert_eq!(f.register(again).number, order.number + 1);
+}
+
+// --- order-queue 1.5 the history ---
+
+#[test]
+fn the_history_says_who_did_what_and_when() {
+    let mut f = Fixture::new();
+    let id = f.registered().id;
+    let clock = f.time.clock();
+    f.time.set("2026-12-26T12:01:00");
+    orders::move_to(&mut f.conn, &clock, ANA, id, Status::Preparing).unwrap();
+    f.time.set("2026-12-26T12:01:05");
+    orders::undo_move(&mut f.conn, &clock, ANA, id, Status::Preparing).unwrap();
+    f.time.set("2026-12-26T12:02:00");
+    let edit = OrderEdit { customer_name: "Otra".into(), ..edit_of(&f.saved(id)) };
+    f.edit(id, edit).unwrap();
+    f.time.set("2026-12-26T12:03:00");
+    f.cancel(id, "El cliente se fue").unwrap();
+
+    let (new, preparing) = (Status::New, Status::Preparing);
+    let event = |kind: &str, employee, from, to| (kind.to_owned(), employee, from, to);
+    assert_eq!(
+        f.events(id),
+        [
+            event("registered", ANA, None, new),
+            event("moved", ANA, Some(new), preparing),
+            event("move_undone", ANA, Some(preparing), new),
+            event("edited", LUIS, Some(new), new),
+            event("cancelled", LUIS, Some(new), Status::Cancelled),
+        ]
+    );
+    let times: Vec<String> = f
+        .conn
+        .prepare("SELECT at FROM order_events WHERE order_id = ?1 ORDER BY id")
+        .unwrap()
+        .query_map([id], |r| r.get(0))
+        .unwrap()
+        .map(std::result::Result::unwrap)
+        .collect();
+    let times: Vec<_> = times.iter().map(|text| common::at(text)).collect();
+    let expected = ["12:00:00", "12:01:00", "12:01:05", "12:02:00", "12:03:00"].map(|time| {
+        f.time.set(&format!("2026-12-26T{time}"));
+        f.time.clock().moment().at
+    });
+    assert_eq!(times, expected);
+}
+
+// --- order-queue 2.1 searching ---
+
+/// What [`Fixture::found`] gives when there are no more.
+fn all(orders: &[(i64, &str)]) -> (Vec<(i64, String)>, bool) {
+    (orders.iter().map(|&(number, name)| (number, name.to_owned())).collect(), false)
+}
+
+#[test]
+fn a_number_is_found_on_every_day_with_todays_first() {
+    let mut f = Fixture::new();
+    f.numbered("2026-12-24T12:00:00", 12, "Rosa");
+    f.numbered("2026-12-25T12:00:00", 12, "Luz");
+    f.numbered("2026-12-26T12:00:00", 12, "Carla");
+    f.numbered("2026-12-26T12:01:00", 13, "Marta");
+    for text in ["12", "#12", "  12 "] {
+        assert_eq!(f.found(text), all(&[(12, "Carla"), (12, "Luz"), (12, "Rosa")]), "{text}");
+    }
+    let order = orders::search(&f.conn, f.time.clock().moment(), "13").unwrap().orders.remove(0);
+    assert_eq!(order, f.saved(order.id), "whole, with its dishes");
+}
+
+#[test]
+fn just_after_the_day_starts_todays_number_is_still_first() {
+    let mut f = Fixture::new();
+    f.numbered("2026-12-27T03:50:00", 1, "Carla");
+    f.numbered("2026-12-27T04:02:00", 1, "Luz");
+    f.time.set("2026-12-27T04:05:00");
+    assert_eq!(f.found("#1"), all(&[(1, "Luz"), (1, "Carla")]));
+    let found = orders::search(&f.conn, f.time.clock().moment(), "#1").unwrap().orders;
+    let days: Vec<String> = found.iter().map(|order| order.business_day.to_string()).collect();
+    assert_eq!(days, ["2026-12-27", "2026-12-26"]);
+}
+
+#[test]
+fn a_number_is_not_found_inside_another_one() {
+    let mut f = Fixture::new();
+    for (number, name) in [(1, "Rosa"), (12, "Luz"), (112, "Carla")] {
+        f.numbered("2026-12-26T12:00:00", number, name);
+    }
+    assert_eq!(f.found("12"), all(&[(12, "Luz")]));
+    assert_eq!(f.found("2"), all(&[]));
+}
+
+#[test]
+fn a_number_also_finds_names_unless_it_has_a_hash() {
+    let mut f = Fixture::new();
+    f.numbered("2026-12-25T12:00:00", 4, "Rosa");
+    f.numbered("2026-12-26T12:00:00", 4, "Luis");
+    f.numbered("2026-12-26T12:01:00", 9, "Mesa 4");
+    // Those of today go first, also when only the name matches.
+    assert_eq!(f.found("4"), all(&[(4, "Luis"), (9, "Mesa 4"), (4, "Rosa")]));
+    assert_eq!(f.found("#4"), all(&[(4, "Luis"), (4, "Rosa")]));
+}
+
+#[test]
+fn part_of_a_name_is_enough_whatever_its_case_and_accents() {
+    let mut f = Fixture::new();
+    let undone = f.numbered("2026-12-26T12:00:00", 1, "Doña Elena");
+    f.undo(undone).unwrap();
+    let cancelled = f.numbered("2026-12-26T12:00:00", 2, "Elena Ríos");
+    f.cancel(cancelled, "El cliente se fue").unwrap();
+    f.numbered("2026-12-26T12:00:00", 3, "Helen");
+    for text in ["elena", "ELENA", " Eléna "] {
+        assert_eq!(f.found(text), all(&[(2, "Elena Ríos"), (1, "Doña Elena")]), "{text}");
+    }
+    assert_eq!(f.found("dona  ele"), all(&[(1, "Doña Elena")]));
+    assert_eq!(f.found("rios"), all(&[(2, "Elena Ríos")]));
+    assert_eq!(f.found("marta"), all(&[]));
+}
+
+#[test]
+fn a_character_that_means_something_elsewhere_is_only_itself() {
+    let mut f = Fixture::new();
+    for (number, name) in [(1, "Rosa"), (2, "Luz 50%"), (3, "a_b"), (4, "Mesa #7")] {
+        f.numbered("2026-12-26T12:00:00", number, name);
+    }
+    assert_eq!(f.found("%"), all(&[(2, "Luz 50%")]));
+    assert_eq!(f.found("_"), all(&[(3, "a_b")]));
+    assert_eq!(f.found("#"), all(&[(4, "Mesa #7")]));
+    assert_eq!(f.found("'"), all(&[]));
+}
+
+#[test]
+fn a_number_too_long_to_be_one_only_finds_names() {
+    let mut f = Fixture::new();
+    let long = "99999999999999999999";
+    f.numbered("2026-12-26T12:00:00", 1, long);
+    assert_eq!(f.found(long), all(&[(1, long)]));
+    assert_eq!(f.found(&format!("#{long}")), all(&[]));
+}
+
+#[test]
+fn a_search_gives_up_to_50_orders_and_says_if_there_are_more() {
+    let mut f = Fixture::new();
+    for number in 1..=50 {
+        f.numbered("2026-12-26T12:00:00", number, &format!("Ana {number}"));
+    }
+    let (found, more) = f.found("ana");
+    assert_eq!((found.len(), more), (50, false));
+    f.numbered("2026-12-26T12:00:00", 51, "Ana 51");
+    let (found, more) = f.found("ana");
+    assert_eq!((found.len(), more), (50, true));
+    assert_eq!((found[0].0, found[49].0), (51, 2), "the oldest is left out");
+}
+
+#[test]
+fn a_search_without_text_is_refused() {
+    let mut f = Fixture::new();
+    f.registered();
+    // The last one is an accent without its letter.
+    for text in ["", "   ", "\u{301}"] {
+        let result = orders::search(&f.conn, f.time.clock().moment(), text);
+        refused!(result, OrderError::Invalid(_), format!("{text:?}"));
+    }
 }
