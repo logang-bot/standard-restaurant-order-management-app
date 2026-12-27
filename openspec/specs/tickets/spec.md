@@ -125,7 +125,7 @@ The backend SHALL give the ticket of any order, of any business day and status, 
 - **THEN** the response is 404 with error code `order_not_found`
 
 ### Requirement: See a ticket
-*Ver ticket* SHALL open a dialog with the ticket as the printer will print it, line by line, the order's status and the paper width. It SHALL be readable whole in the smallest window, by scrolling if needed. It SHALL look like paper in the dark theme too. *Cerrar* and Esc SHALL close it. The dialog SHALL NOT offer to print.
+*Ver ticket* SHALL open a dialog with the ticket as the printer will print it, line by line, the order's status and the paper width. It SHALL be readable whole in the smallest window, by scrolling if needed. It SHALL look like paper in the dark theme too. *Cerrar* and Esc SHALL close it, except from the click on *Generar PDF* until that ends, so that the dialog can say how it ended. The dialog SHALL NOT offer to print.
 
 #### Scenario: Ticket of today
 - **WHEN** the user opens the ticket of #12
@@ -148,6 +148,11 @@ The backend SHALL give the ticket of any order, of any business day and status, 
 #### Scenario: It can't be loaded
 - **WHEN** the ticket can't be loaded
 - **THEN** the dialog says so and offers *Reintentar*
+
+#### Scenario: Closing while a PDF is being saved
+- **GIVEN** the user clicked *Generar PDF*, and is choosing a place or the file isn't written yet
+- **WHEN** they press Esc or click *Cerrar* in the ticket
+- **THEN** it stays open. It can be closed once the PDF is saved or refused, or no place was chosen
 
 ### Requirement: Save a ticket as a PDF
 *Generar PDF* in that dialog SHALL ask where to save the file, suggesting a name with the business date and the number, such as *talonario-2026-12-20-N12.pdf*. The file SHALL be created only after a place is chosen. The dialog SHALL then say that it was saved and with which name. No PDF SHALL ever be created by itself.
