@@ -17,7 +17,9 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const named = (name: string): Restaurant => ({ name, hasData: true })
+const named = (name: string): Restaurant => ({
+  name, hasData: true, ticket: { header: '', footer: '', paperMm: 80 },
+})
 const event = (type: string) => act(async () => FakeSocket.latest().receive({ seq: 1, type }))
 
 function live() {

@@ -5,16 +5,18 @@ import { CategoriesScreen } from '@/components/menu/CategoriesScreen'
 import { ItemsScreen } from '@/components/menu/ItemsScreen'
 import { EmployeesScreen } from '@/components/employees/EmployeesScreen'
 import { SettingsScreen } from '@/components/settings/SettingsScreen'
+import { TicketsScreen } from '@/components/tickets/TicketsScreen'
 import { Button } from '@/components/ui/button'
 import type { RestoreRequest } from '@/lib/backups'
 import { es } from '@/strings/es'
 
-export type ManageSection = 'items' | 'categories' | 'employees' | 'backups' | 'settings'
+export type ManageSection = 'items' | 'categories' | 'employees' | 'tickets' | 'backups' | 'settings'
 
 const SECTIONS: { id: ManageSection; title: string }[] = [
   { id: 'items', title: es.items.title },
   { id: 'categories', title: es.categories.title },
   { id: 'employees', title: es.employees.title },
+  { id: 'tickets', title: es.tickets.title },
   { id: 'backups', title: es.backups.title },
   { id: 'settings', title: es.settings.title },
 ]
@@ -40,6 +42,7 @@ export function ManageArea({
     items: <ItemsScreen onOpenCategories={() => onSection('categories')} />,
     categories: <CategoriesScreen />,
     employees: <EmployeesScreen />,
+    tickets: <TicketsScreen />,
     backups: <BackupsScreen restore={restore} />,
     settings: <SettingsScreen />,
   }

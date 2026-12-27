@@ -3,25 +3,10 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatRelative, formatShortDate, localDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
-import type { Order, OrderStatus } from '@/lib/orders'
+import type { Order } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
-
-// Written out, because Tailwind only generates the classes it finds.
-const BADGE: Record<OrderStatus, string> = {
-  new: 'bg-status-new-bg text-status-new-text',
-  preparing: 'bg-status-preparing-bg text-status-preparing-text',
-  ready: 'bg-status-ready-bg text-status-ready-text',
-  delivered: 'bg-status-delivered-bg text-status-delivered-text',
-  cancelled: 'bg-status-cancelled-bg text-status-cancelled-text',
-}
-const DOT: Record<OrderStatus, string> = {
-  new: 'bg-status-new-dot',
-  preparing: 'bg-status-preparing-dot',
-  ready: 'bg-status-ready-dot',
-  delivered: 'bg-status-delivered-dot',
-  cancelled: 'bg-status-cancelled-dot',
-}
+import { StatusBadge } from './StatusBadge'
 
 /** One registered order. */
 export function OrderCard({
@@ -33,6 +18,7 @@ export function OrderCard({
   highlighted = false,
   onEdit,
   canEdit = true,
+  menu,
   children,
 }: {
   order: Order
@@ -48,6 +34,8 @@ export function OrderCard({
   /** Not while another one is being edited, or `later` when one is being saved.
    *  The button keeps its place, so the cards don't move. */
   canEdit?: boolean | 'later'
+  /** The **⋯** of a finished order, next to when it finished or why. */
+  menu?: ReactNode
   /** What can be done with it, at the bottom. */
   children?: ReactNode
 }) {
@@ -102,19 +90,15 @@ export function OrderCard({
         >
           {order.customerName}
         </span>
-        <span
-          data-badge
-          className={cn(
-            'inline-flex h-6 shrink-0 items-center gap-2 self-start rounded-full px-3 text-xs font-bold',
-            BADGE[order.status],
-          )}
-        >
-          <span aria-hidden="true" className={cn('size-1.75 rounded-full', DOT[order.status])} />
+        <StatusBadge status={order.status} className="self-start">
           {text.status[order.status]}
-        </span>
+        </StatusBadge>
       </div>
       {small ? (
-        <p className="wrap-anywhere">{about}</p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 wrap-anywhere">{about}</p>
+          {menu}
+        </div>
       ) : (
         <>
           <ul className="space-y-0.5">
@@ -156,6 +140,7 @@ export function OrderCard({
                 {es.common.edit}
               </Button>
             )}
+            {menu}
           </div>
           {children}
         </>

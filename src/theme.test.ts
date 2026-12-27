@@ -53,6 +53,7 @@ const TEXT: [string, string[]][] = [
   ['destructive-text', ['bar', 'bar-line', 'panel']],
   ['warning-text', ['bar', 'bar-line']],
   ['bar-off-foreground', ['bar-off']],
+  ['paper-foreground', ['paper']],
   ...STATUSES.map((s): [string, string[]] => [`status-${s}-text`, [`status-${s}-bg`]]),
 ]
 const pairs = (list: [string, string[]][]) => list.flatMap(([a, bs]) => bs.map((b) => [a, b] as const))
@@ -131,6 +132,13 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
 describe('theme names', () => {
   it('are the same in light and dark', () => {
     expect([...variables('.dark').keys()].sort()).toEqual([...variables(':root').keys()].sort())
+  })
+
+  it('have the same light paper in both', () => {
+    for (const name of ['paper', 'paper-foreground']) {
+      expect(variables('.dark').get(name)).toBe(variables(':root').get(name))
+    }
+    expect(luminance(variables(':root').get('paper')!)).toBeGreaterThan(0.95)
   })
 
   it('has exactly the three corners of the brief', () => {

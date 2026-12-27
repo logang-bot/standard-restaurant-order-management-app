@@ -157,7 +157,7 @@ A missing last number can't be seen: nothing says that it existed. In normal use
 
 - **On a finished card** it goes at the right of the line with the reason or the time, so the card isn't much taller.
 - **While an order is being edited** its **⋯** stays disabled, as `order-queue` says. The ticket would show the order as it was before the edit.
-- **The focus** goes back to that **⋯** with `moreButtonOf`, as after *Anular pedido*.
+- **The focus** goes back to that **⋯** with `moreButtonOf`, as after *Anular pedido*. A cancelled order now keeps its **⋯**, down in *Terminados*, so the focus goes there without scrolling the queue to it.
 - **The cancel dialog** gains the sentence it was waiting for: *El ticket queda como anulado.*
 
 ### 13. *Talonarios*
@@ -184,8 +184,8 @@ Limits for new code: 250 lines per file, 10 per function body and 3 parameters. 
 
 | | New | Changed |
 |---|---|---|
-| Backend | `src/tickets/`: `mod.rs`, `layout.rs`, `labels.rs`, `format.rs`, `pdf.rs`, `file.rs`, `settings.rs`, `control.rs`; `src/api/tickets.rs`, `tests/tickets.rs`, `tests/tickets_http.rs` | `src/lib.rs`, `src/orders.rs`, `src/settings.rs`, `src/api/mod.rs`, `src/api/error.rs`, `src/api/restaurant.rs`, `Cargo.toml`, `tests/orders.rs`, `tests/restaurant_http.rs` |
-| Frontend | `lib/tickets.ts`, `lib/calendar.ts` and their tests; `components/tickets/`: `TicketDialog`, `TicketPaper`, `TicketsScreen`, `DayPicker` and their tests; `components/orders/MoreMenu.tsx`, `components/settings/TicketSettings.tsx`, `test/fakeTickets.ts` | `lib/backend.ts`, `lib/restaurant.ts`, `components/orders/`: `OrderActions`, `OrderCard`, `TodaysOrders`, `OrderView`; `components/manage/ManageArea.tsx`, `components/settings/SettingsScreen.tsx`, `components/backups/FolderField.tsx`, `strings/es.ts`, `index.css`, `theme.test.ts`, `test/fakeBackend.ts` |
+| Backend | `src/tickets/`: `mod.rs`, `layout.rs`, `wrap.rs`, `paper.rs`, `labels.rs`, `format.rs`, `pdf.rs`, `file.rs`, `settings.rs`, `control.rs`; `src/api/tickets.rs`, `tests/tickets.rs`, `tests/ticket_layout.rs`, `tests/tickets_http.rs` | `src/lib.rs`, `src/orders.rs`, `src/settings.rs`, `src/api/mod.rs`, `src/api/error.rs`, `src/api/restaurant.rs`, `Cargo.toml`, `tests/orders.rs`, `tests/restaurant_http.rs` |
+| Frontend | `lib/tickets.ts`, `lib/calendar.ts` and their tests; `components/tickets/`: `TicketDialog`, `TicketPaper`, `useSavePdf`, `TicketsScreen`, `DayPicker` and their tests; `components/orders/`: `MoreMenu.tsx`, and `StatusBadge.tsx`, taken out of `OrderCard`; `components/settings/TicketSettings.tsx` and its test, `test/fakeTickets.ts` | `lib/backend.ts`, `lib/restaurant.ts`, `components/orders/`: `OrderActions`, `OrderCard`, `CancelDialog`, `TodaysOrders`, `OrderView`; `components/ui/form.tsx`, `components/manage/ManageArea.tsx`, `components/settings/SettingsScreen.tsx`, `components/backups/FolderField.tsx`, `strings/es.ts`, `index.css`, `theme.test.ts`, `test/fakeBackend.ts` |
 | Desktop | | `capabilities/default.json` |
 
 `orders.rs`, `settings.rs`, `SettingsScreen.tsx`, `OrderView.tsx` and `fakeBackend.ts` are already over the limit. They only get what can't go elsewhere: `of_day`, `record_pdf` and the condition of §8, access to `get` and `set`, one line for the new section, the state of the dialog, and the new routes. Splitting them isn't part of this change.

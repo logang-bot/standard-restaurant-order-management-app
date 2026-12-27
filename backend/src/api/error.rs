@@ -16,6 +16,7 @@ use crate::db::DbError;
 use crate::employees::EmployeeError;
 use crate::menu::MenuError;
 use crate::orders::OrderError;
+use crate::tickets::file::FileError;
 
 /// Every error code the API can return. Later changes add codes; existing
 /// codes never change meaning.
@@ -58,6 +59,7 @@ pub const ERROR_CODES: &[&str] = &[
     "order_status_changed",
     "order_undo_expired",
     "order_not_found",
+    "ticket_pdf_failed",
 ];
 
 #[derive(Debug)]
@@ -71,7 +73,7 @@ pub enum ApiError {
     /// A backup or restore failure. Its detail goes to the log.
     Backup(BackupError),
     /// A request that breaks one of the rules for the menu, the employees,
-    /// access or the orders.
+    /// access or the orders, or a file that can't be written.
     Rule {
         status: StatusCode,
         code: &'static str,
@@ -249,6 +251,17 @@ impl From<OrderError> for ApiError {
             OrderError::ItemNotFound => (StatusCode::NOT_FOUND, "menu_entry_not_found"),
         };
         Self::Rule { status, code, message, data }
+    }
+}
+
+impl From<FileError> for ApiError {
+    fn from(err: FileError) -> Self {
+        let message = err.to_string();
+        if matches!(err, FileError::InvalidPath) {
+            return Self::BadRequest(message);
+        }
+        tracing::warn!(error = %err, "ticket not saved as a PDF");
+        Self::Rule { status: StatusCode::CONFLICT, code: "ticket_pdf_failed", message, data: None }
     }
 }
 

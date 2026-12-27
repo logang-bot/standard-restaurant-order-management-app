@@ -97,7 +97,8 @@ export function FormDialog({
   form: React.RefObject<HTMLFormElement | null>
   saving: boolean
   error?: string
-  /** What gets the focus when it has closed. */
+  /** What gets the focus when it has closed. It isn't scrolled into view: what
+   *  was saved can have taken it far away. */
   returnFocus?: () => HTMLElement | null
   onSubmit: () => void
   onClose: () => void
@@ -116,7 +117,7 @@ export function FormDialog({
         onCloseAutoFocus={(event) => {
           if (!returnFocus) return
           event.preventDefault()
-          returnFocus()?.focus()
+          returnFocus()?.focus({ preventScroll: true })
         }}
       >
         <DialogTitle className="px-6 pt-6 pb-2">{title}</DialogTitle>
@@ -234,7 +235,8 @@ export function SwitchField({
   )
 }
 
-/** One choice of several, all in view. */
+/** One choice of several, all in view. `relative` holds each hidden input, as in
+ *  `SwitchField`. */
 export function RadioPills<T extends string | number>({
   legend,
   options,
@@ -263,7 +265,7 @@ export function RadioPills<T extends string | number>({
             key={option.value}
             className={cn(
               PILL,
-              'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+              'relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
               option.value === value && PILL_ON,
             )}
           >

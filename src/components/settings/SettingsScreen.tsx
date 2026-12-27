@@ -13,6 +13,7 @@ import { es } from '@/strings/es'
 import { ConfirmDialog } from './ConfirmDialog'
 import { MinutesField, validMinutes } from './MinutesField'
 import { PinFreeMode } from './PinFreeMode'
+import { TicketSettings } from './TicketSettings'
 
 const DEFAULT_MINUTES = 10
 
@@ -22,14 +23,14 @@ interface Draft {
   minutes: string
 }
 
-/** *Ajustes*: the restaurant's name, the duplicate warning, the order of the
+/** *Ajustes*: the restaurant's name, the ticket, the duplicate warning, the order of the
  *  queue, PIN login, the idle lock, the PIN-free mode and the recovery code. */
 export function SettingsScreen() {
   const { data } = useAccess()
   return (
     <div className="max-w-3xl space-y-12">
       <ScreenHeading title={es.settings.title} />
-      <RestaurantName />
+      <AboutRestaurant />
       <DuplicateWindow />
       <OrderOfQueue />
       {data && <PinSettings data={data} />}
@@ -39,14 +40,26 @@ export function SettingsScreen() {
   )
 }
 
-function RestaurantName() {
-  const { restaurant, failed, retry, saveName } = useRestaurant()
+/** Its name and its ticket: both go on the ticket. */
+function AboutRestaurant() {
+  const { restaurant, failed, retry, saveName, saveTicket } = useRestaurant()
+  if (failed) return <LoadFailed text={es.restaurant.loadFailed} onRetry={retry} />
+  if (!restaurant) return null
+  return (
+    <>
+      <RestaurantName saved={restaurant.name} onSave={saveName} />
+      <TicketSettings saved={restaurant.ticket} onSave={saveTicket} />
+    </>
+  )
+}
+
+function RestaurantName({ saved, onSave }: { saved: string | null; onSave: (name: string) => Promise<void> }) {
   const { showDone } = useToast()
   const { form, errors, saving, refuse, clearError, save } = useForm<'name'>()
   /** What was typed and not saved yet. */
   const [draft, setDraft] = useState<string>()
   const text = es.restaurant
-  const name = draft ?? restaurant?.name ?? ''
+  const name = draft ?? saved ?? ''
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -54,7 +67,7 @@ function RestaurantName() {
     if (!trimmed) return refuse({ name: text.nameMissing })
     void save(
       async () => {
-        await saveName(trimmed)
+        await onSave(trimmed)
         setDraft(undefined)
         showDone(text.saved)
       },
@@ -62,8 +75,6 @@ function RestaurantName() {
     )
   }
 
-  if (failed) return <LoadFailed text={text.loadFailed} onRetry={retry} />
-  if (!restaurant) return null
   return (
     <form
       ref={form}

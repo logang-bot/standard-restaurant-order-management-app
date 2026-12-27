@@ -7,18 +7,37 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::AppState;
 use super::error::{ApiError, ApiJson};
+use super::{AppState, present};
 use crate::backup::copy::holds_no_restaurant_data;
 use crate::settings::{self, RestaurantName};
+use crate::tickets::settings::{self as ticket_settings, TicketSettings};
 
 /// Published after every saved change. Without details: windows load them.
 pub const RESTAURANT_CHANGED: &str = "restaurant.changed";
 
+/// Each section of *Ajustes* sends its own.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Changes {
-    name: RestaurantName,
+    #[serde(default, deserialize_with = "present")]
+    name: Option<RestaurantName>,
+    #[serde(default, deserialize_with = "present")]
+    ticket: Option<TicketSettings>,
+}
+
+impl Changes {
+    fn save(&self, conn: &mut Connection) -> rusqlite::Result<Restaurant> {
+        let tx = conn.transaction()?;
+        if let Some(name) = &self.name {
+            settings::set_restaurant_name(&tx, name)?;
+        }
+        if let Some(ticket) = &self.ticket {
+            ticket_settings::save(&tx, ticket)?;
+        }
+        tx.commit()?;
+        load(conn)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -27,12 +46,14 @@ pub struct Restaurant {
     name: Option<String>,
     /// The same rule that marks a backup as empty, so both always agree.
     has_data: bool,
+    ticket: TicketSettings,
 }
 
 fn load(conn: &Connection) -> rusqlite::Result<Restaurant> {
     Ok(Restaurant {
         name: settings::restaurant_name(conn)?,
         has_data: !holds_no_restaurant_data(conn)?,
+        ticket: ticket_settings::load(conn)?,
     })
 }
 
@@ -46,13 +67,10 @@ pub async fn save(
     State(state): State<AppState>,
     ApiJson(changes): ApiJson<Changes>,
 ) -> Result<Json<Restaurant>, ApiError> {
-    let saved = state
-        .db
-        .call(move |conn| {
-            settings::set_restaurant_name(conn, &changes.name)?;
-            load(conn)
-        })
-        .await?;
+    if changes.name.is_none() && changes.ticket.is_none() {
+        return Err(ApiError::BadRequest("name or ticket is required".into()));
+    }
+    let saved = state.db.call(move |conn| changes.save(conn)).await?;
     state.events.publish(RESTAURANT_CHANGED, json!({}));
     Ok(Json(saved))
 }

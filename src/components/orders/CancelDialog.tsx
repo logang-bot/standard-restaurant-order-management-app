@@ -5,7 +5,7 @@ import { isCode } from '@/lib/access'
 import { orderLabel, type Order } from '@/lib/orders'
 import { searchKey } from '@/lib/text'
 import { es } from '@/strings/es'
-import { moreButtonOf } from './OrderActions'
+import { moreButtonOf } from './MoreMenu'
 import { OrderCard } from './OrderCard'
 import { Suggestions } from './Suggestions'
 
@@ -65,7 +65,6 @@ export function CancelDialog({
       form={form}
       saving={saving}
       error={errors.form}
-      // The card has no such button any more once the order is cancelled.
       returnFocus={() => moreButtonOf(order)}
       onSubmit={submit}
       onClose={onClose}

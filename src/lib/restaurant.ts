@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 
+/** What a manager sets about the tickets (see backend/src/tickets/settings.rs). */
+export interface TicketOptions {
+  /** Below the restaurant's name. Empty for none, like the footer. */
+  header: string
+  footer: string
+  paperMm: number
+}
+
 /** Shape of `/api/restaurant` (see backend/src/api/restaurant.rs). */
 export interface Restaurant {
   /** `null` until one is saved. */
   name: string | null
   /** Whether anything but settings has been entered. */
   hasData: boolean
+  ticket: TicketOptions
 }
 
-const RESTAURANT_CHANGED = 'restaurant.changed'
+export const RESTAURANT_CHANGED = 'restaurant.changed'
 
 /** Loads what the restaurant says about itself and keeps it current. */
 export function useRestaurant() {
@@ -46,9 +55,9 @@ export function useRestaurant() {
     [client, load],
   )
 
-  async function saveName(name: string) {
+  async function saveOnly(changes: Partial<Pick<Restaurant, 'name' | 'ticket'>>) {
     const request = ++sent.current
-    show(request, await api.send<Restaurant>('PUT', '/api/restaurant', { name }))
+    show(request, await api.send<Restaurant>('PUT', '/api/restaurant', changes))
   }
 
   return {
@@ -60,6 +69,7 @@ export function useRestaurant() {
       setFailed(false)
       load()
     },
-    saveName,
+    saveName: (name: string) => saveOnly({ name }),
+    saveTicket: (ticket: TicketOptions) => saveOnly({ ticket }),
   }
 }

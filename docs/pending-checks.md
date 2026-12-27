@@ -245,6 +245,45 @@ On a touch screen, with any system:
 - [ ] Scroll the list with a finger that starts on a next-step button: the order doesn't move.
 - [ ] In *Anular pedido*, the on-screen keyboard doesn't cover the suggestions or the buttons.
 
+## 13. Tickets and *Talonarios* on Windows, a phone and a USB stick
+
+*`talonarios`. It passed on Linux on 2026-12-27: the packaged app on a display of its own, with the system's save dialog and `pdftotext`, and the layout at 1366×768 and 800×600 in light and dark. Windows uses another web engine, another save dialog and another monospace font.*
+
+In the installed app on Windows, with a few orders, one of them cancelled and one undone:
+
+- [ ] **⋯** → *Ver ticket* on an order in progress, a finished one and one found in a search: the paper is in Consolas, the amounts are aligned at the right, and the rules are as wide as the text.
+- [ ] *Generar PDF* opens Windows' own dialog with a name like *talonario-2026-12-27-N4.pdf*. Save it: the dialog of the ticket says *PDF guardado: …* and the file is there.
+- [ ] Save it again with the same name: Windows asks whether to replace it. Type only *carla*: it is saved as *carla.pdf*.
+- [ ] Open the PDF in a program that locks it, such as Adobe Reader, and save it again with the same name: *No se pudo guardar el PDF…*. The file is as it was, and no `.partial` is left in the folder.
+- [ ] Double-click *Generar PDF*: one save dialog. Cancel it: nothing is said, and the ticket is still open.
+- [ ] *Administrar* → *Talonarios* → the button with the date: the calendar is in Spanish and starts on Monday, also with Windows in English. Go around it with the arrows, PageUp and PageDown, pick a day with Enter, and leave it with Esc.
+- [ ] At 125% scale on a 1366×768 screen: *Generar PDF* and *Cerrar* are in view with an order of 20 dishes, and neither *Talonarios* nor *Ajustes* scrolls sideways.
+- [ ] *Ajustes* → *Ticket*: change the texts and choose *58 mm*, with a ticket open in another client if there is one. *Guardar*, and open a ticket: it has them.
+
+The PDF files, with one of 80 mm and one of 58 mm made by the app:
+
+- [ ] In Edge on Windows: the letters are all of the same width, with accents, *N°* and *€*, and the amounts are aligned. The file has no font of its own and counts on the reader's Courier.
+- [ ] On an Android phone and on an iPhone, for example sent by WhatsApp: the same.
+- [ ] The text can be selected and copied.
+
+With a USB stick, on any system:
+
+- [ ] Choose a folder on the stick in the save dialog, and take the stick out before pressing *Save*: *No se pudo guardar el PDF…*. Put it back: *Generar PDF* works again.
+
+With a screen reader (Narrator, or Orca on Linux):
+
+- [ ] In a ticket it reads the lines and skips the rules, and it says *PDF guardado: …* or the error by itself.
+- [ ] In the calendar it says the whole day, such as *sábado 5 de diciembre*, and which one is chosen.
+
+Only covered by automated tests so far. In a fresh build, on Linux or Windows:
+
+- [ ] After the run by hand on Linux, the code of the ticket, of the loading and of *Generar PDF* was split into smaller parts, without changing what it does. Open a ticket with a header and a footer, save it, and save it again with the same name: all as before.
+- [ ] With enough orders for a scrollbar, cancel the first one: the queue stays where it is, and doesn't jump down to *Terminados*. Tab then goes on from that order's **⋯**.
+- [ ] With a ticket open, cancel that order from a second client, and then change the restaurant's name: the open ticket shows both, without closing it.
+- [ ] Leave *Talonarios* open on today past 04:00: within two minutes it shows the new day, without orders. With another day chosen, it stays on that one.
+- [ ] Open *Administrar* from *¿Quién está atendiendo?* without choosing anyone, and click *Generar PDF* in a ticket: it says to choose who is working first, and no save dialog opens.
+- [ ] With data that has no restaurant name (a copy from before `first-time-setup`), the ticket starts with the header text, and its dialog says that the name is missing.
+
 ## Decisions to make
 
 Not checks, but found while testing backups:
@@ -301,13 +340,23 @@ Found while doing `order-queue` (2026-12-27):
   - **Dates:** the bar says *Editando el pedido #12* without the date when it is of another day.
   - **Motion, from before:** toasts take 200 ms and dialogs grow from their centre in 200 ms. `DESIGN.md` says 250 ms, and 360 and 240 ms from the button that opened them.
 
+Found while doing `talonarios` (2026-12-27):
+
+- [ ] **A name typed without `.pdf` that is already taken** is refused with the general text, which talks about the folder and another program and doesn't say that the name exists. It only happens on Linux, where the system's dialog doesn't add the ending. A text of its own would need another error code.
+- [ ] **The dialog of *Usar sin PIN* doesn't mention the ticket.** It says that anyone can change the menu, the prices and the restaurant's name. They can also change the ticket's texts and paper width.
+- [ ] **With the keyboard, *Hoy* and *Día siguiente* go grey under the focus** when they reach today, so the next Tab may start from somewhere else. Read in the code, not tried. The same happens with *Mes siguiente* in the calendar.
+- [ ] **In an 800 px wide window, *Talonarios* leaves about 100 px for the customer,** so a long name or reason takes many lines. Nothing is cut and nothing scrolls sideways. From 1024 px on there is room.
+- [ ] **A PDF that is written but can't be recorded,** for example with the database locked by another program: the window says that something went wrong although the file is there. Accepted in the design, because the other order would record files that don't exist. Trying again replaces it.
+- [ ] **Files over the 250-line limit.** New: `ticketsScreen.test.tsx`, with 255. Eleven that this change touched were already over it, the longest being `backend/tests/orders.rs` (about 1,460), `queue.test.tsx` (885), `backend/src/orders.rs` (749) and `es.ts` (690). Decide whether to split any.
+- [ ] Optional: run `/code-review` and `/design-audit` on it. Neither has been done: only the automatic lint has reviewed its look.
+
 ## For later changes
 
 Left open on purpose. Each one belongs in the proposal of the change it names.
 
 - [x] **`order-registration`**: the current user on each order, sold out without a PIN, the half-made order kept when the app locks, and the reduced-motion check on Linux. Done on 2026-12-27.
 - [x] **`order-queue`**: *Deshacer pedido* goes away, and an edit can only be discarded, when an order stops being *Nuevo*. Done on 2026-12-27, in the packaged app and a second client: also that the edit can be saved again once the move is undone.
-- [ ] **`talonarios`**: print the restaurant's name on the ticket. Data from before `first-time-setup` can have none.
-- [ ] **The rest of *Ajustes***: business day start (from the next business day) and ticket texts, each with the change that needs it. The queue order came with `order-queue`.
+- [x] **`talonarios`**: print the restaurant's name on the ticket. Data from before `first-time-setup` can have none. Done on 2026-12-27: without a name the ticket starts with the header text, and its dialog says that the name is missing.
+- [ ] **The rest of *Ajustes***: business day start (from the next business day), with the change that needs it.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).

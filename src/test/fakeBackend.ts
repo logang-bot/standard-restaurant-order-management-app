@@ -3,7 +3,9 @@ import type { AccessData, Employee } from '@/lib/access'
 import type { BackupInfo, BackupStatus } from '@/lib/backups'
 import type { Category, Menu, MenuItem } from '@/lib/menu'
 import type { Order, OrderLine, OrderList, OrderStatus, Service } from '@/lib/orders'
+import type { TicketOptions } from '@/lib/restaurant'
 import { searchKey } from '@/lib/text'
+import { fakeTicket, fakeTicketDay } from './fakeTickets'
 
 /** Dates without a year in the UI, whenever the tests run. */
 const THIS_YEAR = new Date().getFullYear()
@@ -185,7 +187,7 @@ interface Call {
   method: string
   path: string
   body: unknown
-  /** What is searched. */
+  /** What is searched, or the day that is asked for. */
   text?: string
 }
 
@@ -231,6 +233,7 @@ export class FakeBackend {
   /** The order that each key saved. */
   private readonly keys = new Map<string, number>()
   restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
+  ticketOptions: TicketOptions = { header: '', footer: '', paperMm: 80 }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
   readonly headers: Headers[] = []
@@ -246,11 +249,17 @@ export class FakeBackend {
     this.answer('GET', '/api/backups', () => json(200, this.status))
     this.answer('GET', '/api/menu', () => json(200, this.menu))
     this.answer('GET', '/api/orders', () => json(200, this.orders))
-    this.answer('GET', '/api/restaurant', () => json(200, this.restaurant))
+    const restaurant = () => json(200, { ...this.restaurant, ticket: this.ticketOptions })
+    this.answer('GET', '/api/restaurant', restaurant)
     this.answer('PUT', '/api/restaurant', (body) => {
-      this.restaurant = { ...this.restaurant, ...(body as { name: string }) }
-      return json(200, this.restaurant)
+      const { ticket = this.ticketOptions, ...changes } = body as { name?: string; ticket?: TicketOptions }
+      this.ticketOptions = ticket
+      this.restaurant = { ...this.restaurant, ...changes }
+      return restaurant()
     })
+    this.answer('GET', '/api/tickets', (_body, _headers, day) =>
+      json(200, fakeTicketDay(this.everyOrder, this.orders.businessDay, day)),
+    )
     this.answer('GET', '/api/access', () => json(200, this.access))
     this.answer('POST', '/api/session', (body) => this.signIn(body as SignIn))
     this.answer('DELETE', '/api/session', () => new Response(null, { status: 204 }))
@@ -281,7 +290,7 @@ export class FakeBackend {
       const method = init.method ?? 'GET'
       const { pathname: path, searchParams } = new URL(url)
       const body = init.body ? (JSON.parse(String(init.body)) as unknown) : undefined
-      const text = searchParams.get('text') ?? undefined
+      const text = searchParams.get('text') ?? searchParams.get('day') ?? undefined
       this.calls.push({ method, path, body, text })
       const headers = (init.headers ?? {}) as Headers
       this.headers.push(headers)
@@ -319,6 +328,13 @@ export class FakeBackend {
           const order = this.everyOrder.find((order) => order.id === id)
           return order ? json(200, order) : refusal(404, 'order_not_found')
         }
+      case 'GET /api/orders/id/ticket':
+        return () => {
+          const order = this.everyOrder.find((order) => order.id === id)
+          return order ? json(200, fakeTicket(order, this.restaurant.name, this.ticketOptions)) : refusal(404, 'order_not_found')
+        }
+      case 'POST /api/orders/id/ticket/pdf':
+        return (body) => json(201, { file: (body as { path: string }).path.split(/[/\\]/).at(-1) })
       case 'PUT /api/orders/id':
         return (body) => this.edit(id, body as OrderEdit)
       case 'POST /api/orders/id/undo':

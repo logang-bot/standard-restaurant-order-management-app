@@ -661,17 +661,38 @@ async function openMenu(number: number) {
 }
 
 describe('the menu of a card', () => {
-  it('is only on orders in progress', async () => {
-    await openWith(...five(), withStatus(8, 'delivered'), withStatus(9, 'cancelled', { cancelReason: 'x' }))
-    expect([3, 4, 5, 6, 7, 8, 9].map((number) => moreButton(number) !== null)).toEqual([
-      true, true, true, true, true, false, false,
-    ])
+  it.each([
+    ['ready', {}, ['Ver ticket', 'Anular pedido']],
+    ['preparing', {}, ['Ver ticket', 'Anular pedido']],
+    ['new', {}, ['Ver ticket', 'Anular pedido']],
+    ['delivered', {}, ['Ver ticket']],
+    ['cancelled', { cancelReason: 'El cliente se fue' }, ['Ver ticket']],
+    ['cancelled', { undone: true }, ['Ver ticket']],
+  ] satisfies [OrderStatus, Partial<Order>, string[]][])('has on an order that is %s %o: %j', async (status, changes, entries) => {
+    await openWith(withStatus(6, status, changes), withStatus(7, 'new'))
+    await openMenu(6)
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(entries)
+  })
+
+  it('opens the ticket of its order, also of a finished one', async () => {
+    await openWith(withStatus(6, 'new'), withStatus(8, 'delivered'))
+    for (const number of [6, 8]) {
+      await openMenu(number)
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Ver ticket' }))
+      await later()
+      expect(front()).toHaveTextContent(`Ticket del pedido #${number}`)
+      expect(front()).toHaveTextContent(`Cliente: Cliente ${number}`)
+      click('Cerrar')
+      await later()
+      expect(moreButton(number)).toHaveFocus()
+    }
+    expect(sent()).toEqual([])
   })
 
   it('opens with a click, and closes with another one outside', async () => {
     await openWith(...five())
     await openMenu(6)
-    expect(menu()).toHaveTextContent(/^Anular pedido$/)
+    expect(menu()).toHaveTextContent(/^Ver ticketAnular pedido$/)
     fireEvent.pointerDown(document.body)
     await later()
     expect(menu()).not.toBeInTheDocument()
@@ -682,7 +703,7 @@ describe('the menu of a card', () => {
     await openWith(...five())
     await userEvent.setup().dblClick(moreButton(6)!)
     await later()
-    expect(menu()).toHaveTextContent(/^Anular pedido$/)
+    expect(menu()).toHaveTextContent(/^Ver ticketAnular pedido$/)
     expect(sent()).toEqual([])
   })
 
@@ -726,6 +747,12 @@ describe('the menu of a card', () => {
     expect(menu()).not.toBeInTheDocument()
     expect(moreButton(6)).toHaveFocus()
     await keyboard('{ArrowDown}{Enter}')
+    await later()
+    expect(front()).toHaveTextContent('Ticket del pedido #6')
+    await keyboard('{Escape}')
+    await later()
+    expect(moreButton(6)).toHaveFocus()
+    await keyboard('{Enter}{ArrowDown}{Enter}')
     await later()
     expect(front()).toHaveTextContent('Anular el pedido #6')
   })
@@ -774,7 +801,9 @@ describe('cancelling an order', () => {
     await openWith(...five())
     await openCancel(7)
     expect(inFront().getByRole('heading', { name: 'Anular el pedido #7' })).toBeInTheDocument()
-    expect(front()).toHaveTextContent('Un pedido anulado no se puede recuperar. Su número no se vuelve a usar.')
+    expect(front()).toHaveTextContent(
+      'Un pedido anulado no se puede recuperar. Su número no se vuelve a usar. El ticket queda como anulado.',
+    )
     expect(inFront().getByRole('article')).toHaveTextContent('Cliente 7')
     expect(inFront().getByRole('article').querySelector('button')).toBeNull()
     expect(reason()).toHaveFocus()
@@ -789,8 +818,22 @@ describe('cancelling an order', () => {
     expect(said()).toEqual(['Pedido #7 anulado'])
     expect(column().slice(-2)).toEqual(['Terminados', '#7'])
     expect(card(7)).toHaveTextContent('AnuladoMotivo: El cliente se fue')
-    // Its card has nothing to focus any more, so typing searches the dishes.
-    expect(document.body).toHaveFocus()
+    await later()
+    expect(moreButton(7)).toHaveFocus()
+    await keyboard('sil')
+    expect(search()).toHaveValue('sil')
+  })
+
+  it('does not scroll the queue down to where the order went', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    await openWith(...five())
+    await openCancel(7)
+    click('Pedido repetido')
+    focus.mockClear()
+    await confirm()
+    await later()
+    const button = focus.mock.instances.indexOf(moreButton(7)!)
+    expect(focus.mock.calls[button]).toEqual([{ preventScroll: true }])
   })
 
   it('offers four reasons, and each one takes the place of the other', async () => {

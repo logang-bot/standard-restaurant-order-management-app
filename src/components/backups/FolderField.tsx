@@ -2,10 +2,8 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { isDesktopApp } from '@/lib/backend'
 import { es } from '@/strings/es'
-
-/** The native folder picker only exists in the desktop app. */
-const isDesktopApp = () => '__TAURI_INTERNALS__' in window
 
 /** The backup folder: chosen in the desktop app, typed in a browser. */
 export function FolderField({

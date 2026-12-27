@@ -7,7 +7,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use backend::db::{self, Db, MIGRATIONS};
 use backend::employees::{self, EmployeeChanges, EmployeeError};
 use backend::menu::{self, ItemChanges, NewCategory, NewItem};
-use backend::orders::{self, Match, NewLine, NewOrder, Order, OrderEdit, OrderError, Saved, Service, Status};
+use backend::orders::{
+    self, Match, NewLine, NewOrder, Order, OrderEdit, OrderError, PdfSaved, Saved, Service, Status,
+};
 use common::SetTime;
 use rusqlite::Connection;
 use rusqlite::types::Value;
@@ -204,6 +206,12 @@ impl Fixture {
     /// Cancels as *Luis*.
     fn cancel(&mut self, id: i64, reason: &str) -> Result<Saved> {
         self.unless_refused(|conn, time| orders::cancel(conn, &time.clock(), LUIS, id, reason))
+    }
+
+    /// Records a PDF of its ticket, as *Luis*.
+    fn save_pdf(&mut self, id: i64) -> Result<()> {
+        let saved = PdfSaved { order: id, employee: LUIS };
+        self.unless_refused(|conn, time| orders::record_pdf(conn, &time.clock(), saved))
     }
 
     /// Takes a new order to a status, step by step.
@@ -1508,4 +1516,110 @@ fn a_search_without_text_is_refused() {
         let result = orders::search(&f.conn, f.time.clock().moment(), text);
         refused!(result, OrderError::Invalid(_), format!("{text:?}"));
     }
+}
+
+// --- talonarios: a PDF in the history, and the orders of a day ---
+
+#[test]
+fn each_pdf_is_recorded_with_the_status_the_order_has() {
+    let mut fixture = Fixture::new();
+    for status in [Status::New, Status::Ready, Status::Delivered, Status::Cancelled] {
+        let id = fixture.registered().id;
+        fixture.bring_to(id, status);
+        fixture.save_pdf(id).unwrap();
+        fixture.save_pdf(id).unwrap();
+        let saved = ("pdf_saved".to_owned(), LUIS, Some(status), status);
+        assert!(fixture.events(id).ends_with(&[saved.clone(), saved]));
+    }
+}
+
+#[test]
+fn an_order_stays_as_it_was_after_a_pdf() {
+    let mut fixture = Fixture::new();
+    for status in [Status::New, Status::Ready, Status::Delivered, Status::Cancelled] {
+        fixture.time.set("2026-12-26T12:00:00");
+        let id = fixture.registered().id;
+        let order = fixture.bring_to(id, status);
+        fixture.time.set("2026-12-26T12:08:00");
+        fixture.save_pdf(id).unwrap();
+        assert_eq!(fixture.saved(id), order, "also when it was finished");
+    }
+}
+
+#[test]
+fn each_pdf_has_its_time() {
+    let mut fixture = Fixture::new();
+    let id = fixture.registered().id;
+    fixture.time.set("2026-12-26T12:08:00");
+    fixture.save_pdf(id).unwrap();
+    fixture.time.set("2026-12-26T12:09:00");
+    fixture.save_pdf(id).unwrap();
+    let times = "SELECT count(DISTINCT at) FROM order_events WHERE kind = 'pdf_saved'";
+    assert_eq!(fixture.conn.query_row(times, [], |row| row.get::<_, i64>(0)).unwrap(), 2);
+}
+
+#[test]
+fn a_pdf_of_an_unknown_order_is_not_recorded() {
+    assert!(matches!(Fixture::new().save_pdf(999), Err(OrderError::NotFound)));
+}
+
+#[test]
+fn a_move_can_be_undone_after_a_pdf_within_its_30_seconds() {
+    let mut fixture = Fixture::new();
+    let id = fixture.registered().id;
+    fixture.move_to(id, Status::Preparing).unwrap();
+    fixture.time.set("2026-12-26T12:00:20");
+    fixture.save_pdf(id).unwrap();
+    fixture.time.set("2026-12-26T12:00:31");
+    assert!(matches!(fixture.undo_move(id, Status::Preparing), Err(OrderError::UndoExpired)), "from the move, not the PDF");
+    fixture.time.set("2026-12-26T12:00:30");
+    assert_eq!(fixture.undo_move(id, Status::Preparing).unwrap().order.status, Status::New);
+    assert_eq!(fixture.kinds(id), ["registered", "moved", "pdf_saved", "move_undone"]);
+}
+
+#[test]
+fn the_same_undo_is_recognised_after_a_pdf() {
+    let mut fixture = Fixture::new();
+    let id = fixture.registered().id;
+    fixture.move_to(id, Status::Preparing).unwrap();
+    fixture.undo_move(id, Status::Preparing).unwrap();
+    fixture.save_pdf(id).unwrap();
+    assert!(!fixture.undo_move(id, Status::Preparing).unwrap().changed);
+    assert_eq!(fixture.kinds(id), ["registered", "moved", "move_undone", "pdf_saved"]);
+}
+
+#[test]
+fn a_registration_can_be_undone_after_a_pdf() {
+    let mut fixture = Fixture::new();
+    let id = fixture.registered().id;
+    fixture.save_pdf(id).unwrap();
+    assert!(fixture.undo(id).unwrap().order.undone);
+}
+
+/// The number of each order of a day, with its status and whether it was undone.
+fn of_day(fixture: &Fixture, day: &str) -> Vec<(i64, Status, bool)> {
+    let orders = orders::of_day(&fixture.conn, day.parse().unwrap()).unwrap();
+    orders.iter().map(|order| (order.number, order.status, order.undone)).collect()
+}
+
+#[test]
+fn the_orders_of_a_day_go_by_number_whatever_happened_to_them() {
+    let mut fixture = Fixture::new();
+    let ids = [fixture.registered().id, fixture.registered().id, fixture.registered().id];
+    fixture.bring_to(ids[0], Status::Cancelled);
+    fixture.undo(ids[1]).unwrap();
+    let expected = [(1, Status::Cancelled, false), (2, Status::Cancelled, true), (3, Status::New, false)];
+    assert_eq!(of_day(&fixture, "2026-12-26"), expected);
+}
+
+#[test]
+fn an_order_after_midnight_is_only_in_its_business_day() {
+    let mut fixture = Fixture::new();
+    fixture.time.set("2026-12-21T00:30:00");
+    fixture.registered();
+    fixture.time.set("2026-12-21T04:00:00");
+    fixture.registered();
+    let first = [(1, Status::New, false)];
+    assert_eq!((of_day(&fixture, "2026-12-20"), of_day(&fixture, "2026-12-21")), (first.to_vec(), first.to_vec()));
+    assert_eq!(of_day(&fixture, "2026-12-22"), []);
 }

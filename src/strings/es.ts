@@ -75,6 +75,8 @@ export const es = {
     order_status_changed: 'El pedido ya había cambiado.',
     order_undo_expired: 'Ya pasó el tiempo para deshacerlo.',
     order_not_found: 'Ese pedido ya no existe.',
+    ticket_pdf_failed:
+      'No se pudo guardar el PDF. Compruebe que la carpeta exista y que el archivo no esté abierto en otro programa.',
   } as Record<string, string>,
   genericError: 'Ocurrió un error. Intente de nuevo.',
 
@@ -145,7 +147,7 @@ export const es = {
   /** What the restaurant says about itself, in the setup and in Ajustes. */
   restaurant: {
     title: 'Restaurante',
-    loadFailed: 'No se pudo cargar el nombre del restaurante.',
+    loadFailed: 'No se pudieron cargar los datos del restaurante.',
     saved: 'Nombre guardado',
     name: 'Nombre del restaurante',
     namePlaceholder: 'Ej.: Pensión Doña Rosa',
@@ -325,7 +327,7 @@ export const es = {
       more: 'Más opciones',
       moreOf: (order: string) => `Más opciones del pedido ${order}`,
       title: (order: string) => `Anular el pedido ${order}`,
-      text: 'Un pedido anulado no se puede recuperar. Su número no se vuelve a usar.',
+      text: 'Un pedido anulado no se puede recuperar. Su número no se vuelve a usar. El ticket queda como anulado.',
       reason: 'Motivo',
       reasonPlaceholder: 'Elija uno o escríbalo',
       reasons: ['El cliente se fue', 'Pedido repetido', 'Error al registrar', 'Cambió de pedido'],
@@ -382,6 +384,58 @@ export const es = {
     },
   },
 
+  /** The ticket of an order. The words printed on it come from the backend
+   *  (backend/src/tickets/labels.rs). */
+  tickets: {
+    title: 'Talonarios',
+    todayIs: (day: string) => `Hoy, ${day}`,
+    issuedCount: (n: number) => (n === 1 ? '1 emitido' : `${n} emitidos`),
+    voidCount: (n: number) => (n === 1 ? '1 anulado' : `${n} anulados`),
+    dayFailed: 'No se pudieron cargar los talonarios de ese día.',
+    none: 'No hay pedidos en este día.',
+
+    today: 'Hoy',
+    dayBefore: 'Día anterior',
+    dayAfter: 'Día siguiente',
+    chooseDay: (day: string) => `Elegir el día: ${day}`,
+    calendar: 'Calendario',
+    monthBefore: 'Mes anterior',
+    monthAfter: 'Mes siguiente',
+
+    noGaps: 'Sin saltos en la numeración',
+    missing: (gaps: { from: number; to: number }[]): string => {
+      const parts = gaps.map(({ from, to }) => (from === to ? `${from}` : `del ${from} al ${to}`))
+      if (parts.length === 1) return gaps[0]!.from === gaps[0]!.to ? `Falta el número ${parts[0]}` : `Faltan los números ${parts[0]}`
+      return `Faltan los números ${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
+    },
+    missingHint: 'La aplicación no salta ningún número: los datos cambiaron o se dañaron fuera de ella.',
+
+    number: 'N°',
+    time: 'Hora',
+    status: 'Estado',
+    total: 'Total',
+    issued: 'Emitido',
+    voided: 'Anulado',
+
+    see: 'Ver ticket',
+    seeOf: (order: string) => `Ver ticket del pedido ${order}`,
+    // `order` is its number, with the date when it is of another day.
+    of: (order: string) => `Ticket del pedido ${order}`,
+    lines: 'Texto del ticket',
+    preview: (mm: number) => `Vista previa · papel de ${mm}\u00A0mm`,
+    loadFailed: 'No se pudo cargar el ticket.',
+    noName: 'Falta el nombre del restaurante. Escríbalo en Administrar → Ajustes.',
+
+    pdf: 'Generar PDF',
+    pdfFiles: 'PDF',
+    choosePlace: 'Guardar el ticket como PDF',
+    fileName: (businessDay: string, number: number) => `talonario-${businessDay}-N${number}.pdf`,
+    pdfSaved: (file: string) => `PDF guardado: ${file}`,
+    /** In Administrar, when nobody was chosen before opening it. */
+    nobody:
+      'Primero elija quién está atendiendo: cierre el ticket y pulse «Volver a pedidos».',
+  },
+
   employees: {
     title: 'Empleados',
     count: (n: number) => (n === 1 ? '1 empleado' : `${n} empleados`),
@@ -424,6 +478,22 @@ export const es = {
     minutesRange: 'Un número entero de 1 a 60.',
     idleMinutesInvalid: 'Escriba un número entero de 1 a 60.',
     saved: 'Ajustes guardados',
+
+    /** *Ajustes → Ticket*. */
+    ticket: {
+      title: 'Ticket',
+      text: 'Estos textos salen en todos los tickets, también en los de pedidos anteriores.',
+      header: 'Encabezado',
+      headerHint: '(debajo del nombre)',
+      headerPlaceholder: 'Ej.: Av. 6 de Agosto 1234\nTel. 2 241 5566',
+      footer: 'Pie',
+      footerHint: '(al final)',
+      footerPlaceholder: 'Ej.: Gracias por su visita',
+      limits: 'Hasta 5 líneas y 200 caracteres. Puede quedar vacío.',
+      tooLong: 'Escriba hasta 5 líneas y 200 caracteres.',
+      paper: 'Ancho del papel',
+      mm: (mm: number) => `${mm} mm`,
+    },
 
     duplicatesTitle: 'Pedidos repetidos',
     duplicatesText:
@@ -565,7 +635,7 @@ export const es = {
     description: 'Descripción',
     descriptionPlaceholder: 'Ej.: Masa horneada rellena de carne, papa y arveja.',
     shortName: 'Nombre corto',
-    shortNameHint: '(opcional, para la cocina y el ticket)',
+    shortNameHint: '(opcional, para la cocina)',
     popularToggle: 'Mostrar en Populares',
     availableToggle: 'Disponible hoy',
     created: (name: string) => `«${name}» agregado al menú`,
@@ -662,6 +732,15 @@ export const es = {
 
   dates: {
     months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+    monthNames: [
+      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre',
+      'diciembre',
+    ],
+    /** From Monday. */
+    weekdays: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
+    monthOf: (month: number, year: number): string => `${es.dates.monthNames[month]} ${year}`,
+    fullDay: (weekday: string, date: number, month: number): string =>
+      `${weekday} ${date} de ${es.dates.monthNames[month]}`,
     justNow: 'hace un momento',
     minutesAgo: (n: number) => `hace ${n} min`,
     hoursAgo: (n: number) => `hace ${n} h`,

@@ -109,8 +109,14 @@ text_enum!(
         Moved = "moved",
         MoveUndone = "move_undone",
         Cancelled = "cancelled",
+        PdfSaved = "pdf_saved",
     }
 );
+
+/// The events that something happened to the order with. Saving its ticket as a
+/// PDF is recorded, but changes neither when it was finished nor what can be
+/// undone.
+const HAPPENED: &str = "kind <> 'pdf_saved'";
 
 /// Why an order looks like another one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -227,6 +233,13 @@ pub struct Saved {
     pub order: Order,
     /// `false` when it already was like that.
     pub changed: bool,
+}
+
+/// Who saved the ticket of which order as a PDF.
+#[derive(Debug, Clone, Copy)]
+pub struct PdfSaved {
+    pub order: i64,
+    pub employee: i64,
 }
 
 /// What the user decides about an order, within the limits and without spaces
@@ -510,6 +523,15 @@ pub fn cancel(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, reas
     })
 }
 
+/// Adds a PDF of its ticket to the history of an order.
+pub fn record_pdf(conn: &mut Connection, clock: &Clock, saved: PdfSaved) -> Result<()> {
+    write(conn, clock, |tx, now| {
+        let order = find(tx, saved.order)?;
+        record(tx, order.id, EventKind::PdfSaved, Some(order.status), saved.employee, now)?;
+        Ok(())
+    })
+}
+
 fn set_status(conn: &Connection, order: i64, status: Status) -> rusqlite::Result<()> {
     conn.execute("UPDATE orders SET status = ?2 WHERE id = ?1", params![order, status])?;
     Ok(())
@@ -528,6 +550,11 @@ pub fn list(conn: &Connection, now: Moment) -> rusqlite::Result<OrderList> {
             [now.today.to_string(), duplicate_cutoff(conn, now)?],
         )?,
     })
+}
+
+/// Every order of a business day, by its number.
+pub fn of_day(conn: &Connection, day: NaiveDate) -> rusqlite::Result<Vec<Order>> {
+    select_by(conn, "o.business_day = ?1", "o.daily_number", [day.to_string()])
 }
 
 /// `lines` with a name and a price: the ones a dish `had` in the order, or
@@ -645,7 +672,10 @@ struct Event {
 /// The last thing that happened to an order. By ID, as in [`select`].
 fn last_event(conn: &Connection, order: i64) -> rusqlite::Result<Event> {
     conn.query_row(
-        "SELECT kind, from_status, to_status, at FROM order_events WHERE order_id = ?1 ORDER BY id DESC LIMIT 1",
+        &format!(
+            "SELECT kind, from_status, to_status, at FROM order_events
+             WHERE order_id = ?1 AND {HAPPENED} ORDER BY id DESC LIMIT 1"
+        ),
         [order],
         |row| Ok(Event { kind: row.get(0)?, from: row.get(1)?, to: row.get(2)?, at: parsed(row, 3)? }),
     )
@@ -676,7 +706,7 @@ fn select_by(
             "SELECT o.id, o.business_day, o.daily_number, o.customer_name, o.service, o.status, o.undone,
                     o.version, o.total_centavos, o.created_at, e.id, e.name, o.cancel_reason,
                     CASE WHEN o.status IN ('delivered', 'cancelled') THEN
-                        (SELECT at FROM order_events WHERE order_id = o.id ORDER BY id DESC LIMIT 1) END
+                        (SELECT at FROM order_events WHERE order_id = o.id AND {HAPPENED} ORDER BY id DESC LIMIT 1) END
              FROM orders o JOIN employees e ON e.id = o.created_by
              WHERE {condition} ORDER BY {order_by}"
         ))?

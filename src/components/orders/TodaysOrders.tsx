@@ -9,6 +9,7 @@ import { isFinished, queueOf } from '@/lib/queue'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 import { useDraft } from './DraftProvider'
+import { MoreMenu } from './MoreMenu'
 import { OrderActions } from './OrderActions'
 import { OrderCard } from './OrderCard'
 import type { Moves } from './useMoves'
@@ -39,6 +40,7 @@ export function TodaysOrders({
   moves,
   onQuery,
   onEdit,
+  onTicket,
   onCancel,
 }: {
   query: string
@@ -47,6 +49,7 @@ export function TodaysOrders({
   moves: Moves
   onQuery: (query: string) => void
   onEdit: (order: Order) => void
+  onTicket: (order: Order) => void
   onCancel: (order: Order) => void
 }) {
   const { list, failed, retry } = useOrders()
@@ -74,6 +77,19 @@ export function TodaysOrders({
   const queue = list && queueOf(list, now)
   const isNext = (order: Order) => !searching && order.id === queue?.next?.id
 
+  const labelOf = (order: Order) => orderLabel(order, list?.businessDay, now)
+  /** Its buttons are off while it is being edited: one tap would throw away what
+   *  was changed. */
+  const menuOf = (order: Order) => (
+    <MoreMenu
+      order={order}
+      label={labelOf(order)}
+      disabled={isEdited(order)}
+      onTicket={() => onTicket(order)}
+      onCancel={isFinished(order) ? undefined : () => onCancel(order)}
+    />
+  )
+
   const row = (order: Order, startsGroup = false) => (
     <li
       key={order.id}
@@ -94,16 +110,16 @@ export function TodaysOrders({
         highlighted={order.id === highlighted}
         onEdit={order.status === 'new' ? () => onEdit(order) : undefined}
         canEdit={!editing && (saving ? 'later' : true)}
+        menu={isFinished(order) && menuOf(order)}
       >
         <OrderActions
           order={order}
-          label={orderLabel(order, list?.businessDay, now)}
+          label={labelOf(order)}
           next={isNext(order)}
           busy={moves.isBusy(order)}
-          // One tap would throw away what was changed.
           disabled={isEdited(order)}
+          menu={menuOf(order)}
           onMove={() => moves.move(order)}
-          onCancel={() => onCancel(order)}
         />
       </OrderCard>
     </li>

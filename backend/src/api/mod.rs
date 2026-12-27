@@ -10,6 +10,7 @@ pub mod health;
 pub mod menu;
 pub mod orders;
 pub mod restaurant;
+pub mod tickets;
 
 use axum::Router;
 use axum::extract::Request;
@@ -93,6 +94,9 @@ fn open_routes() -> Router<AppState> {
         .route("/api/orders/{id}/status/undo", post(orders::undo_move))
         .route("/api/orders/{id}/cancel", post(orders::cancel))
         .route("/api/orders/search", get(orders::search))
+        .route("/api/orders/{id}/ticket", get(tickets::ticket))
+        .route("/api/orders/{id}/ticket/pdf", post(tickets::save_pdf))
+        .route("/api/tickets", get(tickets::day))
         .route("/api/restaurant", get(restaurant::data))
         .route("/api/backups", get(backups::status))
         // Checks by itself who may do it.

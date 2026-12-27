@@ -48,7 +48,7 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
   - 0.75 is used only for small caps labels (category name on a tile, the status badge, *Siguiente* and *Terminados* in the queue), the version number, and *Agotado* on a tile narrower than 11rem, where 0.875 doesn't fit next to the price.
   - Body and buttons use 1. The order screen's titles use 1.25; a page title in Administrar uses 1.5. Kitchen notes and error messages use 1, never smaller.
   - Tile names snap to 1.5, 1.25 or 1.125 by tile height, and the price sits one step below (1.125 or 1). Tiles are never shorter than 108px at 16px root (a two-line name, the price and the category label); with more items the grid scrolls instead of shrinking the text.
-  - Weights: 400 for text, 600 for labels and buttons, 700 for names, prices and headings. 800 only for the Register total, order numbers and the ANULADO stamp on the ticket.
+  - Weights: 400 for text, 600 for labels and buttons, 700 for names, prices and headings. 800 only for the Register total and order numbers.
   - Numbers are tabular wherever they line up (prices, totals, order numbers).
 - **Spacing scale** (rem): 0.125 / 0.25 / 0.5 / 0.75 / 1 / 1.5 / 2 / 2.5 / 3. The 2.5 step is the inset for text after a leading icon or the "Bs" prefix.
 - **Control height:** 2.5rem for buttons and fields, 3rem for large buttons, 3.25rem in the order bar, so the input, the order chips and Register line up. The other controls of the bar are 2.5rem high too: *Para comer aquí* / *Para llevar*, *Vaciar*, *Descartar*, and the −, + and note buttons, which are 2.25rem wide so that a line stays short.
@@ -86,7 +86,7 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
   - *Siguiente* is a small caps tag in solid teal on the card's top edge, and that card has a teal border.
   - There is 0.75rem between cards, 1.5 between status groups and 2 above *Terminados*. In a search there are no groups.
   - While an order is being edited, the buttons of its card have the muted background and text at full opacity, so they can still be read.
-  - Finished cards are smaller: no background, shadow or dishes, muted text, and the reason, or how long ago it was delivered. A cancelled one has its name crossed out. In a search they are full size, with their dishes, except the ones undone at registration.
+  - Finished cards are smaller: no background, shadow or dishes, muted text, and the reason, or how long ago it was delivered, with **⋯** at the right of that line. Its only entry is *Ver ticket*. A cancelled one has its name crossed out. In a search they are full size, with their dishes, except the ones undone at registration.
   - *Terminados* is a small caps heading in the same list.
 - **PIN pad** (`--pin-wrong`, `--pin-right`): the card's whole background after a PIN, a 14% tint of the danger and the success colour. The result is always written too. In short windows (the `short` variant in `index.css`) the pad drops its padlock and its keys go from 60 to 48px, so all of it stays in view.
 - **Danger:** `#c4302b` in light and `#c93339` in dark, with white text (5.5:1 and 5.2:1). Error messages use the text version, `#b02a25` and `#ff9090`.
@@ -94,7 +94,10 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 - **Field borders** (`--input`) are darker than other lines, 3:1 or more, so an empty field is easy to find.
 - **Busy buttons** (`aria-busy`) keep their full colour, because their text is the progress message.
 - **Placeholders** use the muted text colour (`--muted-foreground`, 5.3:1 or more), because the searches have no other label.
-- **Ticket paper:** the system monospace font (Consolas on Windows) on an off-white receipt, 80 mm wide. It's a preview of the printed talonario, not an app surface.
+- **Ticket paper** (`--paper`, `--paper-foreground`): the system monospace font (Consolas on Windows), 0.875rem, on an off-white receipt as wide as its lines: 48 characters for 80 mm paper and 32 for 58 mm. It's a preview of the printed talonario, not an app surface, so its two colours are the same in light and dark. It has only what a receipt printer can print: one ink, bold, and hyphens for the rules. *ANULADO* is a printed line, not a stamp.
+- **Ticket dialog:** the paper on a muted background at the left, and its status, width and buttons at the right, or below it in a narrow window. Only the paper scrolls. What happened with the PDF is said below its button, because toasts are under the backdrop of a dialog.
+- **Calendar** (*Talonarios*): one month in a popover, 2.5rem per day, the week from Monday. The chosen day is solid teal, today has a teal border, and later days are disabled. Its days are one stop for Tab: the arrows move by day and week, and PageUp and PageDown by month.
+- **Talonarios:** *Emitido* has the colours of *Listo*, and *Anulado* its own. The check of the numbers is a line in the success text colour, or a box in the warning colours that says which are missing.
 - **Contrast:** every text/background pair is at least 4.5:1, including the muted text on tiles and pills and the disabled Register button.
 - **Motion:**
   - Changing category: the new tiles replace the old ones at once, never leaving the grid blank, and settle in from half opacity (220 ms, 8 ms stagger). Pages in Administrar fade in only when you switch tabs; filters and toggles inside a page update it in place.

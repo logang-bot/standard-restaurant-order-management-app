@@ -16,6 +16,7 @@ pub mod secrets;
 pub mod settings;
 pub mod startup;
 pub mod text;
+pub mod tickets;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;

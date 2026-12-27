@@ -2,6 +2,7 @@ import { UserRoundIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EmptyState, useHighlight } from '@/components/manage/parts'
 import { MenuLoadFailed } from '@/components/menu/parts'
+import { TicketDialog } from '@/components/tickets/TicketDialog'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { isCode } from '@/lib/access'
@@ -16,6 +17,7 @@ import { CancelDialog } from './CancelDialog'
 import { CategoryPills, type PillData, type PillId } from './CategoryPills'
 import { useDraft, type Match } from './DraftProvider'
 import { DuplicateDialog } from './DuplicateDialog'
+import { moreButtonOf } from './MoreMenu'
 import { NoticeArea, UNDO_MS, type UndoNotice } from './NoticeArea'
 import { OrderBar } from './OrderBar'
 import { SoldOutDialog } from './SoldOutDialog'
@@ -114,6 +116,7 @@ export function OrderView() {
   }
   const moves = useMoves({ labelOf, post, reload: reloadOrders })
   const [cancelling, setCancelling] = useState<Order>()
+  const [openTicket, setOpenTicket] = useState<Order>()
   /** An order as it is by now. One of another day is only in a search. */
   const current = (order: Order) =>
     [...(orders.list?.orders ?? []), ...(orderSearch.results?.orders ?? [])]
@@ -388,6 +391,7 @@ export function OrderView() {
         moves={moves}
         onQuery={findOrders}
         onEdit={(order) => dispatch({ type: 'open', draft: editOf(order) })}
+        onTicket={setOpenTicket}
         onCancel={setCancelling}
       />
       {marking && <SoldOutDialog item={marking} onClose={() => setMarking(undefined)} />}
@@ -397,6 +401,14 @@ export function OrderView() {
           today={orders.list?.businessDay}
           onCancel={(reason) => cancel(cancelling, reason)}
           onClose={() => setCancelling(undefined)}
+        />
+      )}
+      {openTicket && (
+        <TicketDialog
+          order={current(openTicket)}
+          today={orders.list?.businessDay}
+          returnFocus={() => moreButtonOf(openTicket)}
+          onClose={() => setOpenTicket(undefined)}
         />
       )}
       {duplicate && (

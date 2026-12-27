@@ -25,6 +25,9 @@ interface Env {
   VITE_BACKEND_TOKEN?: string
 }
 
+/** The system's own dialogs only exist in the desktop app. */
+export const isDesktopApp = () => '__TAURI_INTERNALS__' in window
+
 export function readBackendInfo(
   injected: InjectedBackend | undefined = window.__BACKEND__,
   env: Env = import.meta.env,

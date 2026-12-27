@@ -122,7 +122,7 @@ Everything below is stored in the local SQLite database.
 | price | Required, in Bolivianos (BOB), stored as an integer number of centavos (no floating-point money) |
 | description | Optional, shown in Manage, not on the tile |
 | photo | **Deferred.** Not shown on tiles (the chosen style has no food photos). Backups copy only the database, so photos kept in the data folder would be lost on a restore; where to store them is decided if they are ever needed |
-| short name | Optional, a shorter label for the kitchen screen/tickets later |
+| short name | Optional, a shorter label for the kitchen screen later. The ticket has the full name: an order only keeps that one, and the menu's short name would change old tickets when someone edits it *(decided 2026-12-27)* |
 | display order | Order within its category. ★ Popular has no order of its own: it follows category order, then item order |
 | show in ★ Popular | Flag. Popular is the default tab on the order screen. |
 | sold out on | The business day the item was marked sold out, if any. The item is sold out only while that day is today |
@@ -175,7 +175,7 @@ Rules:
 An edit doesn't change the lines: it saves all of them again with the next version. What an order had before each edit is therefore kept.
 
 ### Status change (audit trail)
-Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, moves, cancellation, and undoing a registration or a move.
+Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, moves, cancellation, and undoing a registration or a move. Saving the ticket as a PDF is recorded in the same way, with the status it already had. It doesn't count as something that happened to the order: the last move can still be undone, and a finished order keeps the time it was finished *(decided 2026-12-27)*.
 
 ### Print record *(follow-up, with physical printing)*
 Order (daily number + date), kind (original / copy / modified / void notice), employee, timestamp, result (printed / failed + error). Every print attempt is recorded, so the manager can see what was printed, when, and by whom. This is the "management" part of talonarios.
@@ -190,7 +190,7 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off) and the minutes until it hides the screen (default 5, see §3.1), **ticket header/footer text** and **paper width** (used by the preview and PDF now). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off) and the minutes until it hides the screen (default 5, see §3.1), **ticket header and footer text** (each up to 5 lines and 200 characters, empty by default) and **paper width** (80 or 58 mm, default 80), used by the preview and the PDF now. *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 
@@ -303,7 +303,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - **PIN-free mode**, and the minutes until it hides the screen (see §3.1).
   - **Generate a new recovery code** (see §4).
   - Number of backups to keep.
-  - **Ticket:** header/footer text and paper width. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
+  - **Ticket:** header and footer text (up to 5 lines and 200 characters each, empty until changed) and paper width (80 mm until changed, or 58), saved together. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
 - **Exception:** "sold out today" is also reachable from the order screen (right-click / long-press on a tile, then confirm), without a PIN, because it changes during service. Sold-out marks end by themselves at the start of the next business day (see the catalog rules in §4).
 
 ### 5.6 Talonarios and ticket printing
@@ -335,29 +335,44 @@ The restaurant's "talonarios" are **pre-numbered tickets produced by a printer**
 **"Generar PDF".**
 - A button in the ticket preview. It creates a PDF of that ticket **only when clicked**, and asks where to save it. PDFs are never generated automatically.
 - *(Builder call)* The PDF is generated by the backend from the same ticket document, at receipt size, so it looks like the future printed ticket.
-- Generating a PDF is recorded in the order's history (who and when), but it doesn't change the ticket's status.
+- The suggested name has the business date and the number, *talonario-2026-12-20-N12.pdf*, so the files of a folder sort by date. A name typed without `.pdf` gets it, unless that would replace a file nobody was asked about.
+- Generating a PDF is recorded in the order's history (who and when). It changes neither the ticket's status nor the order: it doesn't count as its last change (see "Status change" in §4).
 
 **Talonarios control screen** (Manage → Talonarios)
-- One business day at a time (today by default, with a date picker), listed by daily number, with status (*emitido* / *anulado*), and a check that flags any gap in that day's sequence.
+- One business day at a time (today by default, with a date picker), listed by daily number, with time, customer, status (*emitido* / *anulado*) and total, and a check that flags any gap in that day's sequence. An *anulado* says why. It has no sums of money: those belong to `sales-metrics`.
 - This replaces counting stubs by hand.
+- *(Decided 2026-12-27)* **What the check can see:** a number between 1 and the last one that has no order. In normal use there is none, because the number is given in the transaction that saves the order, so a gap means that the data was changed or damaged outside the app. It can't see that the last numbers of a day are missing: nothing says that they existed.
 
 **What a ticket shows** *(to confirm, see §10.1)*
+
+On 58 mm paper, a cancelled order to take away:
 ```
-      RESTAURANTE EJEMPLO
-   ─────────────────────────
-   Talonario N° 12     20/12 12:41
-   Cliente: Carla
-   ─────────────────────────
-   2  Hamburguesa clásica  Bs 36,00
-   1  Coca-Cola            Bs  8,00
-      sin cebolla
-   ─────────────────────────
-   TOTAL                   Bs 44,00
-   Atendido por: Ana
-   ─────────────────────────
-   (footer text, e.g. "Gracias")
+       PENSIÓN DOÑA ROSA
+      Av. 6 de Agosto 1234
+--------------------------------
+        *** ANULADO ***
+Motivo: El cliente se fue
+--------------------------------
+Talonario N° 12      20/12 00:30
+Cliente: Carla
+Para llevar
+--------------------------------
+ 2  Hamburguesa clásica Bs 48,00
+    con queso
+ 1  Coca-Cola            Bs 8,00
+    sin hielo
+--------------------------------
+TOTAL                   Bs 56,00
+Atendido por: Ana
+--------------------------------
+            Gracias
 ```
-The header and footer text are set in Settings.
+- The header and footer text are set in Settings. What is empty leaves no gap and no line.
+- *(Decided 2026-12-27)* **Para llevar** is only on an order to take away. **ANULADO** and the reason are only on a cancelled one, above the number, as printed lines and not as a stamp. For an order undone at registration the reason is *Deshecho al registrar*.
+- **Width:** 48 characters on 80 mm paper and 32 on 58 mm. A text that doesn't fit goes on below, between words, and nothing is cut. Amounts are always whole.
+- **Bold** is the only emphasis: the restaurant's name, *ANULADO*, the number with its date, and the total.
+- **Characters:** what a receipt printer for western languages has (Windows-1252), which covers Spanish. Other accents are dropped, and anything else, such as emoji, is a `?`. The preview shows the same.
+- **It isn't stored.** It is built from the order as it is now, with the names and prices the order kept, and from the restaurant's current name, texts and paper width.
 
 #### Follow-up: physical printing (designed, not built yet)
 
