@@ -17,7 +17,7 @@ context: |
   Nothing is ever hard-deleted (hide or cancel instead); order writes are
   transactional and idempotent.
   Out of scope unless a change says otherwise: accounting, payments,
-  invoicing (facturas), reports, physical ticket printing (follow-up).
+  invoicing (facturas), physical ticket printing (follow-up).
 
 rules:
   proposal:

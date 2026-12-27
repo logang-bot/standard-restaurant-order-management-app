@@ -32,12 +32,13 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - Employees, a manager PIN, and optional PIN login for everyone
 - Local storage and backups
 - **Talonarios:** numbered tickets, a control screen, an on-screen ticket preview and an on-demand PDF (see §5.6)
+- **Reservations** made by phone *(asked for by the client, added 2026-12-27)*. See [§10.3](#103-reservations-details-to-confirm)
+- **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
 
 **Out of scope for now**
 - Accounting, payments, cash register, invoicing
-- Reports and statistics
 - **Physical ticket printing:** a follow-up once the restaurant has the receipt printer. The design is ready in §5.6.
-- Phone, delivery or online orders (walk-in only)
+- Phone, delivery or online orders (walk-in only). A reservation books a visit, it isn't an order
 - More than one person using the app at the same time
 
 **Designed for, built later**
@@ -477,6 +478,8 @@ The header and footer text are set in Settings.
 - Their number is the daily order number.
 - Printing is a follow-up until the printer is available.
 
+**Until the restaurant says otherwise (decided 2026-12-27),** the ticket uses the layout in §5.6. An address or a phone number can go in the header text, and a logo is left for later. The questions below don't block `talonarios`.
+
 Still to confirm with the restaurant:
 1. **What's printed:** the layout in §5.6 is a proposal. Do they need an address, a logo, or a phone number?
 2. **Copies:** customer only, or customer + kitchen?
@@ -491,6 +494,36 @@ To confirm with the restaurant:
 4. Whether the laptop has a **touchscreen**. This affects tile sizing and long-press vs right-click. *(Decided 2026-12-20: the app supports both **Linux and Windows**, so the restaurant's operating system no longer limits the choice of laptop. Both are built and tested in CI.)*
 5. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).
 
+### 10.3 Reservations: details to confirm
+
+*(Asked for by the client, added 2026-12-27.)* The client wants to manage in the app the reservations that customers make by phone.
+
+**Starting point** *(a proposal)*
+- A reservation has the customer's name and phone number, the date and time, the number of people and an optional note.
+- Its statuses are booked, arrived, didn't come and cancelled.
+- The receptionist manages them without a manager PIN, because they answer the phone.
+
+To confirm with the restaurant:
+1. **Tables:** do they reserve a specific table, or only a number of people? The app has no tables today.
+2. **Limit:** is there a maximum of people or reservations at the same time?
+3. **Dishes and deposits:** can dishes be ordered in advance? Is there a deposit? A deposit would touch payments, which are out of scope.
+
+### 10.4 Sales metrics: details to confirm
+
+*(Asked for by the client, added 2026-12-27.)* The client wants a module with the sales report and other useful metrics, for today or for any other range of dates. They didn't ask for a specific metric.
+
+**Starting point** *(a proposal)*
+- **Metrics:** total sold, number of orders, average per order, best-selling items, sales by category, by day and by hour, for here or to take away, and cancelled orders with their reasons.
+- **Filters:** today, yesterday, this week, this month, or any range of dates. Always in business days.
+
+To decide in the proposal:
+1. **What counts as a sale.** Suggested: every order that isn't cancelled or undone. Counting only the delivered ones would leave out the orders that nobody marked *Delivered*.
+2. **Amounts are order totals, not money received,** because the app doesn't record payments. The screen has to make that clear.
+3. **Category:** an order keeps the name and price of each item, but not its category. Moving an item to another category would also move its past sales, unless the category is stored too.
+
+To confirm with the restaurant:
+1. **Who sees it.** Suggested: inside Manage. In the PIN-free mode (§3.1) everyone could then see the sales. Is that acceptable?
+
 ## 11. Mapping to OpenSpec
 
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
@@ -503,13 +536,17 @@ To confirm with the restaurant:
 4. `employees-and-access`: employees, current user, manager PIN and its 5-minute lock, optional PIN login and idle lock, PIN recovery code and generating a new one.
 5. `first-time-setup`: start fresh or restore a copy, restaurant name (also in Settings), backup folder, first manager, and safer backups on a laptop without data. It follows `employees-and-access` because it creates the first manager and their PIN.
 6. `pin-free-mode`: everyone can use the whole app without a PIN, except for what §3.1 lists. It follows `first-time-setup` because both change the same access rules, so that one is archived first.
-7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New.
+7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New. It also assigns the daily number, which is the talonario number.
 8. `order-queue`: statuses, recent orders list, cancel, search.
-9. *(later)* `kitchen-display`.
+9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
+10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next two so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
+11. `reservations`: the reservations made by phone. It needs the answers in §10.3 first.
+12. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. After `reservations`, it can count those too.
+13. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
+14. *(later)* `kitchen-display`.
 
-**Talonarios:**
-- The daily number (which is also the talonario number) is assigned in `order-registration`.
-- `talonarios` comes after `order-queue`: the ticket document, "Ver ticket", "Generar PDF", and the Talonarios control screen.
-- `ticket-printing` is a **follow-up** once the printer is available: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS.
+If the answers about reservations are late, `sales-metrics` can go first: neither needs the other.
 
 *(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.
+
+*(Changed 2026-12-27)* `talonarios` and `ticket-printing` had a separate block and are now in the list. The design project, `reservations` and `sales-metrics` are new.
