@@ -34,6 +34,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - **Talonarios:** numbered tickets, a control screen, an on-screen ticket preview and an on-demand PDF (see §5.6)
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
+- A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
 
 **Out of scope for now**
 - Accounting, payments, cash register, invoicing
@@ -597,6 +598,26 @@ To decide in the proposal:
 To confirm with the restaurant:
 1. **Who sees it.** Suggested: inside Manage. In the PIN-free mode (§3.1) everyone could then see the sales. Is that acceptable?
 
+### 10.5 Floor plan: planned
+
+*(Idea added 2026-12-28. The whole plan is in `openspec/changes/floor-plan/`. Nothing is built yet, and there is no hurry.)* While taking a reservation, the form can switch from the list of tables to a plan of the restaurant. The plan shows where each table is and whether it is already reserved. It is only another way to choose: the list stays, and nobody has to use the plan.
+
+**Decided on 2026-12-28**
+- **It looks like a blueprint of the real place:** the walls, the entrance, the kitchen and the like, with each table as a rectangle. Tables alone on an empty grid don't help anyone to find their way.
+- **Nobody has to bring a picture of the plan,** because it would be hard to get.
+- **The manager puts it together from blocks,** in Manage → Tables. The edges of the rooms are the walls, the doors and windows go on them, and the tables are dragged to their place. Slanted and curved walls aren't possible. Drawing each wall by hand was rejected because it is hard to use, and drawing it once inside the app because moving a table would need a new version.
+
+**Proposed in the change**
+- *(Builder call)* The switch says *Lista* and *Plano*. The form opens with the list until someone changes it, and the laptop remembers the last one.
+- *(Builder call)* A reserved table is on the plan with its time, and says who has it when someone points at it or touches it. The rest are *sin reserva*, never free: the app doesn't know about the customers who didn't reserve.
+- *(Builder call)* A table without a place is still offered, below the plan. While no table has one, the form is as it is today.
+- *(Builder call)* There is one plan. A second floor or a terrace is drawn beside the rest.
+- *(Builder call)* The plan is only in the form. Showing it in *Reservas* too, for a whole lunch or dinner, can come later.
+
+To ask the restaurant before building it:
+1. **Whether they would use it,** because someone has to draw it once and keep it as the furniture is.
+2. **Whether the tables are in one room or in several,** such as a second floor or a terrace.
+
 ## 11. Mapping to OpenSpec
 
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
@@ -612,12 +633,15 @@ To confirm with the restaurant:
 7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New. It also assigns the daily number, which is the talonario number.
 8. `order-queue`: statuses, recent orders list, cancel, search.
 9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
-10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next two so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
+10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next three so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
-12. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
-13. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
-14. *(later)* `kitchen-display`.
+12. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
+13. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
+14. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
+15. *(later)* `kitchen-display`.
 
 *(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.
 
 *(Changed 2026-12-27)* `talonarios` and `ticket-printing` had a separate block and are now in the list. The design project, `reservations` and `sales-metrics` are new.
+
+*(Changed 2026-12-28)* `floor-plan` is new, after `reservations`.
