@@ -1,19 +1,16 @@
-import {
-  ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ReceiptTextIcon, TriangleAlertIcon,
-} from 'lucide-react'
+import { CircleCheckIcon, ReceiptTextIcon, TriangleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
+import { DayButtons } from '@/components/dates/DayButtons'
 import { EmptyState, LoadFailed, ScreenHeading } from '@/components/manage/parts'
 import { CELL, HEAD, ROW, TABLE } from '@/components/manage/table'
 import { StatusBadge } from '@/components/orders/StatusBadge'
-import { Button, READABLE_DISABLED } from '@/components/ui/button'
-import { addDays } from '@/lib/calendar'
+import { Button } from '@/components/ui/button'
 import { formatShortDate, formatTime, localDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import type { Order } from '@/lib/orders'
 import { useTicketDay, type Gap, type TicketDay } from '@/lib/tickets'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
-import { DayPicker } from './DayPicker'
 import { TicketDialog } from './TicketDialog'
 
 /** Closer together in a narrow window, where the button is only its icon. */
@@ -40,6 +37,7 @@ export function TicketsScreen() {
             day={shown?.businessDay ?? chosenDay ?? data.today}
             goingTo={chosenDay ?? data.today}
             today={data.today}
+            last={data.today}
             onGo={(day) => setChosenDay(day === data.today ? undefined : day)}
           />
         )}
@@ -74,51 +72,6 @@ function countOf({ businessDay, today, orders }: TicketDay): string {
     businessDay === today ? es.tickets.todayIs(day) : day,
     ...(orders.length > 0 ? [es.tickets.issuedCount(orders.length - voided), es.tickets.voidCount(voided)] : []),
   ].join(' · ')
-}
-
-function DayButtons({
-  day,
-  goingTo,
-  today,
-  onGo,
-}: {
-  /** The one in view. */
-  day: string
-  /** The one that is wanted, which may not have loaded yet. */
-  goingTo: string
-  today: string
-  onGo: (day: string) => void
-}) {
-  const text = es.tickets
-  const isToday = goingTo >= today
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" className={READABLE_DISABLED} disabled={isToday} onClick={() => onGo(today)}>
-        {text.today}
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label={text.dayBefore}
-        title={text.dayBefore}
-        onClick={() => onGo(addDays(goingTo, -1))}
-      >
-        <ChevronLeftIcon aria-hidden="true" />
-      </Button>
-      <DayPicker day={day} today={today} onPick={onGo} />
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label={text.dayAfter}
-        title={text.dayAfter}
-        className={READABLE_DISABLED}
-        disabled={isToday}
-        onClick={() => onGo(addDays(goingTo, 1))}
-      >
-        <ChevronRightIcon aria-hidden="true" />
-      </Button>
-    </div>
-  )
 }
 
 /** Whether every number up to the last one has its order. */

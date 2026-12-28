@@ -357,6 +357,11 @@ The card of an order SHALL have an *Editar* button only while the order is *Nuev
 - **WHEN** another window saves changes to #7
 - **THEN** the bar says that the order has changed, and only *Descartar* is available
 
+#### Scenario: Saved without an answer
+- **GIVEN** the changes to #7 were saved, but the answer never arrived
+- **WHEN** the bar learns how #7 is now
+- **THEN** it doesn't take those changes for another window's, and *Guardar cambios* works again, also with more changes
+
 #### Scenario: Every dish removed
 - **WHEN** the user removes the last dish of an order being edited
 - **THEN** *Guardar cambios* is disabled

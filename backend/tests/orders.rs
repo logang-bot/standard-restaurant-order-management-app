@@ -867,6 +867,27 @@ fn an_edit_without_changes_is_accepted_and_changes_nothing() {
     assert_eq!(dump(&f.conn), before);
 }
 
+/// An order of 1 *Silpancho*, and the edit that adds 2 *Api* to it.
+fn one_to_add_api_to(f: &mut Fixture) -> (Order, OrderEdit) {
+    let new = f.order("Carla", &[(SILPANCHO, 1)]);
+    let order = f.register(new);
+    let more = OrderEdit { lines: lines(&[(SILPANCHO, 1), (API, 2)]), total_centavos: 3500 + 2 * 650, ..edit_of(&order) };
+    (order, more)
+}
+
+#[test]
+fn an_edit_whose_answer_was_lost_can_be_sent_again() {
+    let mut f = Fixture::new();
+    let (order, more) = one_to_add_api_to(&mut f);
+    let edited = f.edit(order.id, more.clone()).unwrap().order;
+    let before = dump(&f.conn);
+    f.set_price(SILPANCHO, 4000);
+    f.sell_out(API);
+    let again = f.edit(order.id, more).unwrap();
+    assert_eq!((again.changed, &again.order), (false, &edited));
+    assert_eq!(dump(&f.conn), before);
+}
+
 #[test]
 fn an_edit_has_the_limits_of_an_order_and_no_duplicate_check() {
     let mut f = Fixture::new();
@@ -920,7 +941,8 @@ fn an_edit_of_an_older_version_is_refused() {
     let order = f.registered();
     let edited = f.edit(order.id, OrderEdit { customer_name: "Otra".into(), ..edit_of(&order) }).unwrap().order;
     refused!(f.edit(order.id, edit_of(&order)), OrderError::Changed, "version 1 of 2");
-    refused!(f.edit(order.id, OrderEdit { version: 3, ..edit_of(&edited) }), OrderError::Changed, "version 3 of 2");
+    let from_later = OrderEdit { version: 3, customer_name: "Luz".into(), ..edit_of(&edited) };
+    refused!(f.edit(order.id, from_later), OrderError::Changed, "version 3 of 2");
     f.sell_out(PIQUE);
     let both = OrderEdit { lines: lines(&[(PIQUE, 1)]), total_centavos: 1, ..edit_of(&order) };
     refused!(f.edit(order.id, both), OrderError::Changed, "said before what is wrong with its content");

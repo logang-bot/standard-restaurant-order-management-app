@@ -5,16 +5,18 @@ import { CategoriesScreen } from '@/components/menu/CategoriesScreen'
 import { ItemsScreen } from '@/components/menu/ItemsScreen'
 import { EmployeesScreen } from '@/components/employees/EmployeesScreen'
 import { SettingsScreen } from '@/components/settings/SettingsScreen'
+import { TablesScreen } from '@/components/tables/TablesScreen'
 import { TicketsScreen } from '@/components/tickets/TicketsScreen'
 import { Button } from '@/components/ui/button'
 import type { RestoreRequest } from '@/lib/backups'
 import { es } from '@/strings/es'
 
-export type ManageSection = 'items' | 'categories' | 'employees' | 'tickets' | 'backups' | 'settings'
+export type ManageSection = 'items' | 'categories' | 'tables' | 'employees' | 'tickets' | 'backups' | 'settings'
 
 const SECTIONS: { id: ManageSection; title: string }[] = [
   { id: 'items', title: es.items.title },
   { id: 'categories', title: es.categories.title },
+  { id: 'tables', title: es.tables.title },
   { id: 'employees', title: es.employees.title },
   { id: 'tickets', title: es.tickets.title },
   { id: 'backups', title: es.backups.title },
@@ -41,6 +43,7 @@ export function ManageArea({
   const screens: Record<ManageSection, React.ReactNode> = {
     items: <ItemsScreen onOpenCategories={() => onSection('categories')} />,
     categories: <CategoriesScreen />,
+    tables: <TablesScreen />,
     employees: <EmployeesScreen />,
     tickets: <TicketsScreen />,
     backups: <BackupsScreen restore={restore} />,
@@ -70,7 +73,7 @@ export function ManageArea({
         {SECTIONS.filter(({ id }) => visited.includes(id)).map(({ id }) => (
           // Each scrolls by itself, so the header and the navigation stay in view.
           // The space at the end lets the last row scroll clear of the toast.
-          <div key={id} hidden={id !== section} className="min-h-0 flex-1 overflow-y-auto p-8 pb-28">
+          <div key={id} hidden={id !== section} className="relative min-h-0 flex-1 overflow-y-auto p-8 pb-28">
             {screens[id]}
           </div>
         ))}

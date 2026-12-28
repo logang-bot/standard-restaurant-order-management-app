@@ -19,39 +19,52 @@ const KEYS: Record<string, (day: string) => string> = {
 
 const monthOf = (day: string) => day.slice(0, 7)
 
-/** A button with a day, and the calendar to choose another one, up to today. */
+/** A button with a day, and the calendar to choose another one. */
 export function DayPicker({
   day,
   today,
+  last,
+  label = formatShortDate(localDate(day)),
+  side,
+  className,
   onPick,
-}: {
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, 'children'> & {
   day: string
   /** The business day. */
   today: string
+  /** The last one that can be chosen. */
+  last: string
+  /** How the button says the day. */
+  label?: string
+  /** Where the calendar opens. Beside the button it can use the whole height of
+   *  the window, which a button in the middle of a small one needs. */
+  side?: 'right'
   onPick: (day: string) => void
 }) {
   const [open, setOpen] = useState(false)
-  const label = formatShortDate(localDate(day))
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button variant="outline" aria-label={es.tickets.chooseDay(label)}>
+        <Button type="button" variant="outline" aria-label={es.dates.chooseDay(label)} className={className} {...props}>
           <CalendarIcon aria-hidden="true" />
           {label}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          side={side}
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          aria-label={es.tickets.calendar}
+          aria-label={es.dates.calendar}
           className="z-50 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0 short:p-2"
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={focusDay}
         >
           <Calendar
             day={day}
             today={today}
+            last={last}
             onPick={(picked) => {
               setOpen(false)
               onPick(picked)
@@ -63,24 +76,33 @@ export function DayPicker({
   )
 }
 
+/** Takes the focus to the day that is chosen. Not before the popover asks for it:
+ *  a dialog that the picker is in would take it back. */
+function focusDay(event: Event) {
+  event.preventDefault()
+  reachedIn(event.target as HTMLElement)?.focus()
+}
+
+const reachedIn = (calendar: HTMLElement | null) => calendar?.querySelector<HTMLElement>('[tabindex="0"]')
+
 /** One month. Its days are a single stop for Tab: the arrows move by day and by
  *  week, and PageUp and PageDown by month. A key takes the focus to the day it
  *  moves to, but the buttons of the month keep it. */
-function Calendar({ day, today, onPick }: { day: string; today: string; onPick: (day: string) => void }) {
+function Calendar({ day, today, last, onPick }: { day: string; today: string; last: string; onPick: (day: string) => void }) {
   const [reachedDay, setReachedDay] = useState(day)
   const days = useRef<HTMLTableElement>(null)
-  const dayTakesFocus = useRef(true)
+  const dayTakesFocus = useRef(false)
   const { year, month } = partsOf(reachedDay)
   const text = es.dates
 
   useEffect(() => {
-    if (dayTakesFocus.current) days.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+    if (dayTakesFocus.current) reachedIn(days.current)?.focus()
     dayTakesFocus.current = false
   }, [reachedDay])
 
   function go(next: string, withFocus: boolean) {
     dayTakesFocus.current = withFocus
-    setReachedDay(next < today ? next : today)
+    setReachedDay(next < last ? next : last)
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -93,15 +115,15 @@ function Calendar({ day, today, onPick }: { day: string; today: string; onPick: 
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <MonthButton label={es.tickets.monthBefore} onClick={() => go(addMonths(reachedDay, -1), false)}>
+        <MonthButton label={es.dates.monthBefore} onClick={() => go(addMonths(reachedDay, -1), false)}>
           <ChevronLeftIcon aria-hidden="true" />
         </MonthButton>
         <p aria-live="polite" className="font-bold">
           {text.monthOf(month, year)}
         </p>
         <MonthButton
-          label={es.tickets.monthAfter}
-          disabled={monthOf(reachedDay) >= monthOf(today)}
+          label={es.dates.monthAfter}
+          disabled={monthOf(reachedDay) >= monthOf(last)}
           onClick={() => go(addMonths(reachedDay, 1), false)}
         >
           <ChevronRightIcon aria-hidden="true" />
@@ -129,7 +151,7 @@ function Calendar({ day, today, onPick }: { day: string; today: string; onPick: 
                       tabIndex={date === reachedDay ? 0 : -1}
                       aria-label={text.fullDay(text.weekdays[weekday]!, partsOf(date).date, month)}
                       aria-current={date === today ? 'date' : undefined}
-                      disabled={date > today}
+                      disabled={date > last}
                       className={cn(
                         'tabular-nums disabled:font-normal disabled:text-muted-foreground not-aria-busy:disabled:opacity-100',
                         date === today && 'border border-primary',

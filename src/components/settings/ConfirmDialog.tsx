@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { FieldError, useForm } from '@/components/ui/form'
+import { FieldError, useFocusReturn, useForm } from '@/components/ui/form'
 import { es } from '@/strings/es'
 
 /** Explains an action before doing it. If it fails, stays open and says why. */
@@ -18,6 +18,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   returnFocus,
+  staysOnOutsideClick = false,
   children,
 }: {
   title: string
@@ -25,21 +26,22 @@ export function ConfirmDialog({
   action: string
   onConfirm: () => Promise<void>
   onClose: () => void
-  /** What gets the focus when it has closed. */
+  /** What gets the focus when it has closed, if it isn't what opened it. */
   returnFocus?: () => HTMLElement | null
+  /** For one that opens by itself after a click: the second click of a double
+   *  click lands outside. */
+  staysOnOutsideClick?: boolean
   children: ReactNode
 }) {
   const { form, errors, saving, save } = useForm<never>()
+  const giveFocusBack = useFocusReturn(returnFocus)
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       {/* A long explanation scrolls in a short window. */}
       <DialogContent
         className="max-h-[calc(100vh-1rem)] gap-6 overflow-y-auto"
-        onCloseAutoFocus={(event) => {
-          if (!returnFocus) return
-          event.preventDefault()
-          returnFocus()?.focus()
-        }}
+        onInteractOutside={(event) => staysOnOutsideClick && event.preventDefault()}
+        onCloseAutoFocus={giveFocusBack}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

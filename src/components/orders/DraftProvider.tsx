@@ -1,8 +1,8 @@
 import { createContext, useContext, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError, errorText } from '@/lib/api'
 import {
-  barLines, draftOf, drafting, newDraft, totalOf,
-  type BarLine, type Conflict, type Draft, type DraftAction,
+  barLines, caughtUp, contentOf, draftOf, drafting, newDraft,
+  type BarLine, type Conflict, type Draft, type DraftAction, type OrderContent,
 } from '@/lib/draft'
 import { useMenu } from '@/lib/menu'
 import { useOrders, type Order } from '@/lib/orders'
@@ -66,8 +66,9 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   // State is too late to stop a double click.
   const busy = useRef(false)
 
-  const draft = drafts.at(-1)!
-  const edited = useEdited(draft)
+  const inBar = drafts.at(-1)!
+  const edited = useEdited(inBar)
+  const draft = caughtUp(inBar, edited)
   const lines = barLines(draft, menu)
   const { key, editing } = draft
 
@@ -75,12 +76,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     if (busy.current) return
     busy.current = true
     setSaving(true)
-    const content = {
-      customerName: draft.customerName.trim(),
-      service: draft.service,
-      lines: draft.lines,
-      totalCentavos: totalOf(lines),
-    }
+    const content = contentOf(draft, lines)
     try {
       const order = editing
         ? await orders.save('PUT', `/api/orders/${editing.id}`, { ...content, version: editing.version })
@@ -92,7 +88,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'finish', key, next: newDraft() })
       return { kind: editing ? 'edited' : 'registered', order }
     } catch (err) {
-      return refused(err)
+      return refused(err, content)
     } finally {
       busy.current = false
       setSaving(false)
@@ -100,7 +96,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   }
 
   /** What to do about a refusal. The draft stays in every case. */
-  function refused(err: unknown): Outcome {
+  function refused(err: unknown, content: OrderContent): Outcome {
     const { code, data } = err instanceof ApiError ? err : { code: 'unknown', data: undefined }
     switch (code) {
       case 'order_duplicate':
@@ -119,6 +115,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
         // The app is asking who is working.
         return { kind: 'refused' }
       case 'network':
+        if (editing) dispatch({ type: 'unanswered', key, editing, content })
         return { kind: 'refused', text: editing ? es.orders.bar.notSaved : es.orders.bar.notRegistered }
       case 'order_total_changed':
       case 'order_item_unavailable':

@@ -2,6 +2,10 @@ import { UserRoundIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EmptyState, useHighlight } from '@/components/manage/parts'
 import { MenuLoadFailed } from '@/components/menu/parts'
+import { NoticeArea, type UndoNotice } from '@/components/notices/NoticeArea'
+import { useHere } from '@/components/notices/useHere'
+import { useOffer } from '@/components/notices/useOffer'
+import { useSecondClick } from '@/components/notices/useSecondClick'
 import { TicketDialog } from '@/components/tickets/TicketDialog'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -18,17 +22,16 @@ import { CategoryPills, type PillData, type PillId } from './CategoryPills'
 import { useDraft, type Match } from './DraftProvider'
 import { DuplicateDialog } from './DuplicateDialog'
 import { moreButtonOf } from './MoreMenu'
-import { NoticeArea, UNDO_MS, type UndoNotice } from './NoticeArea'
 import { OrderBar } from './OrderBar'
 import { SoldOutDialog } from './SoldOutDialog'
 import { TileGrid, type Dish } from './TileGrid'
 import { ORDER_ROW, TodaysOrders } from './TodaysOrders'
-import { useHere } from './useHere'
 import { MOVE_UNDO_MS, useMoves } from './useMoves'
-import { useOffer } from './useOffer'
 import { useOrderSearch } from './useOrderSearch'
-import { useSecondClick } from './useSecondClick'
 import { useTypeToFind } from './useTypeToFind'
+
+/** How long a registration or an emptied bar can be undone. */
+const UNDO_MS = 8000
 
 /** The refusals that asking again doesn't change. */
 const CAN_NOT_UNDO = ['order_undo_expired', 'order_not_editable', 'order_not_found']

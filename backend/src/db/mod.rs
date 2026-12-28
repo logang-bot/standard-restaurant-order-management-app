@@ -1,6 +1,8 @@
 //! The database: a single SQLite file in the app-data folder, owned by the
 //! backend alone.
 
+pub(crate) mod change;
+pub(crate) mod columns;
 pub mod migrations;
 
 use std::path::{Path, PathBuf};

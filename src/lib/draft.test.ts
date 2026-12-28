@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { category, menuItem } from '@/test/fakeBackend'
 import {
-  MAX_LINES, MAX_QUANTITY, addProblem, barLines, countOf, draftOf, drafting, editOf, isEmpty, newDraft, totalOf,
+  MAX_LINES, MAX_QUANTITY, addProblem, barLines, caughtUp, contentOf, countOf, draftOf, drafting, editOf, isEmpty, newDraft, totalOf,
   type Draft, type DraftAction,
 } from './draft'
 import type { Menu } from './menu'
@@ -184,6 +184,29 @@ describe('an order back in the bar', () => {
     const drafts = after([edit], { type: 'refused', key: edit.key, conflict: 'changed' })
     expect(top(drafts)).toEqual({ ...edit, conflict: 'changed' })
   })
+})
+
+describe('an edit that was sent without an answer', () => {
+  const sent = after([editOf(order)], add(API))
+  const content = contentOf(top(sent), barLines(top(sent), menu()))
+  const saved: Order = { ...order, version: 3, totalCentavos: 4250, lines: [...order.lines, { itemId: API, name: 'Api', unitPriceCentavos: 650, quantity: 1, note: '' }] }
+  const unanswered = top(after(sent, { type: 'unanswered', key: top(sent).key, editing: order, content }))
+
+  it('goes on from the order that has its changes', () => {
+    expect(caughtUp({ ...unanswered, conflict: 'changed' }, saved)).toEqual({ ...unanswered, editing: saved, conflict: undefined })
+  })
+
+  it.each<[string, Partial<Order>]>([
+    ['name', { customerName: 'Elena' }],
+    ['service', { service: 'dine_in' }],
+    ['total', { totalCentavos: 4300 }],
+    ['dishes', { lines: order.lines }],
+    ['notes', { lines: saved.lines.map((line) => ({ ...line, note: '' })) }],
+  ])('stays as it was when the order has another %s', (_what, changes) => {
+    expect(caughtUp(unanswered, { ...saved, ...changes })).toBe(unanswered)
+  })
+
+  it('needs to have been sent', () => expect(caughtUp(top(sent), saved)).toBe(top(sent)))
 })
 
 describe('the lines of the bar', () => {

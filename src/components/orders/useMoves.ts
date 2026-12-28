@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
+import { useHere } from '@/components/notices/useHere'
+import { useOffer } from '@/components/notices/useOffer'
 import { useToast } from '@/components/ui/toast'
 import { ApiError, errorText } from '@/lib/api'
 import { UNDO_LIMIT_MS, type Order, type OrderStatus } from '@/lib/orders'
 import { es } from '@/strings/es'
-import { useHere } from './useHere'
-import { useOffer } from './useOffer'
 
 /** How long the undo of a move is offered. */
 export const MOVE_UNDO_MS = 5000

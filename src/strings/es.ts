@@ -1,4 +1,5 @@
 import type { OrderStatus } from '@/lib/orders'
+import type { ReservationStatus, Shift } from '@/lib/reservations'
 
 /**
  * Every text the user sees, in Spanish (es-BO). Components never contain
@@ -77,6 +78,18 @@ export const es = {
     order_not_found: 'Ese pedido ya no existe.',
     ticket_pdf_failed:
       'No se pudo guardar el PDF. Compruebe que la carpeta exista y que el archivo no esté abierto en otro programa.',
+    table_name_taken: 'Ya hay otra mesa con ese nombre.',
+    table_has_reservations: 'La mesa tiene reservas. Primero cambie de mesa esas reservas.',
+    table_not_found: 'Esa mesa ya no existe.',
+    reservation_table_unavailable: 'Una de las mesas ya no está libre.',
+    reservation_outside_hours: 'A esa hora no se toman reservas.',
+    hours_leave_reservations_out: 'Hay reservas que quedan fuera de este horario.',
+    reservation_key_used: 'Esta reserva ya se había guardado.',
+    reservation_not_editable: 'Esta reserva ya no se puede cambiar.',
+    reservation_changed: 'La reserva cambió en otra ventana.',
+    reservation_status_changed: 'La reserva ya había cambiado.',
+    reservation_undo_expired: 'Ya pasó el tiempo para deshacerlo.',
+    reservation_not_found: 'Esa reserva ya no existe.',
   } as Record<string, string>,
   genericError: 'Ocurrió un error. Intente de nuevo.',
 
@@ -88,6 +101,7 @@ export const es = {
     edit: 'Editar',
     retry: 'Reintentar',
     optional: '(opcional)',
+    secondsLeft: (n: number) => `(${n})`,
   },
 
   manage: {
@@ -268,7 +282,6 @@ export const es = {
       registered: (number: number, name: string) => `Pedido #${number} de ${name} registrado`,
       undo: 'Deshacer pedido',
       undone: (number: number) => `Pedido #${number} deshecho. Ya puede corregirlo.`,
-      secondsLeft: (n: number) => `(${n})`,
       clear: 'Vaciar',
       cleared: 'Pedido vaciado',
       undoClear: 'Deshacer',
@@ -393,14 +406,6 @@ export const es = {
     voidCount: (n: number) => (n === 1 ? '1 anulado' : `${n} anulados`),
     dayFailed: 'No se pudieron cargar los talonarios de ese día.',
     none: 'No hay pedidos en este día.',
-
-    today: 'Hoy',
-    dayBefore: 'Día anterior',
-    dayAfter: 'Día siguiente',
-    chooseDay: (day: string) => `Elegir el día: ${day}`,
-    calendar: 'Calendario',
-    monthBefore: 'Mes anterior',
-    monthAfter: 'Mes siguiente',
 
     noGaps: 'Sin saltos en la numeración',
     missing: (gaps: { from: number; to: number }[]): string => {
@@ -533,7 +538,7 @@ export const es = {
       onTitle: '¿Usar la aplicación sin PIN?',
       onAnyone: 'Cualquier persona frente a esta laptop podrá:',
       onAnyoneList: [
-        'Cambiar el menú, los precios y el nombre del restaurante',
+        'Cambiar el menú, los precios, las mesas y el nombre del restaurante',
         'Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres',
       ],
       onStillNeeded: 'Seguirán necesitando el PIN de un encargado:',
@@ -601,6 +606,180 @@ export const es = {
     saved: (name: string) => `Categoría «${name}» guardada`,
     hiddenDone: (name: string) => `Categoría «${name}» oculta`,
     shownDone: (name: string) => `Categoría «${name}» visible de nuevo`,
+  },
+
+  reservations: {
+    title: 'Reservas',
+    /** For screen readers, which would only hear the number. */
+    expected: (n: number) => `Reservas: ${n} por llegar hoy`,
+    shifts: { lunch: 'Almuerzo', dinner: 'Cena' } as Record<Shift, string>,
+    status: {
+      booked: 'Reservada',
+      arrived: 'Llegó',
+      no_show: 'No vino',
+      cancelled: 'Cancelada',
+    } as Record<ReservationStatus, string>,
+
+    new: 'Nueva reserva',
+    find: 'Buscar por nombre o teléfono',
+    leaveSearch: 'Borrar búsqueda',
+    results: 'Resultados',
+    noMatch: (text: string) => `Ninguna reserva coincide con «${text}».`,
+    noMatchHint: 'Se busca por nombre o por teléfono, en todos los días.',
+    more: 'Hay más reservas. Escriba algo más para encontrarlas.',
+    searchFailed: 'No se pudo buscar.',
+
+    todayIs: (day: string) => `Hoy, ${day}`,
+    count: (n: number) => (n === 1 ? '1 reserva' : `${n} reservas`),
+    people: (n: number) => (n === 1 ? '1 persona' : `${n} personas`),
+    unknown: (n: number) => `${n} sin número de personas`,
+    dayFailed: 'No se pudieron cargar las reservas de este día.',
+    noneToday: 'No hay reservas para hoy.',
+    none: 'No hay reservas para este día.',
+    closed: 'No se toman reservas este día.',
+    closedHint: 'El almuerzo y la cena están desactivados. Se cambia en Horario.',
+    noTables: 'Primero hay que agregar las mesas.',
+    noTablesHint: 'Cada reserva es para una mesa. Un encargado las agrega en Administrar, con su PIN.',
+    addTables: 'Agregar mesas',
+    span: (starts: string, ends: string) => `${starts} a ${ends}`,
+    dayTime: (time: string, shift: Shift): string => `${time} · ${es.reservations.shifts[shift]}`,
+    /** Below the date of the calendar, for one after midnight. */
+    nightOf: (day: string) => `noche del ${day}`,
+    shiftSpan: (shift: Shift, starts: string, ends: string): string => `${es.reservations.shifts[shift]} de ${starts} a ${ends}`,
+    shiftNone: 'Sin reservas.',
+    shiftOff: { lunch: 'No se toman reservas para el almuerzo.', dinner: 'No se toman reservas para la cena.' } as Record<Shift, string>,
+    noMoreTaken: 'No se toman más reservas',
+
+    time: 'Hora',
+    day: 'Día',
+    customer: 'Cliente',
+    peopleHead: 'Personas',
+    tables: 'Mesas',
+    statusHead: 'Estado',
+    peopleUnknown: 'Sin dato',
+    takenBy: (phone: string, name: string) => `${phone} · tomada por ${name}`,
+    /** In a narrow window, where they have no column of their own. */
+    peopleAt: (people: string, tables: string) => `${people} · ${tables}`,
+    outside: 'Fuera de horario',
+
+    arrive: 'Llegó',
+    noShow: 'No vino',
+    cancel: 'Cancelar reserva',
+    change: 'Cambiar',
+    startOrder: 'Empezar pedido',
+    actionOf: (action: string, name: string) => `${action}: reserva de ${name}`,
+    moreActions: 'Más opciones',
+    moves: {
+      moved: (name: string, status: ReservationStatus): string => `Reserva de ${name}: ${es.reservations.status[status]}`,
+      undo: 'Deshacer',
+      changed: (name: string) => `La reserva de ${name} ya había cambiado. Revise cómo está ahora.`,
+      /** They came late, and their table was given to someone else. */
+      noTable: (tables: string) => `No se puede marcar la llegada: ${tables} ya no está libre. Tome otra reserva con otra mesa.`,
+      noUndo: (tables: string) => `No se puede deshacer: ${tables} ya no está libre.`,
+      /** When the backend doesn't answer: it could have been saved. */
+      notMoved: (name: string, status: ReservationStatus): string =>
+        `No se pudo marcar la reserva de ${name} como «${es.reservations.status[status]}». Revise cómo está e intente de nuevo.`,
+      notUndone: (name: string) => `No se pudo deshacer. Revise cómo está la reserva de ${name}.`,
+    },
+
+    hours: {
+      change: 'Horario',
+      own: (name: string, at: string) => `Horario propio de este día. Lo cambió ${name} el ${at}.`,
+      of: (day: string) => `Horario del ${day}`,
+      onlyThisDay: 'Solo cambia este día. Las reservas que ya hay no se cancelan.',
+      backToUsual: 'Volver al horario habitual',
+      starts: 'Desde',
+      ends: 'Hasta',
+      off: 'No se toman reservas.',
+      notATime: 'Escriba una hora como 20:00.',
+      endsBefore: (starts: string, dayStart: string) => `Tiene que terminar después de las ${starts}, y a más tardar a las ${dayStart}.`,
+      overlap: 'El almuerzo tiene que terminar antes de que empiece la cena.',
+      saved: 'Horario guardado',
+      savedUsual: 'Horario de reservas guardado',
+      leftOutTitle: '¿Guardar este horario?',
+      leftOut: (n: number) =>
+        n === 1
+          ? '1 reserva queda fuera de este horario. No se cancela: hay que llamar a ese cliente.'
+          : `${n} reservas quedan fuera de este horario. No se cancelan: hay que llamar a esos clientes.`,
+      firstDay: (day: string) => `La primera es del ${day}.`,
+      leftOutTag: (n: number) => `En la lista de Reservas ${n === 1 ? 'dirá' : 'dirán'} «Fuera de horario».`,
+      saveAnyway: 'Guardar igual',
+      usualTitle: 'Horario de reservas',
+      usualText: 'A qué horas se toman reservas todos los días. Para cambiar un solo día, abra ese día en Reservas.',
+      loadFailed: 'No se pudo cargar el horario de reservas.',
+    },
+
+    form: {
+      change: 'Cambiar reserva',
+      save: 'Reservar',
+      back: 'Volver',
+      name: 'Nombre del cliente',
+      nameMissing: 'Escriba el nombre del cliente.',
+      phone: 'Teléfono',
+      phonePlaceholder: 'Ej.: 70712345',
+      phoneMissing: 'Escriba el teléfono, con al menos 7 números.',
+      timePlaceholder: 'Ej.: 20:00',
+      dayClosed: 'Ese día no se toman reservas. Elija otro día.',
+      dayOver: 'Ese día ya terminó. Elija otro día.',
+      outside: (time: string, hours: string) => `A las ${time} no se toman reservas. Ese día hay ${hours}.`,
+      hoursOf: (shifts: string[]) => shifts.join(' y ').toLowerCase(),
+      readBack: (day: string, time: string, shift: Shift): string => `${day}, ${time} · ${es.reservations.shifts[shift]}`,
+      nightOf: (day: string) => `Es la noche del ${day}.`,
+      passed: 'Esa hora ya pasó. Puede guardarla igual.',
+      people: 'Personas',
+      peopleInvalid: 'Un número entero de 1 a 200, o nada si no lo dijo.',
+      tables: 'Mesas sin reserva',
+      timeFirst: 'Primero escriba la hora.',
+      dayFirst: 'Primero elija otro día.',
+      validTimeFirst: 'Aparecen con una hora en la que se toman reservas.',
+      seats: (n: number) => (n === 1 ? '1 lugar' : `${n} lugares`),
+      /** For screen readers. */
+      table: (name: string, seats: number): string => `${name}, ${es.reservations.form.seats(seats)}`,
+      fits: (seats: number): string => `Caben todos: ${es.reservations.form.seats(seats)}.`,
+      seatsMissing: (n: number) => (n === 1 ? 'Falta 1 lugar.' : `Faltan ${n} lugares.`),
+      joinTables: (n: number) => `Ninguna mesa libre tiene ${n} lugares: elija más de una.`,
+      tablesMissing: 'Elija al menos una mesa.',
+      tooManyTables: 'Una reserva tiene 20 mesas como máximo.',
+      lost: (tables: string[], noneChosen: boolean): string => {
+        const isOne = tables.length === 1
+        const names = isOne ? tables[0] : `${tables.slice(0, -1).join(', ')} y ${tables.at(-1)}`
+        const what = `${names} ya no ${isOne ? 'está libre' : 'están libres'} a esa hora.`
+        return noneChosen ? `${what} Elija ${isOne ? 'otra' : 'otras'}.` : what
+      },
+      full: { lunch: 'No queda ninguna mesa para ese almuerzo.', dinner: 'No queda ninguna mesa para esa cena.' } as Record<Shift, string>,
+      tryAnother: { lunch: 'Pruebe otro día o la cena.', dinner: 'Pruebe otro día o el almuerzo.' } as Record<Shift, string>,
+      tryAnotherDay: 'Pruebe otro día.',
+      note: 'Nota',
+      notePlaceholder: 'Ej.: cumpleaños, silla para bebé',
+      taken: (name: string) => `Reserva de ${name} tomada`,
+      saved: (name: string) => `Reserva de ${name} guardada`,
+      notSaved: 'No hubo respuesta, así que es posible que la reserva no se haya guardado. Inténtelo otra vez: nunca se guarda dos veces.',
+      alreadySaved: 'Esta reserva ya se había guardado antes de estos cambios. Guárdelos para actualizarla.',
+      gone: 'Esta reserva cambió en otra ventana, así que no se guardó nada. Cierre y vuelva a abrirla.',
+    },
+  },
+
+  /** The restaurant's tables, only for the reservations. */
+  tables: {
+    title: 'Mesas',
+    count: (n: number) => (n === 1 ? '1 mesa' : `${n} mesas`),
+    new: 'Nueva mesa',
+    edit: 'Editar mesa',
+    create: 'Crear mesa',
+    seats: 'Lugares',
+    seatCount: (n: number) => (n === 1 ? '1 lugar' : `${n} lugares`),
+    visible: 'Visible',
+    empty: 'Todavía no hay mesas.',
+    emptyHint: 'Hacen falta para tomar reservas: cada una es para una mesa o más. Los pedidos no las usan.',
+    loadFailed: 'No se pudieron cargar las mesas.',
+    namePlaceholder: 'Ej.: Mesa 4',
+    nameMissing: 'Escriba el nombre de la mesa.',
+    seatsInvalid: 'Los lugares van de 1 a 50, sin decimales.',
+    reservedOn: (day: string) => `Está reservada para el ${day}. Primero cambie de mesa sus reservas.`,
+    created: (name: string) => `Mesa «${name}» creada`,
+    saved: (name: string) => `Mesa «${name}» guardada`,
+    hiddenDone: (name: string) => `Mesa «${name}» oculta`,
+    shownDone: (name: string) => `Mesa «${name}» visible de nuevo`,
   },
 
   items: {
@@ -744,6 +923,15 @@ export const es = {
     monthOf: (month: number, year: number): string => `${es.dates.monthNames[month]} ${year}`,
     fullDay: (weekday: string, date: number, month: number): string =>
       `${weekday} ${date} de ${es.dates.monthNames[month]}`,
+
+    today: 'Hoy',
+    dayBefore: 'Día anterior',
+    dayAfter: 'Día siguiente',
+    chooseDay: (day: string) => `Elegir el día: ${day}`,
+    calendar: 'Calendario',
+    monthBefore: 'Mes anterior',
+    monthAfter: 'Mes siguiente',
+
     justNow: 'hace un momento',
     minutesAgo: (n: number) => `hace ${n} min`,
     hoursAgo: (n: number) => `hace ${n} h`,

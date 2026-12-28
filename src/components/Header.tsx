@@ -4,6 +4,7 @@ import type { Employee } from '@/lib/access'
 import { UserMenu } from './access/UserMenu'
 import { BackupWarning } from './backups/BackupWarning'
 import { useConnection } from './ConnectionProvider'
+import { ReservationsButton } from './reservations/ReservationsButton'
 import { ThemeToggle } from './ThemeToggle'
 
 export function Header({
@@ -16,6 +17,9 @@ export function Header({
     onManage: () => void
     onOpenBackups: () => void
     onChooseUser: (employee: Employee) => Promise<void>
+    onReservations: () => void
+    /** *Reservas* is what is in view. */
+    inReservations: boolean
   }
 }) {
   const { status } = useConnection()
@@ -47,6 +51,7 @@ export function Header({
         {actions && (
           <>
             <UserMenu onChoose={actions.onChooseUser} />
+            <ReservationsButton isOpen={actions.inReservations} onOpen={actions.onReservations} />
             <Button variant="outline" onClick={actions.onManage}>
               {es.manage.title}
             </Button>

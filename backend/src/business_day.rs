@@ -24,6 +24,12 @@ pub fn business_day(local: NaiveDateTime, start: NaiveTime) -> NaiveDate {
     }
 }
 
+/// When `time` is within the business day `day`: on the next date if it is before
+/// the start. The inverse of [`business_day`].
+pub fn time_within(day: NaiveDate, time: NaiveTime, start: NaiveTime) -> NaiveDateTime {
+    if time < start { day + Days::new(1) } else { day }.and_time(time)
+}
+
 /// One reading of the clock, so its two parts are never on different sides of
 /// the start of the business day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +127,29 @@ mod tests {
         assert_eq!(day_at("2026-12-21T03:59:59"), "2026-12-20");
         assert_eq!(day_at("2026-12-21T04:00:00"), "2026-12-21");
         assert_eq!(day_at("2026-12-20T23:59:00"), "2026-12-20");
+    }
+
+    fn within(day: &str, time: &str) -> String {
+        time_within(day.parse().unwrap(), time.parse().unwrap(), DEFAULT_START).to_string()
+    }
+
+    #[test]
+    fn a_time_before_four_is_on_the_next_date() {
+        assert_eq!(within("2026-12-26", "04:00:00"), "2026-12-26 04:00:00");
+        assert_eq!(within("2026-12-26", "23:59:00"), "2026-12-26 23:59:00");
+        assert_eq!(within("2026-12-26", "00:30:00"), "2026-12-27 00:30:00");
+        assert_eq!(within("2026-12-26", "03:59:00"), "2026-12-27 03:59:00");
+        assert_eq!(within("2026-12-31", "01:00:00"), "2027-01-01 01:00:00");
+        assert_eq!(within("2027-02-28", "02:00:00"), "2027-03-01 02:00:00");
+    }
+
+    #[test]
+    fn every_hour_of_a_business_day_belongs_to_it() {
+        let day: NaiveDate = "2026-12-31".parse().unwrap();
+        for hour in 0..24 {
+            let time = NaiveTime::from_hms_opt(hour, 0, 0).unwrap();
+            assert_eq!(business_day(time_within(day, time, DEFAULT_START), DEFAULT_START), day, "{hour}");
+        }
     }
 
     #[test]

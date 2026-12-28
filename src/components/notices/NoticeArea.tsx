@@ -4,9 +4,6 @@ import { ToastBox, useToast } from '@/components/ui/toast'
 import { reducedMotion } from '@/lib/motion'
 import { es } from '@/strings/es'
 
-/** How long a registration or an emptied bar can be undone. */
-export const UNDO_MS = 8000
-
 export interface UndoNotice {
   /** What makes it another notice. */
   id: string | number
@@ -22,8 +19,8 @@ export interface UndoNotice {
 }
 
 /**
- * The messages just above the order bar: what can be undone closest to it, and
- * the toasts on top, so that none takes the place of another.
+ * The messages just above what they are about, such as the order bar: what can
+ * be undone closest to it, and the toasts on top, so that none takes the place of another.
  */
 export function NoticeArea({ notices }: { notices: UndoNotice[] }) {
   const { setPlace } = useToast()
@@ -72,7 +69,7 @@ function Notice({ notice }: { notice: UndoNotice }) {
       >
         <Undo2Icon aria-hidden="true" className="size-5" />
         {action}
-        {still && <span aria-hidden="true">{es.orders.bar.secondsLeft(secondsLeft)}</span>}
+        {still && <span aria-hidden="true">{es.common.secondsLeft(secondsLeft)}</span>}
       </button>
       {!still && (
         <span

@@ -18,6 +18,11 @@ const EMPLOYEES: &str = "/api/employees";
 const PIN_FREE: &str = "/api/access/pin-free";
 const DISMISS: &str = "/api/backups/restore-notice/dismiss";
 
+const NO_DINNER: &str = r#"{ "hours": {
+    "lunch": { "open": true, "starts": "11:00", "ends": "16:00" },
+    "dinner": { "open": false, "starts": "18:00", "ends": "23:00" }
+} }"#;
+
 /// Every route that needs manager access, with a body that is accepted. These
 /// need nothing else in the PIN-free mode.
 const FREE: &[(&str, &str, &str)] = &[
@@ -32,6 +37,10 @@ const FREE: &[(&str, &str, &str)] = &[
     ("POST", "/api/menu/items", r#"{ "name": "Api", "categoryId": 1, "priceCentavos": 500 }"#),
     ("PATCH", "/api/menu/items/1", r#"{ "priceCentavos": 600 }"#),
     ("POST", "/api/menu/items/1/move", r#"{ "beforeId": null }"#),
+    ("POST", "/api/tables", r#"{ "name": "Mesa 1", "seats": 4 }"#),
+    ("PATCH", "/api/tables/1", r#"{ "seats": 6 }"#),
+    ("POST", "/api/tables/1/move", r#"{ "beforeId": null }"#),
+    ("PUT", "/api/reservations/settings", NO_DINNER),
     ("PUT", "/api/restaurant", r#"{ "name": "Sabor" }"#),
     ("PUT", "/api/orders/settings", r#"{ "duplicateMinutes": 10 }"#),
     ("PUT", "/api/orders/settings", r#"{ "queueOrder": "new_first" }"#),

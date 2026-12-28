@@ -60,6 +60,18 @@ pub const ERROR_CODES: &[&str] = &[
     "order_undo_expired",
     "order_not_found",
     "ticket_pdf_failed",
+    "table_name_taken",
+    "table_has_reservations",
+    "table_not_found",
+    "reservation_table_unavailable",
+    "reservation_outside_hours",
+    "hours_leave_reservations_out",
+    "reservation_key_used",
+    "reservation_not_editable",
+    "reservation_changed",
+    "reservation_status_changed",
+    "reservation_undo_expired",
+    "reservation_not_found",
 ];
 
 #[derive(Debug)]

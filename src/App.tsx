@@ -12,12 +12,14 @@ import { Header } from '@/components/Header'
 import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
 import { SetupScreen } from '@/components/setup/SetupScreen'
 import { MenuProvider } from '@/components/menu/MenuProvider'
-import { DraftProvider } from '@/components/orders/DraftProvider'
 import { OrdersProvider } from '@/components/orders/OrdersProvider'
+import { DraftProvider, useDraft } from '@/components/orders/DraftProvider'
 import { OrderView } from '@/components/orders/OrderView'
+import { ReservationsView } from '@/components/reservations/ReservationsView'
 import { ToastProvider, useToast } from '@/components/ui/toast'
 import { isCode, useAccess, type Employee } from '@/lib/access'
 import type { RestoreRequest } from '@/lib/backups'
+import { newDraft } from '@/lib/draft'
 import { StartupError } from '@/components/StartupError'
 import { createApi, errorText } from '@/lib/api'
 import { eventsUrl, readBackendInfo, type BackendInfo } from '@/lib/backend'
@@ -32,7 +34,7 @@ interface Health {
 /** What to open in Administrar. Without one, it stays where it was, or opens on
  *  the first section. */
 interface Target {
-  section: 'backups'
+  section: 'backups' | 'tables'
   restore?: string
 }
 
@@ -53,6 +55,9 @@ function Shell() {
   const [place, setPlace] = useState<{ section: ManageSection; restore?: RestoreRequest }>({
     section: 'items',
   })
+  /** What is in view while Administrar is closed. */
+  const [view, setView] = useState<'orders' | 'reservations'>('orders')
+  const { dispatch } = useDraft()
   const [openedPad, setPad] = useState<Pad>()
   const pad = openedPad?.userId === user?.id ? openedPad : undefined
   if (openedPad && !pad) setPad(undefined)
@@ -64,6 +69,7 @@ function Shell() {
 
   function goTo(target?: Target) {
     setPad(undefined)
+    setView('orders')
     setPlace((current) => {
       const open = manage === 'closed' ? undefined : current
       if (!target) return open ?? { section: 'items' }
@@ -72,6 +78,17 @@ function Shell() {
       const restore = target.restore ? { name: target.restore } : open?.restore
       return { section: target.section, restore }
     })
+  }
+
+  function openReservations() {
+    access.closeManage()
+    setView('reservations')
+  }
+
+  /** An order that was half made is set aside, and comes back after this one. */
+  function startOrder(customerName: string) {
+    dispatch({ type: 'open', draft: { ...newDraft(), customerName } })
+    setView('orders')
   }
 
   /** The only way into Administrar. Asks for the manager PIN, except in the
@@ -140,12 +157,20 @@ function Shell() {
           onManage: () => void openManage(),
           onOpenBackups: () => void openManage({ section: 'backups' }),
           onChooseUser: chooseUser,
+          onReservations: openReservations,
+          inReservations: manage === 'closed' && view === 'reservations',
         }}
       />
       <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
-      {manage === 'closed' ? (
-        <OrderView />
-      ) : (
+      {manage === 'closed' && view === 'orders' && <OrderView />}
+      {manage === 'closed' && view === 'reservations' && (
+        <ReservationsView
+          onClose={() => setView('orders')}
+          onOpenTables={() => void openManage({ section: 'tables' })}
+          onStartOrder={startOrder}
+        />
+      )}
+      {manage !== 'closed' && (
         <ManageArea
           section={place.section}
           restore={place.restore}

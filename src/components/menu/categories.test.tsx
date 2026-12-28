@@ -58,6 +58,15 @@ describe('category list', () => {
 })
 
 describe('category form', () => {
+  it('gives the focus back to what opened it', async () => {
+    await open()
+    act(() => button('Nueva categoría').focus())
+    click('Nueva categoría')
+    expect(name()).toHaveFocus()
+    click('Cancelar')
+    await waitFor(() => expect(button('Nueva categoría')).toHaveFocus())
+  })
+
   it('creates a category with an unused colour suggested', async () => {
     await open()
     click('Nueva categoría')

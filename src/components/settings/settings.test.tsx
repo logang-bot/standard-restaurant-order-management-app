@@ -279,7 +279,7 @@ describe('Modo sin PIN', () => {
     const listed = (name: string) =>
       within(inFront().getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent)
     expect(listed('Cualquier persona frente a esta laptop podrá:')).toEqual([
-      'Cambiar el menú, los precios y el nombre del restaurante',
+      'Cambiar el menú, los precios, las mesas y el nombre del restaurante',
       'Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres',
     ])
     expect(listed('Seguirán necesitando el PIN de un encargado:')).toEqual([

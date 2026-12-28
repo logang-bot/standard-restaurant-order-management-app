@@ -13,9 +13,10 @@ const grid = () => within(screen.getByRole('grid'))
 const day = (name: string) => grid().getByRole('button', { name })
 const keys = (text: string) => userEvent.setup().keyboard(text)
 
-/** Opens the calendar on the 15th, a Tuesday, when today is Sunday the 20th. */
+/** Opens the calendar on the 15th, a Tuesday, when today is Sunday the 20th and
+ *  nothing later can be chosen. */
 async function open(props: Partial<React.ComponentProps<typeof DayPicker>> = {}) {
-  render(<DayPicker day="2026-12-15" today="2026-12-20" onPick={onPick} {...props} />)
+  render(<DayPicker day="2026-12-15" today="2026-12-20" last="2026-12-20" onPick={onPick} {...props} />)
   await userEvent.setup().click(trigger())
   await later()
 }
@@ -98,5 +99,44 @@ describe('DayPicker', () => {
     await keys('{Enter}')
     await later()
     expect(day('martes 15 de diciembre')).toHaveFocus()
+  })
+})
+
+describe('DayPicker with later days', () => {
+  const later = { last: '2027-01-12' }
+
+  it('offers them up to the last one, and today is still marked', async () => {
+    await open(later)
+    expect(day('lunes 21 de diciembre')).toBeEnabled()
+    expect(day('domingo 20 de diciembre')).toHaveAttribute('aria-current', 'date')
+    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
+    expect(screen.getByRole('grid')).toHaveAccessibleName('enero 2027')
+    expect(day('martes 12 de enero')).toBeEnabled()
+    expect(day('miércoles 13 de enero')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled()
+  })
+
+  it('picks one with the mouse', async () => {
+    await open(later)
+    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
+    await userEvent.setup().click(day('viernes 8 de enero'))
+    expect(onPick.mock.calls).toEqual([['2027-01-08']])
+  })
+
+  it.each([
+    ['{ArrowDown}{ArrowDown}', 'martes 29 de diciembre'],
+    ['{PageDown}', 'martes 12 de enero'],
+    ['{PageDown}{ArrowRight}', 'martes 12 de enero'],
+    ['{PageUp}', 'domingo 15 de noviembre'],
+  ])('%s takes the focus to %s, never past the last one', async (typed, expected) => {
+    await open(later)
+    await keys(typed)
+    expect(day(expected)).toHaveFocus()
+  })
+
+  it('picks the last one with the keyboard', async () => {
+    await open(later)
+    await keys('{PageDown}{Enter}')
+    expect(onPick.mock.calls).toEqual([['2027-01-12']])
   })
 })

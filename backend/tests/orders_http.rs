@@ -137,9 +137,11 @@ async fn an_order_is_registered_once_edited_and_undone() {
     assert_eq!(counter.announced(), [""; 0]);
 
     let changes = with(edit(&first), "service", json!("takeaway"));
-    let (status, edited) = counter.send("PUT", &path(&first), changes).await;
+    let (status, edited) = counter.send("PUT", &path(&first), changes.clone()).await;
     assert_eq!((status, &edited["service"], &edited["version"]), (200, &json!("takeaway"), &json!(2)));
     assert_eq!(counter.announced(), ["orders.changed"]);
+    assert_eq!(counter.send("PUT", &path(&first), changes).await, (200, edited.clone()), "the same changes again");
+    assert_eq!(counter.announced(), [""; 0]);
 
     let second = counter.register(order("Luz", API, 1)).await;
     counter.announced();
@@ -183,7 +185,7 @@ async fn each_refusal_has_its_status_code_and_data_and_is_not_announced() {
         (post(with(order("Ñata", API, 5), "totalCentavos", json!(1))), 409, "order_total_changed", None),
         (post(with(order("Ñata", API, 5), "lines", json!([{ "itemId": 999, "quantity": 1 }]))), 404, "menu_entry_not_found", None),
         (put(&moved, edit(&moved)), 409, "order_not_editable", None),
-        (put(&edited, with(edit(&edited), "version", json!(1))), 409, "order_changed", None),
+        (put(&edited, with(with(edit(&edited), "version", json!(1)), "customerName", json!("Lucía"))), 409, "order_changed", None),
         (put(&unknown, edit(&carla)), 404, "order_not_found", None),
         (put(&carla, json!({})), 400, "bad_request", None),
         (undo(&moved), 409, "order_not_editable", None),

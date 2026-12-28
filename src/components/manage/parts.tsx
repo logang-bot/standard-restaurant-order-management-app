@@ -64,7 +64,7 @@ export function LoadFailed({ text, onRetry }: { text: string; onRetry: () => voi
   return (
     <div role="alert" className="flex flex-col items-start gap-4 rounded-lg border bg-card p-6">
       <p className="text-destructive-text">{text}</p>
-      <Button variant="outline" onClick={onRetry}>
+      <Button type="button" variant="outline" onClick={onRetry}>
         {es.common.retry}
       </Button>
     </div>

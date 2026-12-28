@@ -32,7 +32,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - Employees, a manager PIN, and optional PIN login for everyone
 - Local storage and backups
 - **Talonarios:** numbered tickets, a control screen, an on-screen ticket preview and an on-demand PDF (see §5.6)
-- **Reservations** made by phone *(asked for by the client, added 2026-12-27)*. See [§10.3](#103-reservations-details-to-confirm)
+- **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
 
 **Out of scope for now**
@@ -66,7 +66,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 *(Proposed 2026-12-25, decided 2026-12-26 in `pin-free-mode`.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance. It is part of the restaurant's data, so restoring a backup brings back the mode it had.
 
 **While it is on**
-- Manage opens without a PIN and doesn't lock after 5 minutes. Anyone can change the menu, prices, the restaurant's name, employee names and the settings, create a receptionist without a PIN, deactivate or reactivate a receptionist, and take a backup.
+- Manage opens without a PIN and doesn't lock after 5 minutes. Anyone can change the menu, prices, the tables, the restaurant's name, employee names and the settings, create a receptionist without a PIN, deactivate or reactivate a receptionist, and take a backup.
 - *(Builder call)* The app still asks who is working, without a PIN, so orders and status changes keep a name.
 - **Idle:** after N minutes without use (1 to 60, 5 by default, changed without a PIN), the whole screen is hidden. Any key or click shows it again as it was, with the same current user. *(Builder call)* That first key or click does nothing else. This only hides the screen, it doesn't protect it.
 - *(Builder call)* "Require PIN to use the app" can't be on at the same time. Turning this mode on turns it off, and it doesn't come back by itself.
@@ -86,7 +86,7 @@ Each PIN is for one action: the next one asks again. *Olvidé mi PIN* is in that
 > **¿Usar la aplicación sin PIN?**
 >
 > **Cualquier persona frente a esta laptop podrá:**
-> - Cambiar el menú, los precios y el nombre del restaurante
+> - Cambiar el menú, los precios, las mesas y el nombre del restaurante
 > - Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres
 >
 > **Seguirán necesitando el PIN de un encargado:**
@@ -136,6 +136,19 @@ Everything below is stored in the local SQLite database.
 
 **(open)** Modifiers/extras (for example "extra cheese +Bs 5") and allergens. To be confirmed with the restaurant.
 
+### Table
+*(Added 2026-12-28 in `reservations`.)* The restaurant's tables exist only to be reserved. An order still doesn't know its table.
+
+| Field | Notes |
+|---|---|
+| name | Required, up to 20 characters. Unique among the visible ones, ignoring case, accents and extra spaces |
+| seats | A whole number from 1 to 50. Changing it doesn't touch the reservations the table has |
+| display order | Manager can reorder. The form of a reservation offers them in this order, and a new one goes last |
+| active | A hidden table isn't offered any more, but it is **never deleted**: its past reservations still name it |
+
+- A renamed table is the same table: its reservations, old ones included, say the new name.
+- A table that a reservation of today or later holds can't be hidden. Those reservations have to be changed first.
+
 ### Order
 | Field | Notes |
 |---|---|
@@ -174,6 +187,26 @@ Rules:
 
 An edit doesn't change the lines: it saves all of them again with the next version. What an order had before each edit is therefore kept.
 
+### Reservation
+*(Added 2026-12-28 in `reservations`.)* A visit that a customer books by phone. It isn't an order, and an order doesn't say which reservation it came from.
+
+| Field | Notes |
+|---|---|
+| idempotency key | Made when the form opens; UNIQUE, so a double click or a lost answer never makes two |
+| day and time | A business day from today to 365 days later, and a time within its hours. 00:30 belongs to the night before |
+| shift | **Lunch** or **dinner**, decided by the time and the hours of that day. It is kept if the hours change later |
+| customer name | Required, up to 40 characters |
+| phone | Required, at least 7 digits. Kept as it was typed; the search ignores spaces and signs |
+| people | Optional, 1 to 200. Without it, one table is suggested |
+| tables | 1 to 20. A table has one reservation for lunch and one for dinner of each business day, and the database itself refuses another one |
+| note | Optional, up to 200 characters |
+| status | **Booked**, **arrived**, **didn't come** or **cancelled** |
+| version | Goes up with each change. A change from an older version is refused |
+
+- **Booked** can go to any of the other three. *Arrived* and *didn't come* wait until the business day has started, and someone marked as *didn't come* can still arrive that same day if the tables are free.
+- *Didn't come* and *cancelled* leave the tables free. Neither asks for a reason or a confirmation: a change of status can be undone for 5 seconds on screen and 30 in the backend, unless the tables were taken since.
+- Only a booked one can be changed. Every change is kept with who did it, when, and what the reservation said after it.
+
 ### Status change (audit trail)
 Order, what happened, from status, to status, version, employee, timestamp. Every change is recorded, including creation, edits, moves, cancellation, and undoing a registration or a move. Saving the ticket as a PDF is recorded in the same way, with the status it already had. It doesn't count as something that happened to the order: the last move can still be undone, and a finished order keeps the time it was finished *(decided 2026-12-27)*.
 
@@ -190,7 +223,9 @@ Name, role (receptionist / manager), PIN (4 digits, stored hashed with a slow ha
 - Without this, the restaurant could be locked out of Manage permanently. If the code is lost too, someone with access to the laptop's files has to repair it: see [`lost-pin.md`](lost-pin.md). The app deliberately offers no other way in.
 
 ### Settings
-Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off) and the minutes until it hides the screen (default 5, see §3.1), **ticket header and footer text** (each up to 5 lines and 200 characters, empty by default) and **paper width** (80 or 58 mm, default 80), used by the preview and the PDF now. *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+Backup folder, number of backups to keep, duplicate-check window (default 15 minutes), restaurant name (up to 60 characters; asked for in the first-time setup, changed in Settings, and restored with the data), **business day start** (default 04:00), **require PIN to use the app** (default off), **lock after N minutes idle** (default off; only when PIN is required), **PIN-free mode** (default off) and the minutes until it hides the screen (default 5, see §3.1), **ticket header and footer text** (each up to 5 lines and 200 characters, empty by default) and **paper width** (80 or 58 mm, default 80), used by the preview and the PDF now, and the **usual hours of the reservations** (lunch and dinner, each on or off with a start and an end; both on by default, from 11:00 to 16:00 and from 18:00 to 23:00). *(Follow-up)* **printer** settings: connection, copies per order, auto-print on register.
+
+**Hours of the reservations (decided 2026-12-28).** A shift ends after it starts and by 04:00 at the latest, the end of the business day, so a dinner can go on after midnight. While both are on, lunch ends before dinner starts, or at the same time. One that is off keeps its times for when it is turned on again. One specific day can have its own hours, which don't follow later changes of the usual ones. New hours never cancel a reservation: the app says how many are left out, asks, and marks them *Fuera de horario* so that someone calls those customers.
 
 *(Builder call)* **The business day.** "Today" means the business day, not the calendar day: it starts at the configured time (default 04:00), so a late shift past midnight keeps its numbering. Daily order numbers restart, sold-out flags reset, and "today" in search and in Recent orders are all based on this one boundary.
 
@@ -263,8 +298,9 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
    - **For here** or **to take away**, next to Register. *For here* is preselected, because asking every time would add a tap to each order *(decided 2026-12-26)*.
    - A line whose item sells out or is hidden meanwhile says so, and the order can't be registered until it is removed.
    - **Empty** (*Vaciar*) clears the bar without asking, and can be undone for 8 seconds.
-   - **Nothing half made is lost.** What is in the bar survives a lock, a hidden screen, Manage and a change of user; whoever registers it is recorded. Undoing or editing another order sets it aside, and it comes back afterwards. It isn't kept after the app closes.
+   - **Nothing half made is lost.** What is in the bar survives a lock, a hidden screen, Manage, Reservations and a change of user; whoever registers it is recorded. Undoing or editing another order, or starting one from a reservation, sets it aside, and it comes back afterwards. It isn't kept after the app closes.
 4. **Customer name.** Required. Register can't proceed without it, and the field is highlighted if missing. Enter in the name field registers.
+   - **An order can start from a reservation** (§5.7). *Start order* on someone who arrived opens a new one here with their name, for here and without dishes. Nothing is registered until the user does it, and the order doesn't say which reservation it came from.
 5. **Register.** The total is shown on the button.
    - **Duplicate check:** if an order registered within the last 15 minutes (configurable) has **exactly the same items**, or **the same customer name**, a dialog shows that order, when it was registered and by whom, with **Show existing order** (default) and **Register anyway**.
      Showing it highlights its card in the queue. If it already left the queue, it is searched by its number and highlighted there.
@@ -288,11 +324,12 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - If it moves on, or another window changes it, while it is being edited, the bar says so and only offers Discard.
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
-### 5.5 Manage area (items, categories, employees, backups, settings)
-- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3, and §3.1 for the PIN-free mode). It opens a separate area with its own navigation: **Items · Categories · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
+### 5.5 Manage area (items, categories, tables, employees, backups, settings)
+- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3, and §3.1 for the PIN-free mode). It opens a separate area with its own navigation: **Items · Categories · Tables · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
 - **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out. Hidden items stay in the list with an *Oculto* tag, and a filter shows or leaves them out.
 - **Categories:** create, rename, recolor, reorder, hide. A category with visible items can't be hidden until its items are moved or hidden.
-- **Reordering** categories and items is done by dragging a handle, and also works with the keyboard. It saves on drop.
+- **Tables:** create, rename, change the seats, reorder, hide and show. Reservations need at least one, so *Reservas* offers to open this section while there is none.
+- **Reordering** categories, items and tables is done by dragging a handle, and also works with the keyboard. It saves on drop.
 - **Employees:** add, rename, set role, set/reset PINs, deactivate.
 - **Backups:** see [§6](#6-data-safety).
 - **Settings:**
@@ -301,6 +338,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
   - Queue order: Ready first (default) or New first, each with its order of statuses. See §5.3. Like every setting, it is saved with the button of its own section.
   - **Require PIN to use the app**, and the idle lock.
   - **PIN-free mode**, and the minutes until it hides the screen (see §3.1).
+  - **Usual hours of the reservations:** lunch and dinner, each with a switch, a start and an end, saved together. The hours of one day are changed in *Reservas*, without a PIN.
   - **Generate a new recovery code** (see §4).
   - Number of backups to keep.
   - **Ticket:** header and footer text (up to 5 lines and 200 characters each, empty until changed) and paper width (80 mm until changed, or 58), saved together. *(Follow-up)* Printer connection, copies, auto-print, and a test-ticket button.
@@ -394,6 +432,22 @@ Atendido por: Ana
 - The browser print dialog (`window.print`) is not used: it's slow, shows a dialog every time, and its formatting on receipt paper is unreliable.
 - Settings: connection, paper width (58/80 mm), copies, auto-print on/off, and a "Print test ticket" button.
 
+### 5.7 Reservations
+*(Added 2026-12-28 in `reservations`.)* A customer calls, and whoever answers writes the reservation down. What a reservation is, and what each status allows, is in §4.
+
+- **Entry point:** a **Reservations** button in the header, without a PIN. It says how many of today's haven't arrived yet. The screen takes the place of the order view, and *Back to orders* returns to it with the bar as it was.
+- **One day at a time,** today when it opens. Buttons go to the day before, the day after and today, and a calendar goes up to 365 days ahead. The heading adds up the reservations and the people, and says how many don't have a number of people.
+- **Lunch and dinner are two groups,** each with its hours and its totals. Cancelled ones and those who didn't come stay in their place, muted, and don't count.
+- **Taking one** follows the phone call: name, phone, day and time, people, tables, note.
+  - The day of the week, the date, the time and the shift are written in full, to read them back to the customer.
+  - Only tables without a reservation for that lunch or dinner are offered, once there is a valid time. One is suggested: the smallest where everyone fits. Larger groups take several, and the form says how many seats are missing without stopping anything.
+  - If another window takes a table meanwhile, it is no longer chosen and the form says which one it was.
+- **When they come:** *Arrived* is one tap. *Didn't come*, *Change* and *Cancel* are behind a "⋯". None asks for a confirmation, because each change of status can be undone for 5 seconds.
+- **Starting the order:** *Start order* takes the place of *Arrived* and opens the order view with the customer's name (§5.2).
+- **The hours of one day** can be changed here without a PIN, for example to close for dinner. This never cancels a reservation: the app says how many are left out before it saves, and marks them as *outside the hours* so that someone calls them. The usual hours are in Settings (§5.5).
+- **Search** by part of the name or of the phone number, on any day. The next ones come first and then the past ones, up to 50.
+- **Without tables** the screen offers to create them in Manage, because every reservation needs one.
+
 ## 6. Data safety
 
 "Nothing is lost" covers several risks, and each one is handled:
@@ -431,7 +485,7 @@ Atendido por: Ana
 - **Tauri 2** desktop app for **Linux and Windows**. It uses the operating system's built-in web engine (WebKitGTK on Linux, WebView2 on Windows), so the install is small and memory use is low. It feels like a real app: its own window and icon, can start at boot, no browser tab to close by accident, and it can keep the laptop awake.
 - **One API from day one.** The Rust backend runs a small HTTP + WebSocket server (axum). The reception window talks to it the same way the future kitchen screen will, so adding the kitchen screen means adding a page, not rebuilding the backend. On day one it listens on localhost only; LAN access is turned on with the kitchen screen.
 - **The database belongs to the backend.** The UI never runs SQL. Business rules (status transitions, duplicate check, edit-only-when-New, price snapshots) live in Rust and are unit-tested there.
-- **Live updates.** The backend pushes change events (order created, updated, status changed, menu changed) over WebSocket. The UI subscribes instead of polling.
+- **Live updates.** The backend pushes change events (order created, updated, status changed, menu, tables or reservations changed) over WebSocket. The UI subscribes instead of polling.
 - **Tickets:** the Rust backend builds the ticket document and renders it: on-screen preview and on-demand PDF now, ESC/POS printing later. Never the UI, so the future kitchen device can use the same API.
 - **Frontend:** React + TypeScript + Tailwind CSS + shadcn/ui.
 - **Database:** SQLite with versioned migrations. Money stored as integer centavos.
@@ -464,6 +518,8 @@ Atendido por: Ana
   - Adding an item: a "pop" on the tapped tile's badge only.
 - **Highlighted order bar** with −/+ and the total on the Register button.
 - **Duplicate warning + Undo** instead of a confirmation on every order.
+
+**Reservations have their own screen (decided 2026-12-28).** They open from a button in the header, because the phone rings in the middle of an order and there is no time for a PIN. The number on it is what's still to come today, so nobody has to open the screen to know. It doesn't share the page with the order view: a tab next to the recent orders would hide them (Layout C, below).
 
 **Rejected**
 - Layout C (separate "New order" / "Orders" tabs): it hides recent orders while registering.
@@ -509,7 +565,7 @@ To confirm with the restaurant:
 4. Whether the laptop has a **touchscreen**. This affects tile sizing and long-press vs right-click. *(Decided 2026-12-20: the app supports both **Linux and Windows**, so the restaurant's operating system no longer limits the choice of laptop. Both are built and tested in CI.)*
 5. **Tax display:** prices shown as-is, with no tax breakdown (no accounting in scope).
 
-### 10.3 Reservations: details to confirm
+### 10.3 Reservations: confirmed
 
 *(Asked for by the client, added 2026-12-27.)* The client wants to manage in the app the reservations that customers make by phone.
 
@@ -518,10 +574,12 @@ To confirm with the restaurant:
 - Its statuses are booked, arrived, didn't come and cancelled.
 - The receptionist manages them without a manager PIN, because they answer the phone.
 
-To confirm with the restaurant:
-1. **Tables:** do they reserve a specific table, or only a number of people? The app has no tables today.
-2. **Limit:** is there a maximum of people or reservations at the same time?
-3. **Dishes and deposits:** can dishes be ordered in advance? Is there a deposit? A deposit would touch payments, which are out of scope.
+**Answered by the restaurant on 2026-12-28:**
+1. **Tables:** they reserve specific tables, each once for lunch and once for dinner. The app gets tables, only for this (§4).
+2. **Limit:** there is no maximum of people or reservations. The tables are the limit.
+3. **Dishes and deposits:** no dishes in advance and no deposits.
+
+The rules that came out of this are in §4, **Reservation**. Hours by day of the week, such as no dinner on Sundays, are left for later: each date is changed by itself.
 
 ### 10.4 Sales metrics: details to confirm
 
@@ -555,12 +613,10 @@ To confirm with the restaurant:
 8. `order-queue`: statuses, recent orders list, cancel, search.
 9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
 10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next two so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
-11. `reservations`: the reservations made by phone. It needs the answers in §10.3 first.
-12. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. After `reservations`, it can count those too.
+11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
+12. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
 13. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
 14. *(later)* `kitchen-display`.
-
-If the answers about reservations are late, `sales-metrics` can go first: neither needs the other.
 
 *(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.
 

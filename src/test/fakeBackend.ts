@@ -3,8 +3,10 @@ import type { AccessData, Employee } from '@/lib/access'
 import type { BackupInfo, BackupStatus } from '@/lib/backups'
 import type { Category, Menu, MenuItem } from '@/lib/menu'
 import type { Order, OrderLine, OrderList, OrderStatus, Service } from '@/lib/orders'
+import type { Hours, ReservationStatus } from '@/lib/reservations'
 import type { TicketOptions } from '@/lib/restaurant'
 import { searchKey } from '@/lib/text'
+import { FakeReservations, type SentReservation } from './fakeReservations'
 import { fakeTicket, fakeTicketDay } from './fakeTickets'
 
 /** Dates without a year in the UI, whenever the tests run. */
@@ -233,6 +235,7 @@ export class FakeBackend {
   /** The order that each key saved. */
   private readonly keys = new Map<string, number>()
   restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
+  readonly reservations = new FakeReservations()
   ticketOptions: TicketOptions = { header: '', footer: '', paperMm: 80 }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
@@ -260,6 +263,7 @@ export class FakeBackend {
     this.answer('GET', '/api/tickets', (_body, _headers, day) =>
       json(200, fakeTicketDay(this.everyOrder, this.orders.businessDay, day)),
     )
+    this.answerReservations()
     this.answer('GET', '/api/access', () => json(200, this.access))
     this.answer('POST', '/api/session', (body) => this.signIn(body as SignIn))
     this.answer('DELETE', '/api/session', () => new Response(null, { status: 204 }))
@@ -300,6 +304,38 @@ export class FakeBackend {
     })
   }
 
+  /** Does what it does at the start, but its answer never arrives. */
+  loseAnswer(method: string, path: string): void {
+    this.accept(method, path)
+    const answer = this.answers.get(`${method} ${path}`) ?? this.answerById(method, path)!
+    this.answer(method, path, async (...request) => {
+      await answer(...request)
+      throw new TypeError('fetch failed')
+    })
+  }
+
+  /** As *Ana*, now. */
+  private saveHours(day: string, hours: Hours | null): Response {
+    const by = { changedBy: { id: 2, name: 'Ana' }, changedAt: new Date().toISOString() }
+    if (hours) this.reservations.own[day] = { hours, by }
+    else delete this.reservations.own[day]
+    return new Response(null, { status: 204 })
+  }
+
+  /** What `reservations` has. Sends no event: a test announces it. */
+  private answerReservations() {
+    const { reservations } = this
+    this.answer('GET', '/api/tables', () => json(200, { tables: reservations.tables }))
+    this.answer('GET', '/api/reservations', (_body, _headers, day) => json(200, reservations.day(day)))
+    this.answer('GET', '/api/reservations/search', (_body, _headers, text) => json(200, reservations.search(text)))
+    this.answer('GET', '/api/reservations/settings', () => json(200, { dayStart: '04:00', hours: reservations.usual }))
+    this.answer('PUT', '/api/reservations/settings', (body) => {
+      reservations.usual = (body as { hours: Hours }).hours
+      return new Response(null, { status: 204 })
+    })
+    this.answer('POST', '/api/reservations', (body) => json(201, reservations.save(body as SentReservation)))
+  }
+
   /** The refusal of what isn't the manager's PIN. */
   private refusePin(pin: string | undefined): Response | undefined {
     if (pin === undefined) return refusal(403, 'pin_required')
@@ -321,6 +357,8 @@ export class FakeBackend {
 
   /** The routes with the ID of an order or an item. */
   private answerById(method: string, path: string): Answer | undefined {
+    const day = /^\/api\/reservations\/days\/([\d-]+)\/hours$/.exec(path)?.[1]
+    if (method === 'PUT' && day) return (body) => this.saveHours(day, (body as { hours: Hours | null }).hours)
     const id = Number(/\/(\d+)(?:\/|$)/.exec(path)?.[1])
     switch (`${method} ${path.replace(/\d+/, 'id')}`) {
       case 'GET /api/orders/id':
@@ -354,6 +392,12 @@ export class FakeBackend {
           const { reason } = body as { reason: string }
           return this.finish(id, { status: 'cancelled', cancelReason: reason.trim() })
         }
+      case 'PUT /api/reservations/id':
+        return (body) => json(200, this.reservations.save(body as SentReservation, id))
+      case 'POST /api/reservations/id/status':
+        return (body) => json(200, this.reservations.move(id, (body as { to: ReservationStatus }).to))
+      case 'POST /api/reservations/id/status/undo':
+        return () => json(200, this.reservations.move(id, 'booked'))
       case 'PUT /api/menu/items/id/sold-out':
         return (body) => {
           const { soldOut } = body as { soldOut: boolean }

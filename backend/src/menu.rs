@@ -8,7 +8,8 @@ use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
-use crate::text::name_key;
+use crate::placing::moved;
+use crate::text::{name_key, valid_text};
 
 /// Published after every saved change to the menu.
 pub const MENU_CHANGED: &str = "menu.changed";
@@ -244,8 +245,8 @@ pub fn create_item(conn: &Connection, new: NewItem, today: NaiveDate) -> Result<
         category_id: new.category_id,
         name: valid_name(&new.name, MAX_ITEM_NAME)?,
         price_centavos: new.price_centavos,
-        description: valid_text("description", &new.description, MAX_DESCRIPTION)?,
-        short_name: valid_text("shortName", &new.short_name, MAX_SHORT_NAME)?,
+        description: valid_text("description", &new.description, MAX_DESCRIPTION).map_err(MenuError::Invalid)?,
+        short_name: valid_text("shortName", &new.short_name, MAX_SHORT_NAME).map_err(MenuError::Invalid)?,
         popular: new.popular,
         sold_out: new.sold_out,
         active: true,
@@ -283,10 +284,10 @@ pub fn update_item(conn: &Connection, id: i64, changes: ItemChanges, today: Naiv
         item.price_centavos = price;
     }
     if let Some(description) = changes.description {
-        item.description = valid_text("description", &description, MAX_DESCRIPTION)?;
+        item.description = valid_text("description", &description, MAX_DESCRIPTION).map_err(MenuError::Invalid)?;
     }
     if let Some(short_name) = changes.short_name {
-        item.short_name = valid_text("shortName", &short_name, MAX_SHORT_NAME)?;
+        item.short_name = valid_text("shortName", &short_name, MAX_SHORT_NAME).map_err(MenuError::Invalid)?;
     }
     if let Some(popular) = changes.popular {
         item.popular = popular;
@@ -354,7 +355,7 @@ fn check_item(conn: &Connection, item: &Item) -> Result<()> {
 pub fn move_category(conn: &Connection, id: i64, before: Option<i64>) -> Result<i64> {
     find_category(conn, id)?;
     let ids = ids(conn, "SELECT id FROM categories ORDER BY sort_order, id", [])?;
-    for (place, id) in moved(ids, id, before)?.into_iter().enumerate() {
+    for (place, id) in moved(ids, id, before).map_err(MenuError::Invalid)?.into_iter().enumerate() {
         conn.execute("UPDATE categories SET sort_order = ?2 WHERE id = ?1", params![id, place as i64])?;
     }
     Ok(id)
@@ -371,7 +372,7 @@ pub fn move_item(conn: &Connection, id: i64, before: Option<i64>) -> Result<i64>
         "SELECT id FROM menu_items WHERE category_id = ?1 ORDER BY sort_order, id",
         [category],
     )?;
-    for (place, id) in moved(ids, id, before)?.into_iter().enumerate() {
+    for (place, id) in moved(ids, id, before).map_err(MenuError::Invalid)?.into_iter().enumerate() {
         conn.execute("UPDATE menu_items SET sort_order = ?2 WHERE id = ?1", params![id, place as i64])?;
     }
     Ok(id)
@@ -379,23 +380,6 @@ pub fn move_item(conn: &Connection, id: i64, before: Option<i64>) -> Result<i64>
 
 fn ids(conn: &Connection, sql: &str, params: impl rusqlite::Params) -> rusqlite::Result<Vec<i64>> {
     conn.prepare(sql)?.query_map(params, |row| row.get(0))?.collect()
-}
-
-/// `ids` with `id` just before `before`, or last.
-fn moved(mut ids: Vec<i64>, id: i64, before: Option<i64>) -> Result<Vec<i64>> {
-    if before == Some(id) {
-        return Ok(ids);
-    }
-    ids.retain(|other| *other != id);
-    let place = match before {
-        None => ids.len(),
-        Some(before) => ids
-            .iter()
-            .position(|other| *other == before)
-            .ok_or_else(|| MenuError::Invalid("beforeId is not in the same list".into()))?,
-    };
-    ids.insert(place, id);
-    Ok(ids)
 }
 
 fn find_category(conn: &Connection, id: i64) -> Result<Category> {
@@ -429,18 +413,9 @@ fn last_place(conn: &Connection, category_id: i64) -> rusqlite::Result<i64> {
 }
 
 fn valid_name(name: &str, max: usize) -> Result<String> {
-    let name = valid_text("name", name, max)?;
+    let name = valid_text("name", name, max).map_err(MenuError::Invalid)?;
     if name.is_empty() {
         return Err(MenuError::Invalid("name is required".into()));
     }
     Ok(name)
-}
-
-/// The text without surrounding spaces, if it isn't too long.
-fn valid_text(field: &str, text: &str, max: usize) -> Result<String> {
-    let text = text.trim();
-    if text.chars().count() > max {
-        return Err(MenuError::Invalid(format!("{field} must have at most {max} characters")));
-    }
-    Ok(text.to_owned())
 }

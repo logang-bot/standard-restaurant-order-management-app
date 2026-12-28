@@ -1,11 +1,10 @@
-import { SearchIcon, XIcon } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { LoadFailed } from '@/components/manage/parts'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/ui/search-field'
 import { MAX_CUSTOMER_NAME } from '@/lib/draft'
 import { orderLabel, useOrders, type Order } from '@/lib/orders'
 import { isFinished, queueOf } from '@/lib/queue'
+import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 import { useDraft } from './DraftProvider'
@@ -16,20 +15,8 @@ import type { Moves } from './useMoves'
 import type { OrderSearch } from './useOrderSearch'
 import { useSlide } from './useSlide'
 
-const TICK_MS = 30_000
-
 /** For bringing an order into view. */
 export const ORDER_ROW = 'order'
-
-/** The time, every half minute. One for the whole column. */
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), TICK_MS)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
 
 /** *Pedidos de hoy*: the queue of what is in progress, and what has just
  *  finished below it. While something is searched, what was found instead. */
@@ -159,41 +146,14 @@ export function TodaysOrders({
           <p className="font-semibold text-muted-foreground">{text.inProgress(queue.active.length)}</p>
         )}
       </div>
-      <div className="relative mx-4 mt-1 mb-2">
-        <SearchIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-3 my-auto size-5 text-muted-foreground"
-        />
-        <Input
-          aria-label={text.find}
-          placeholder={text.find}
-          maxLength={MAX_CUSTOMER_NAME}
-          autoComplete="off"
-          spellCheck={false}
-          className={cn('pl-10 text-ellipsis', query && 'pr-10', query.trim() && 'border-primary')}
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
-            onQuery('')
-            // So that the next letter searches the dishes again.
-            event.currentTarget.blur()
-          }}
-        />
-        {query && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={text.leaveSearch}
-            title={text.leaveSearch}
-            // It goes away with the text, and the focus with it, as with Esc.
-            className="absolute inset-y-0 right-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onClick={() => onQuery('')}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        )}
-      </div>
+      <SearchField
+        label={text.find}
+        leaveLabel={text.leaveSearch}
+        maxLength={MAX_CUSTOMER_NAME}
+        className="mx-4 mt-1 mb-2"
+        value={query}
+        onChange={onQuery}
+      />
       <div ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-6 [scrollbar-gutter:stable]">
         <div className="relative">
           {search.failed ? (

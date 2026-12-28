@@ -7,13 +7,15 @@
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
-use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
-use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::business_day::{Clock, Moment};
+use crate::db::change::write;
+use crate::db::columns::{parsed, text_enum};
 use crate::settings::{self, QueueOrder};
-use crate::text::name_key;
+use crate::text::{name_key, valid_key, valid_text};
 
 /// Published after every saved change to an order, or to which ones are
 /// listed.
@@ -31,8 +33,6 @@ const MAX_FOUND: usize = 50;
 /// limit it would be a way to cancel an order without a reason, or to go
 /// backwards.
 const UNDO_SECONDS: i64 = 30;
-/// 16 random bytes.
-const KEY_LENGTH: usize = 32;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OrderError {
@@ -63,32 +63,6 @@ pub enum OrderError {
 }
 
 type Result<T> = std::result::Result<T, OrderError>;
-
-/// An enum with the same text in the database and in JSON.
-macro_rules! text_enum {
-    ($(#[$doc:meta])* $name:ident { $($variant:ident = $text:literal),+ $(,)? }) => {
-        $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-        pub enum $name {
-            $(#[serde(rename = $text)] $variant),+
-        }
-
-        impl ToSql for $name {
-            fn to_sql(&self, to: Assign) -> rusqlite::Result<()> {
-                match self { $(Self::$variant => $text),+ }.to_sql(to)
-            }
-        }
-
-        impl FromSql for $name {
-            fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-                match value.as_str()? {
-                    $($text => Ok(Self::$variant),)+
-                    _ => Err(FromSqlError::InvalidType),
-                }
-            }
-        }
-    };
-}
 
 text_enum!(Service { DineIn = "dine_in", Takeaway = "takeaway" });
 
@@ -253,7 +227,7 @@ struct Content {
 
 impl Content {
     fn check(customer_name: &str, service: Service, lines: Vec<NewLine>) -> Result<Self> {
-        let customer_name = valid_text("customerName", customer_name, MAX_CUSTOMER_NAME)?;
+        let customer_name = valid_text("customerName", customer_name, MAX_CUSTOMER_NAME).map_err(invalid)?;
         if customer_name.is_empty() {
             return Err(invalid("customerName is required"));
         }
@@ -270,24 +244,11 @@ impl Content {
                 if !items.insert(line.item_id) {
                     return Err(invalid(format!("item {} is in two lines", line.item_id)));
                 }
-                Ok(NewLine { note: valid_text("note", &line.note, MAX_NOTE)?, ..line })
+                Ok(NewLine { note: valid_text("note", &line.note, MAX_NOTE).map_err(invalid)?, ..line })
             })
             .collect::<Result<_>>()?;
         Ok(Self { customer_name, service, lines })
     }
-}
-
-/// Runs one change in a transaction, with the moment it happens at.
-fn write<T>(
-    conn: &mut Connection,
-    clock: &Clock,
-    change: impl FnOnce(&Connection, Moment) -> Result<T>,
-) -> Result<T> {
-    // Rolled back when dropped by an early return.
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let result = change(&tx, clock.moment())?;
-    tx.commit()?;
-    Ok(result)
 }
 
 /// Saves a new order as `employee`.
@@ -296,7 +257,7 @@ fn write<T>(
 /// first: an order that was saved is returned even if a dish sold out since,
 /// and is not a duplicate of itself.
 pub fn register(conn: &mut Connection, clock: &Clock, employee: i64, new: NewOrder) -> Result<Saved> {
-    let key = valid_key(new.idempotency_key)?;
+    let key = valid_key(new.idempotency_key).map_err(invalid)?;
     let content = Content::check(&new.customer_name, new.service, new.lines)?;
     write(conn, clock, |tx, now| {
         if let Some(order) = select(tx, "o.idempotency_key = ?1", [&key])?.pop() {
@@ -340,11 +301,11 @@ fn registered_content(conn: &Connection, order: i64) -> rusqlite::Result<Content
         params![order, EventKind::Registered],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    let lines = lines_of(conn, order, 1)?
-        .into_iter()
-        .map(|line| NewLine { item_id: line.item_id, quantity: line.quantity, note: line.note })
-        .collect();
-    Ok(Content { customer_name, service, lines })
+    Ok(Content { customer_name, service, lines: as_sent(&lines_of(conn, order, 1)?) })
+}
+
+fn as_sent(lines: &[Line]) -> Vec<NewLine> {
+    lines.iter().map(|line| NewLine { item_id: line.item_id, quantity: line.quantity, note: line.note.clone() }).collect()
 }
 
 /// Refuses an order that looks like a recent one, except `confirmed` and the
@@ -391,7 +352,8 @@ fn quantities(lines: &[Line]) -> BTreeMap<i64, i64> {
 }
 
 /// Changes an order that is still new, as `employee`. Its number, its day, and
-/// when and by whom it was registered stay.
+/// when and by whom it was registered stay. One that already is as the edit asks
+/// stays as it is, whatever its version, so a lost answer can be asked for again.
 ///
 /// Without a duplicate check: the order already passed it, and a correction
 /// brings it closer to what the customer said.
@@ -402,14 +364,14 @@ pub fn edit(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, edit: 
         if order.status != Status::New {
             return Err(OrderError::NotEditable);
         }
+        if content_of(&order) == content && order.total_centavos == edit.total_centavos {
+            return Ok(Saved { order, changed: false });
+        }
         if order.version != edit.version {
             return Err(OrderError::Changed);
         }
         let lines = priced(tx, now.today, &content.lines, &order.lines)?;
         let total = check_total(&lines, edit.total_centavos)?;
-        if (&content.customer_name, content.service, &lines) == (&order.customer_name, order.service, &order.lines) {
-            return Ok(Saved { order, changed: false });
-        }
         let version = order.version + 1;
         tx.execute(
             "UPDATE orders SET customer_name = ?2, customer_key = ?3, service = ?4, total_centavos = ?5, version = ?6
@@ -427,6 +389,10 @@ pub fn edit(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, edit: 
         record(tx, id, EventKind::Edited, Some(order.status), employee, now)?;
         Ok(Saved { order: find(tx, id)?, changed: true })
     })
+}
+
+fn content_of(order: &Order) -> Content {
+    Content { customer_name: order.customer_name.clone(), service: order.service, lines: as_sent(&order.lines) }
 }
 
 /// Cancels an order that was just registered, as `employee`. One that was
@@ -502,7 +468,7 @@ pub fn undo_move(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, f
 /// reason succeeds, so a lost answer can be asked for again. With another one
 /// it doesn't: the user would think that theirs was saved.
 pub fn cancel(conn: &mut Connection, clock: &Clock, employee: i64, id: i64, reason: &str) -> Result<Saved> {
-    let reason = valid_text("reason", reason, MAX_REASON)?;
+    let reason = valid_text("reason", reason, MAX_REASON).map_err(invalid)?;
     if reason.is_empty() {
         return Err(invalid("reason is required"));
     }
@@ -760,16 +726,6 @@ fn read_line(row: &Row) -> rusqlite::Result<Line> {
     })
 }
 
-/// A date or a time, which are stored as text.
-fn parsed<T>(row: &Row, column: usize) -> rusqlite::Result<T>
-where
-    T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'static>,
-{
-    row.get_ref(column)?.as_str()?.parse().map_err(|err| {
-        rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, Box::new(err))
-    })
-}
-
 /// A dish as the menu has it now.
 struct MenuItem {
     name: String,
@@ -789,23 +745,6 @@ fn find_item(conn: &Connection, id: i64, today: NaiveDate) -> Result<MenuItem> {
     .ok_or(OrderError::ItemNotFound)
 }
 
-fn valid_key(key: String) -> Result<String> {
-    if key.len() == KEY_LENGTH && key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        Ok(key)
-    } else {
-        Err(invalid(format!("idempotencyKey must have {KEY_LENGTH} hexadecimal digits")))
-    }
-}
-
 fn invalid(message: impl Into<String>) -> OrderError {
     OrderError::Invalid(message.into())
-}
-
-/// The text without surrounding spaces, if it isn't too long.
-fn valid_text(field: &str, text: &str, max: usize) -> Result<String> {
-    let text = text.trim();
-    if text.chars().count() > max {
-        return Err(invalid(format!("{field} must have at most {max} characters")));
-    }
-    Ok(text.to_owned())
 }

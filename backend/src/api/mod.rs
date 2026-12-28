@@ -9,7 +9,9 @@ pub mod events_ws;
 pub mod health;
 pub mod menu;
 pub mod orders;
+pub mod reservations;
 pub mod restaurant;
+pub mod tables;
 pub mod tickets;
 
 use axum::Router;
@@ -32,6 +34,15 @@ pub use error::{ApiError, ApiJson, ApiPath, ApiQuery};
 /// For a field that can be left out, but not be `null`.
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(input: D) -> Result<Option<T>, D::Error> {
     T::deserialize(input).map(Some)
+}
+
+/// Where to put an entry of a list.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Place {
+    /// `null` moves it last. Required, so forgetting it isn't read as "last".
+    #[serde(deserialize_with = "Option::deserialize")]
+    before_id: Option<i64>,
 }
 
 /// Shared state for every handler.
@@ -97,6 +108,14 @@ fn open_routes() -> Router<AppState> {
         .route("/api/orders/{id}/ticket", get(tickets::ticket))
         .route("/api/orders/{id}/ticket/pdf", post(tickets::save_pdf))
         .route("/api/tickets", get(tickets::day))
+        .route("/api/tables", get(tables::list))
+        .route("/api/reservations", get(reservations::of_day).post(reservations::take))
+        .route("/api/reservations/{id}", put(reservations::edit))
+        .route("/api/reservations/{id}/status", post(reservations::move_to))
+        .route("/api/reservations/{id}/status/undo", post(reservations::undo_move))
+        .route("/api/reservations/search", get(reservations::search))
+        .route("/api/reservations/settings", get(reservations::usual_hours))
+        .route("/api/reservations/days/{day}/hours", put(reservations::save_hours_of_day))
         .route("/api/restaurant", get(restaurant::data))
         .route("/api/backups", get(backups::status))
         // Checks by itself who may do it.
@@ -118,6 +137,10 @@ fn management_routes() -> Router<AppState> {
         .route("/api/menu/items/{id}", patch(menu::update_item))
         .route("/api/menu/items/{id}/move", post(menu::move_item))
         .route("/api/orders/settings", put(orders::save_settings))
+        .route("/api/reservations/settings", put(reservations::save_usual_hours))
+        .route("/api/tables", post(tables::create))
+        .route("/api/tables/{id}", patch(tables::update))
+        .route("/api/tables/{id}/move", post(tables::place))
         .route("/api/restaurant", put(restaurant::save))
         .route("/api/backups", post(backups::take))
         .route("/api/backups/settings", put(backups::save_settings))

@@ -72,6 +72,18 @@ export function useForm<Field extends string>() {
   return { form, errors, saving, refuse, clearError, save }
 }
 
+/** Gives the focus back when a dialog closes: to what had it when it opened, or
+ *  to `returnFocus` where that one is gone by then, such as an entry of a menu.
+ *  It isn't scrolled into view: what was saved can have taken it far away. */
+export function useFocusReturn(returnFocus?: () => HTMLElement | null) {
+  const [opener] = useState(() => document.activeElement)
+  return (event: Event) => {
+    event.preventDefault()
+    const target = returnFocus ? returnFocus() : opener
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true })
+  }
+}
+
 /** A dialog with a form. The buttons, and an error that belongs to no field,
  *  stay in view while long forms scroll. */
 export function FormDialog({
@@ -89,7 +101,8 @@ export function FormDialog({
   children,
 }: {
   title: string
-  submitLabel: string
+  /** Without it, the form can only be closed. */
+  submitLabel?: string
   submitIcon?: ReactNode
   closeLabel?: string
   /** What it does can't be undone. */
@@ -97,13 +110,13 @@ export function FormDialog({
   form: React.RefObject<HTMLFormElement | null>
   saving: boolean
   error?: string
-  /** What gets the focus when it has closed. It isn't scrolled into view: what
-   *  was saved can have taken it far away. */
+  /** What gets the focus when it has closed, if it isn't what opened it. */
   returnFocus?: () => HTMLElement | null
   onSubmit: () => void
   onClose: () => void
   children: ReactNode
 }) {
+  const giveFocusBack = useFocusReturn(returnFocus)
   function submit(event: FormEvent) {
     event.preventDefault()
     onSubmit()
@@ -114,11 +127,7 @@ export function FormDialog({
         className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-xl"
         aria-describedby={undefined}
         onInteractOutside={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => {
-          if (!returnFocus) return
-          event.preventDefault()
-          returnFocus()?.focus({ preventScroll: true })
-        }}
+        onCloseAutoFocus={giveFocusBack}
       >
         <DialogTitle className="px-6 pt-6 pb-2">{title}</DialogTitle>
         <form ref={form} noValidate className="flex min-h-0 flex-col" onSubmit={submit}>
@@ -129,10 +138,12 @@ export function FormDialog({
               <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
                 {closeLabel}
               </Button>
-              <Button type="submit" variant={danger ? 'destructive' : 'default'} disabled={saving} aria-busy={saving}>
-                {submitIcon}
-                {submitLabel}
-              </Button>
+              {submitLabel && (
+                <Button type="submit" variant={danger ? 'destructive' : 'default'} disabled={saving} aria-busy={saving}>
+                  {submitIcon}
+                  {submitLabel}
+                </Button>
+              )}
             </DialogFooter>
           </div>
         </form>

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatRelative, formatShortDate, formatTime, localDate } from './dates'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  formatDateTime, formatDay, formatDayInFull, formatRelative, formatShortDate, formatTime, localDate,
+} from './dates'
 
 const now = new Date(2026, 11, 20, 12, 0, 0) // 20 Dec 2026, 12:00 local time
 const ago = (ms: number) => new Date(now.getTime() - ms)
@@ -51,5 +53,38 @@ describe('formatRelative', () => {
     ['2 seconds in the future', -2_000, 'hace un momento'],
   ])('%s', (_label, ms, expected) => {
     expect(formatRelative(ago(ms), now)).toBe(expected)
+  })
+})
+
+describe('days with their day of the week', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('are short, with the year only when it is another one', () => {
+    expect(formatDay('2026-12-26', now)).toBe('sáb 26 dic')
+    expect(formatDay('2027-01-02', now)).toBe('sáb 2 ene 2027')
+    expect(formatDay('2026-12-30', now)).toBe('mié 30 dic')
+  })
+
+  it('are in full', () => {
+    expect(formatDayInFull('2026-12-26')).toBe('sábado 26 de diciembre')
+  })
+
+  it.each([
+    ['2026-12-21', 'lun', 'lunes'],
+    ['2026-12-22', 'mar', 'martes'],
+    ['2026-12-23', 'mié', 'miércoles'],
+    ['2026-12-24', 'jue', 'jueves'],
+    ['2026-12-25', 'vie', 'viernes'],
+    ['2026-12-26', 'sáb', 'sábado'],
+    ['2026-12-27', 'dom', 'domingo'],
+  ])('%s is %s', (day, short, full) => {
+    expect(formatDay(day, now)).toMatch(new RegExp(`^${short} `))
+    expect(formatDayInFull(day)).toMatch(new RegExp(`^${full} `))
+  })
+
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('are the same in %s', (zone) => {
+    vi.stubEnv('TZ', zone)
+    expect(formatDay('2026-12-26', now)).toBe('sáb 26 dic')
+    expect(formatDayInFull('2026-12-26')).toBe('sábado 26 de diciembre')
   })
 })

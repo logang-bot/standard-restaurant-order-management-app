@@ -10,9 +10,9 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::AppState;
 use super::auth::CurrentUser;
 use super::error::{ApiError, ApiJson, ApiPath};
+use super::{AppState, Place};
 use crate::menu::{
     self, CategoryChanges, ItemChanges, MENU_CHANGED, Menu, MenuError, NewCategory, NewItem,
 };
@@ -22,14 +22,6 @@ pub struct Changed {
     /// The category or item that was created or changed.
     id: i64,
     menu: Menu,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Move {
-    /// `null` moves it last. Required, so forgetting it isn't read as "last".
-    #[serde(deserialize_with = "Option::deserialize")]
-    before_id: Option<i64>,
 }
 
 /// Nothing else: this route needs no manager access.
@@ -81,7 +73,7 @@ pub async fn update_category(
 pub async fn move_category(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<i64>,
-    ApiJson(to): ApiJson<Move>,
+    ApiJson(to): ApiJson<Place>,
 ) -> Result<Json<Changed>, ApiError> {
     change(&state, move |tx, _| menu::move_category(tx, id, to.before_id)).await
 }
@@ -120,7 +112,7 @@ pub async fn set_sold_out(
 pub async fn move_item(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<i64>,
-    ApiJson(to): ApiJson<Move>,
+    ApiJson(to): ApiJson<Place>,
 ) -> Result<Json<Changed>, ApiError> {
     change(&state, move |tx, _| menu::move_item(tx, id, to.before_id)).await
 }

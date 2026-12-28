@@ -13,6 +13,7 @@ import { es } from '@/strings/es'
 import { ConfirmDialog } from './ConfirmDialog'
 import { MinutesField, validMinutes } from './MinutesField'
 import { PinFreeMode } from './PinFreeMode'
+import { ReservationHours } from './ReservationHours'
 import { TicketSettings } from './TicketSettings'
 
 const DEFAULT_MINUTES = 10
@@ -24,7 +25,7 @@ interface Draft {
 }
 
 /** *Ajustes*: the restaurant's name, the ticket, the duplicate warning, the order of the
- *  queue, PIN login, the idle lock, the PIN-free mode and the recovery code. */
+ *  queue, the hours of the reservations, PIN login, the idle lock, the PIN-free mode and the recovery code. */
 export function SettingsScreen() {
   const { data } = useAccess()
   return (
@@ -33,6 +34,7 @@ export function SettingsScreen() {
       <AboutRestaurant />
       <DuplicateWindow />
       <OrderOfQueue />
+      <ReservationHours />
       {data && <PinSettings data={data} />}
       {data && <PinFreeMode data={data} />}
       {data && <RecoveryCode />}

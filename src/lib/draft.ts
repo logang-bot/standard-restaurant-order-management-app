@@ -1,5 +1,6 @@
 import type { Menu, MenuItem } from './menu'
 import type { Order, Service } from './orders'
+import { newKey } from './key'
 
 /** The backend checks the same limits (backend/src/orders.rs). */
 export const MAX_CUSTOMER_NAME = 40
@@ -11,6 +12,14 @@ export interface DraftLine {
   itemId: number
   quantity: number
   note: string
+}
+
+/** What an order says, as it is sent. */
+export interface OrderContent {
+  customerName: string
+  service: Service
+  lines: DraftLine[]
+  totalCentavos: number
 }
 
 /** Why the changes to an order can't be saved any more. */
@@ -29,10 +38,13 @@ export interface Draft {
   editing?: Order
   /** The backend refused those changes. */
   conflict?: Conflict
+  /** Those changes as they were last sent without an answer. They may have been
+   *  saved. */
+  unanswered?: OrderContent
 }
 
 /** What happens to the drafts. The last one is in the bar, and the others wait
- *  below it. Except for the last three, it's always about the one in the bar. */
+ *  below it. Except for the last four, it's always about the one in the bar. */
 export type DraftAction =
   | { type: 'add'; itemId: number }
   | { type: 'remove'; itemId: number }
@@ -48,13 +60,8 @@ export type DraftAction =
   /** It had been saved already: the rest is a change to that order. */
   | { type: 'edit'; key: string; order: Order }
   | { type: 'refused'; key: string; conflict: Conflict }
-
-/** 16 random bytes. `crypto.randomUUID` needs a secure context, which not
- *  every webview gives the app. */
-function newKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
+  /** `editing` is the order that the changes were sent for. */
+  | { type: 'unanswered'; key: string; editing: Order; content: OrderContent }
 
 export function newDraft(): Draft {
   return { key: newKey(), customerName: '', service: 'dine_in', lines: [] }
@@ -74,6 +81,31 @@ export function draftOf({ customerName, service, lines }: Order): Draft {
 export function editOf(order: Order): Draft {
   return { ...draftOf(order), editing: order }
 }
+
+/** What a draft says, with its lines as the bar shows them. */
+export const contentOf = ({ customerName, service, lines }: Draft, shown: BarLine[]): OrderContent => ({
+  customerName: customerName.trim(),
+  service,
+  lines,
+  totalCentavos: totalOf(shown),
+})
+
+/** A draft whose changes were saved without an answer goes on from the order that
+ *  has them, `now`. */
+export function caughtUp(draft: Draft, now: Order | undefined): Draft {
+  const wasSaved = now && draft.unanswered && says(now, draft.unanswered)
+  return wasSaved ? { ...draft, editing: now, conflict: undefined } : draft
+}
+
+const says = (order: Order, { customerName, service, lines, totalCentavos }: OrderContent) =>
+  order.customerName === customerName &&
+  order.service === service &&
+  order.totalCentavos === totalCentavos &&
+  order.lines.length === lines.length &&
+  order.lines.every((line, index) => isSameLine(line, lines[index]!))
+
+const isSameLine = (one: DraftLine, other: DraftLine) =>
+  one.itemId === other.itemId && one.quantity === other.quantity && one.note === other.note
 
 /** A new order with nothing worth keeping. */
 export function isEmpty(draft: Draft): boolean {
@@ -131,6 +163,8 @@ export function drafting(drafts: Draft[], action: DraftAction): Draft[] {
       return replace(action.key, { editing: action.order })
     case 'refused':
       return replace(action.key, { conflict: action.conflict })
+    case 'unanswered':
+      return replace(action.key, { editing: action.editing, unanswered: action.content })
   }
 }
 

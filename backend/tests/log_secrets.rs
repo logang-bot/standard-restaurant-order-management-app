@@ -89,6 +89,26 @@ fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
+/// Of the customers of [`use_reservations`]. None of it can be in the log.
+const OF_CUSTOMERS: [&str; 5] = ["zenobia", "79990001", "alergia", "eustaquio", "78880002"];
+
+/// Takes a reservation, refuses another one for the same table and searches a
+/// name and a number. `send` gives the method, the path and the body as someone
+/// who is working and has manager access.
+fn use_reservations(send: impl Fn(&str, &str, &str) -> serde_json::Value) {
+    let new = |key: &str, name: &str, phone: &str| {
+        let day = chrono::Local::now().date_naive() + chrono::Days::new(1);
+        format!(r#"{{"idempotencyKey":"{key:0>32}","customerName":"{name}","phone":"{phone}","day":"{day}","time":"20:00","tableIds":[1],"note":"alergia"}}"#)
+    };
+    assert_eq!(send("POST", "/api/tables", r#"{"name":"Mesa","seats":4}"#)["id"], 1);
+    assert_eq!(send("POST", "/api/reservations", &new("1", "zenobia", "79990001"))["customerName"], "zenobia");
+    assert_eq!(send("POST", "/api/reservations", &new("2", "eustaquio", "78880002"))["error"]["code"], "reservation_table_unavailable");
+    assert_eq!(send("PUT", "/api/reservations/1", r#"{"customerName":"eustaquio"}"#)["error"]["code"], "bad_request");
+    for wrong in ["text=zenobia", "text=78880002", "eustaquio=1", "text=eustaquio%ff"] {
+        send("GET", &format!("/api/reservations/search?{wrong}"), "");
+    }
+}
+
 /// Creates PINs, enters them right, wrong and malformed, registers an order,
 /// searches one, and uses the recovery code. Returns everything that must not be in the log.
 async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<String> {
@@ -136,6 +156,7 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
         for wrong in ["text=zacarias&zacarias=1", "zacarias=1", "text=zacarias%ff"] {
             send("GET", &format!("/api/orders/search?{wrong}"), "", "");
         }
+        use_reservations(|method, path, body| send_as(method, path, &session, &manage, "", body));
         // Refused, which logs more than a success.
         assert_eq!(send_as("PUT", "/api/orders/1", &session, "", "", "{}")["error"]["code"], "bad_request");
         for body in [
@@ -162,6 +183,7 @@ async fn use_every_secret(addr: std::net::SocketAddr, token: String) -> Vec<Stri
                 .map(String::from)
                 .into();
         secrets.push("zacarias".into());
+        secrets.extend(OF_CUSTOMERS.map(String::from));
         secrets.extend([manage, session, code.replace('-', ""), code]);
         secrets.extend([text(&recovered["token"]), text(&recovered["recoveryCode"]), new_code]);
         secrets

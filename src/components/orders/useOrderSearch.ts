@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { RELOAD_ON, type Order } from '@/lib/orders'
 import { searchKey } from '@/lib/text'
-
-/** After the last character. */
-const WAIT_MS = 150
+import { useSettled } from '@/lib/useSettled'
 
 /** Shape of `/api/orders/search` (see backend/src/orders.rs). */
 interface Found {
@@ -60,10 +58,9 @@ export function useOrderSearch(query: string): OrderSearch {
 
   useEffect(() => {
     wanted.current = text
-    if (!text) return
-    const timer = setTimeout(ask, WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [text, ask])
+  }, [text])
+
+  useSettled(text, ask)
 
   useEffect(ask, [ask, reloadCount])
 

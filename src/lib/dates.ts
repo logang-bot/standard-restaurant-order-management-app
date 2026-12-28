@@ -1,4 +1,5 @@
 import { es } from '@/strings/es'
+import { partsOf } from './calendar'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -14,6 +15,20 @@ export function localDate(day: string): Date {
 export function formatShortDate(date: Date, now: Date = new Date()): string {
   const base = `${date.getDate()} ${es.dates.months[date.getMonth()]}`
   return date.getFullYear() === now.getFullYear() ? base : `${base} ${date.getFullYear()}`
+}
+
+/** A day to plan for: "sáb 26 dic", or "sáb 2 ene 2027" when the year differs
+ *  from `now`'s. */
+export function formatDay(day: string, now: Date = new Date()): string {
+  const { year, month, date, weekday } = partsOf(day)
+  const base = `${es.dates.weekdays[weekday]!.slice(0, 3)} ${date} ${es.dates.months[month]}`
+  return year === now.getFullYear() ? base : `${base} ${year}`
+}
+
+/** "sábado 26 de diciembre". */
+export function formatDayInFull(day: string): string {
+  const { month, date, weekday } = partsOf(day)
+  return es.dates.fullDay(es.dates.weekdays[weekday]!, date, month)
 }
 
 /** 24-hour time, e.g. "00:30", "12:41". */

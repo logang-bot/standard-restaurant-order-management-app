@@ -216,12 +216,17 @@ Editing SHALL keep the order's number, its business day, and when and by whom it
 - **THEN** #7 still says it was registered by *Ana*, and its history says that *Luis* edited it
 
 ### Requirement: Edits don't overwrite each other
-An edit SHALL say which version of the order it started from. If the order has changed since, it SHALL be refused with `order_changed` and nothing saved.
+An edit SHALL say which version of the order it started from. If the order has changed since, it SHALL be refused with `order_changed` and nothing saved, unless the order already is as the edit asks.
 
 #### Scenario: Edited in two windows
 - **GIVEN** #7 is open for editing in two windows
 - **WHEN** one saves its changes, and then the other
 - **THEN** the second is refused with `order_changed`, and #7 has the changes of the first
+
+#### Scenario: The answer to an edit was lost
+- **GIVEN** an edit of #7 was saved, but its answer never reached the window
+- **WHEN** the same edit is sent again, with the version it started from
+- **THEN** it succeeds with #7 as it was saved, and neither the order nor its history changes
 
 #### Scenario: Nothing changed
 - **WHEN** an edit is saved without any difference
