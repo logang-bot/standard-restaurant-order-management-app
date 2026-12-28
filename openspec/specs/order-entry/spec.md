@@ -7,7 +7,7 @@ The order view: where someone at the counter picks dishes, registers the order i
 ## Requirements
 
 ### Requirement: Order view
-While Administrar is closed, the app SHALL show the menu, the order bar and *Pedidos de hoy* together, without any navigation between them.
+While neither Administrar nor *Reservas* is open, the app SHALL show the menu, the order bar and *Pedidos de hoy* together, without any navigation between them.
 
 #### Scenario: Opening the app
 - **WHEN** the app opens and someone chooses their name
@@ -367,7 +367,7 @@ The card of an order SHALL have an *Editar* button only while the order is *Nuev
 - **THEN** *Guardar cambios* is disabled
 
 ### Requirement: Set a half-made order aside
-Undoing or editing an order while the bar has another one SHALL set that one aside. The bar SHALL say that there is one waiting and that it will come back. It SHALL come back as it was when the other is registered, saved, emptied or discarded, and a message SHALL say which one it is.
+Undoing or editing an order, or starting one from a reservation, while the bar has another one SHALL set that one aside. The bar SHALL say that there is one waiting and that it will come back. It SHALL come back as it was when the other is registered, saved, emptied or discarded, and a message SHALL say which one it is.
 
 #### Scenario: Edit in the middle of an order
 - **GIVEN** the bar has 2 dishes for *Rosa*
@@ -380,8 +380,19 @@ Undoing or editing an order while the bar has another one SHALL set that one asi
 - **THEN** the bar has the order of #9 and says that there is another one waiting
 - **AND** once it is registered again, the bar has the next customer's dish
 
+#### Scenario: Start from a reservation
+- **GIVEN** the bar has 2 dishes for *Rosa*
+- **WHEN** the user clicks *Empezar pedido* on the reservation of *Carla*
+- **THEN** the bar has a new order for *Carla* and says that there is another one waiting
+- **AND** once it is registered or emptied, the bar has the 2 dishes for *Rosa* again
+
+#### Scenario: Start from a reservation while editing
+- **GIVEN** the user is editing #7
+- **WHEN** they open *Reservas* and click *Empezar pedido*
+- **THEN** the changes to #7 are set aside, and come back when the new order is finished
+
 ### Requirement: A half-made order is kept
-What is in the bar, or set aside, SHALL be kept when the app locks, the screen hides, the user changes, or Administrar is opened and closed. The order SHALL be registered by whoever is the current user at that moment.
+What is in the bar, or set aside, SHALL be kept when the app locks, the screen hides, the user changes, or Administrar or *Reservas* is opened and closed. The order SHALL be registered by whoever is the current user at that moment.
 
 #### Scenario: The app locks
 - **GIVEN** PIN login is on with an idle lock, and *Ana* left an order half made
@@ -397,6 +408,11 @@ What is in the bar, or set aside, SHALL be kept when the app locks, the screen h
 - **GIVEN** the PIN-free mode hid the screen with an order half made
 - **WHEN** someone presses a key
 - **THEN** the order is as it was, and the key did nothing else
+
+#### Scenario: Reservas
+- **GIVEN** the bar has dishes for a customer at the counter, and the phone rings
+- **WHEN** the user opens *Reservas*, takes a reservation and clicks *Volver a pedidos*
+- **THEN** the bar is as it was
 
 ### Requirement: Mark sold out from a tile
 Right-clicking a tile, or pressing and holding it on a touch screen, SHALL offer to mark the dish sold out, or available again if it was. It SHALL ask for a confirmation and SHALL NOT need a PIN. A dish marked this way SHALL be taken out of the bar, except for what an order being edited already had, and the confirmation SHALL say so. The empty bar SHALL say how to do it, and so SHALL each tile when the pointer rests on it.
