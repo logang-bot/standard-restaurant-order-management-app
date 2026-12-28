@@ -35,6 +35,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
 - A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
+- A **redesign of the whole app**, with a more elegant look *(idea added 2026-12-28, planned for later)*. See [§10.6](#106-redesign-planned)
 
 **Out of scope for now**
 - Accounting, payments, cash register, invoicing
@@ -527,7 +528,7 @@ Atendido por: Ana
 - Layout A2 (recent orders under the category pills): too few orders visible, and it splits the pills from the tiles they control.
 - A confirmation dialog on every order.
 
-**Visual style (decided 2026-12-25): Nítido.** It was chosen over Cálido; both can still be seen in the clickable demo (`docs/demo/`). Its tokens are in [`DESIGN.md`](../DESIGN.md), and `visual-theme` brings them into the app. It also has a dark variant, chosen with a button in the header; light is the default. It reuses the dark surfaces of the demo's Nocturno option with Nítido's teal. The prototype's look was a placeholder. A logo is still to do.
+**Visual style (decided 2026-12-25): Nítido.** It was chosen over Cálido; both can still be seen in the clickable demo (`docs/demo/`). Its tokens are in [`DESIGN.md`](../DESIGN.md), and `visual-theme` brings them into the app. It also has a dark variant, chosen with a button in the header; light is the default. It reuses the dark surfaces of the demo's Nocturno option with Nítido's teal. The prototype's look was a placeholder. A logo is still to do. A redesign is planned, and Nítido stays until it is built: see [§10.6](#106-redesign-planned).
 
 ## 9. Future: kitchen display
 
@@ -618,6 +619,29 @@ To ask the restaurant before building it:
 1. **Whether they would use it,** because someone has to draw it once and keep it as the furniture is.
 2. **Whether the tables are in one room or in several,** such as a second floor or a terrace.
 
+### 10.6 Redesign: planned
+
+*(Idea added 2026-12-28. Nothing is built yet, and it has no OpenSpec change yet.)* The whole app gets a more elegant look, and some screens also work differently. The drawings are in the design project (§11, item 10): the page *Elegant pilot* of *Pedidos screens*.
+
+**What the drawings show**
+- **The look:** cream and gold instead of white and teal, with a dark version. Headings in Cormorant Garamond and the rest in Jost, rounder shapes, and dialogs that look like glass.
+- **The header:** the title in the middle, the theme and the current user at the left, *Reservas* and *Administrar* at the right.
+- ***¿Quién está atendiendo?*** is over a photo of the restaurant.
+- **The order area appears with the first dish:** as a ticket at the side in a wide window, and as a strip at the bottom in one under 1280px.
+
+**How it will be done:** with a proposal first and then its tasks, like the other changes, because it changes what the specs say and not only the colours. The proposal is written when the work is about to start, because the drawings can still change. `DESIGN.md` is updated before any code. The rules in the backend stay as they are.
+
+To settle in the proposal:
+1. **The order area.** The drawing that adapts to the window is the last one, and options A, B and C are still next to it. Today an empty order bar is always in view, says how to begin and has the customer's name. If it is hidden while empty, those need another place.
+2. **What isn't drawn in this style yet:** *Reservas*, the PIN pad, the first-time setup and the ticket. In dark, only the order screen is.
+3. **Small and thin text.** The drawings have 14px in the dialogs and 13px in *Reservas* and *Administrar*, and the app asks for 16. Their headings have a weight of 300, and `DESIGN.md` starts at 400.
+4. **The fonts.** The drawings load them from the internet. The app has to carry them inside.
+5. **The glass effect.** Its text has to be readable over anything, and it has to be fast on Linux, on Windows and on the restaurant's laptop.
+6. **The photo.** Who provides it, and where it is kept: backups copy only the database.
+
+To ask the restaurant before building it:
+1. **Whether they like it,** because they chose Nítido on 2026-12-25.
+
 ## 11. Mapping to OpenSpec
 
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
@@ -633,15 +657,16 @@ To ask the restaurant before building it:
 7. `order-registration`: the main flow, duplicate check, Undo, edit-while-New. It also assigns the daily number, which is the talonario number.
 8. `order-queue`: statuses, recent orders list, cancel, search.
 9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
-10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next three so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
+10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next four so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
-12. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
-13. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
-14. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
-15. *(later)* `kitchen-display`.
+12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Noted on 2026-12-28 and not started. It goes before the next two so that their screens are built once, in the new look.
+13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
+14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
+15. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
+16. *(later)* `kitchen-display`.
 
 *(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.
 
 *(Changed 2026-12-27)* `talonarios` and `ticket-printing` had a separate block and are now in the list. The design project, `reservations` and `sales-metrics` are new.
 
-*(Changed 2026-12-28)* `floor-plan` is new, after `reservations`.
+*(Changed 2026-12-28)* `floor-plan` is new, after `reservations`. `ui-redesign` is new too, between the two.

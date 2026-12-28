@@ -9,7 +9,7 @@ The form of a reservation offers the tables as a list of names. Someone who does
 This change implements docs/design.md:
 - §2 Scope, **Floor plan**.
 - §10.5 Floor plan, with what was decided on 2026-12-28.
-- §11 proposal 12, `floor-plan`.
+- §11 proposal 13, `floor-plan`.
 
 ## What Changes
 
