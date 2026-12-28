@@ -621,26 +621,28 @@ To ask the restaurant before building it:
 
 ### 10.6 Redesign: planned
 
-*(Idea added 2026-12-28. Nothing is built yet, and it has no OpenSpec change yet.)* The whole app gets a more elegant look, and some screens also work differently. The drawings are in the design project (§11, item 10): the page *Elegant pilot* of *Pedidos screens*.
+*(Idea added 2026-12-28. The whole plan is in `openspec/changes/ui-redesign/`. Nothing is built yet.)* The whole app gets a more elegant look, called *Elegante*, in place of Nítido. The order screen also works a little differently. The drawings are in the design project (§11, item 10), *Pedidos screens*, where every screen has the new look in light and dark.
 
 **What the drawings show**
 - **The look:** cream and gold instead of white and teal, with a dark version. Headings in Cormorant Garamond and the rest in Jost, rounder shapes, and dialogs that look like glass.
 - **The header:** the title in the middle, the theme and the current user at the left, *Reservas* and *Administrar* at the right.
-- ***¿Quién está atendiendo?*** is over a photo of the restaurant.
 - **The order area appears with the first dish:** as a ticket at the side in a wide window, and as a strip at the bottom in one under 1280px.
 
-**How it will be done:** with a proposal first and then its tasks, like the other changes, because it changes what the specs say and not only the colours. The proposal is written when the work is about to start, because the drawings can still change. `DESIGN.md` is updated before any code. The rules in the backend stay as they are.
+**Decided on 2026-12-28**
+- **The order area is hidden while the order is empty,** as drawn. It also appears with only a customer's name, from a search or from a reservation. The option that is always in view was rejected: the menu would always have less space.
+- **There is no photo of the restaurant for now.** *¿Quién está atendiendo?* and the first-time setup have a background of colour. A photo needs someone to provide it and a place that backups copy.
+- **The text has the sizes and weights of the drawings:** 13px for *Reservas*, *Administrar* and the notes of an order, 14px for the description of a dialog, and thin headings. Everything else stays at 16px or more.
 
-To settle in the proposal:
-1. **The order area.** The drawing that adapts to the window is the last one, and options A, B and C are still next to it. Today an empty order bar is always in view, says how to begin and has the customer's name. If it is hidden while empty, those need another place.
-2. **What isn't drawn in this style yet:** *Reservas*, the PIN pad, the first-time setup and the ticket. In dark, only the order screen is.
-3. **Small and thin text.** The drawings have 14px in the dialogs and 13px in *Reservas* and *Administrar*, and the app asks for 16. Their headings have a weight of 300, and `DESIGN.md` starts at 400.
-4. **The fonts.** The drawings load them from the internet. The app has to carry them inside.
-5. **The glass effect.** Its text has to be readable over anything, and it has to be fast on Linux, on Windows and on the restaurant's laptop.
-6. **The photo.** Who provides it, and where it is kept: backups copy only the database.
+**Proposed in the change**
+- *(Builder call)* The tiles move once, when the order area appears. A second quick tap in the same place still counts for the same dish.
+- *(Builder call)* A line under the categories says how to begin and how to mark a dish sold out, which the empty bar said.
+- *(Builder call)* Some colours are darker than drawn and the glass is less see-through, so that everything can be read. The measures are in the design of the change.
+- *(Builder call)* The fonts are inside the app, because it works without internet.
+
+The rules in the backend stay as they are, and `DESIGN.md` is updated before any code.
 
 To ask the restaurant before building it:
-1. **Whether they like it,** because they chose Nítido on 2026-12-25.
+1. **Whether they like it,** because they chose Nítido on 2026-12-25. It is the first task of the change.
 
 ## 11. Mapping to OpenSpec
 
@@ -659,7 +661,7 @@ To ask the restaurant before building it:
 9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
 10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next four so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
-12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Noted on 2026-12-28 and not started. It goes before the next two so that their screens are built once, in the new look.
+12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Planned on 2026-12-28 and not started. It goes before the next two so that their screens are built once, in the new look.
 13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
 14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
 15. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
