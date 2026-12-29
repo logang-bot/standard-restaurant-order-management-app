@@ -342,7 +342,7 @@ In the installed app on Windows:
 
 On the restaurant's laptop, whatever its system:
 
-- [ ] **The blur of the dialogs.** Open and close *¿Marcar … como agotado?* several times with a full menu: if it isn't smooth, tell whoever maintains the app. Turning the blur off is one line (`openspec/changes/ui-redesign/design.md` §6).
+- [ ] **The blur of the dialogs.** Open and close *¿Marcar … como agotado?* several times with a full menu: if it isn't smooth, tell whoever maintains the app. Turning the blur off is one line (`openspec/changes/archive/2026-12-28-ui-redesign/design.md` §6).
 - [ ] **The small text,** read from where the receptionist stands: *Reservas* and *Administrar* in the header (13 px), the notes of an order (13 px) and the description of a dialog (14 px). Also the thin titles. In the light of the counter, in light and in dark.
 - [ ] **The gold and the amber.** The main button, a chosen category and a warning can be told apart at a glance.
 

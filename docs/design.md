@@ -623,7 +623,7 @@ To ask the restaurant before building it:
 
 ### 10.6 Redesign
 
-*(Idea added 2026-12-28, and built the same day. The whole plan is in `openspec/changes/ui-redesign/`, until it is archived.)* The whole app has a more elegant look, called *Elegante*, in place of Nítido. The order screen also works a little differently. The drawings are in the design project (§11, item 10), *Pedidos screens*, where every screen has the new look in light and dark.
+*(Idea added 2026-12-28, and built the same day. The whole plan is in `openspec/changes/archive/2026-12-28-ui-redesign/`.)* The whole app has a more elegant look, called *Elegante*, in place of Nítido. The order screen also works a little differently. The drawings are in the design project (§11, item 10), *Pedidos screens*, where every screen has the new look in light and dark.
 
 **What the drawings show**
 - **The look:** cream and gold instead of white and teal, with a dark version. Headings in Cormorant Garamond and the rest in Jost, rounder shapes, and dialogs that look like glass.
