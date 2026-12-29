@@ -10,7 +10,7 @@ const focusClasses = (element: HTMLElement) =>
 describe('shared controls', () => {
   it('a button renders with the default variant classes', () => {
     render(<Button>Probar</Button>)
-    expect(screen.getByRole('button', { name: 'Probar' })).toHaveClass('bg-primary')
+    expect(screen.getByRole('button', { name: 'Probar' })).toHaveClass('bg-gold')
   })
 
   it('show the same focus ring, destructive buttons included', () => {

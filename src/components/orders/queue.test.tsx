@@ -1,6 +1,3 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +9,7 @@ import {
   register, said, search, tap, tile, today,
 } from '@/test/orderView'
 import { button, click, front, inFront, openManage, press, reduceMotion, settle, type } from '@/test/renderApp'
+import { styles } from '@/test/styles'
 
 let backend: FakeBackend
 
@@ -298,8 +296,7 @@ describe('what moves when the queue changes', () => {
   })
 
   it('leaves a new card its height from the start, so it can be scrolled into view', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
-    const keyframes = /@keyframes card-in \{[\s\S]*?\n {2}\}/.exec(css)![0]
+    const keyframes = /@keyframes card-in \{[\s\S]*?\n {2}\}/.exec(styles)![0]
     expect(keyframes).toContain('translateX')
     expect(keyframes).not.toContain('grid-template-rows')
   })

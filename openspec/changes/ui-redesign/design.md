@@ -37,10 +37,11 @@ It is rewritten before any code, because the design hooks check the styles again
 
 - **Name:** Elegante. Custom personality, a counter tool with a serious and elegant look.
 - **Type scale:** 12 13 14 16 18 19 20 22 24 28 30, in `rem`. New: 13 for notes, 19 for the title of a dialog, 22 for the title of a panel, 30 for the title of a page.
-- **Weights:** headings 300, dialog titles and labels 500, buttons and text 400, names of dishes and order numbers 600 in Cormorant.
-- **Radius:** 6, 12, 20, 28 and full. Fields 12, cards and tiles 20, dialogs and the bar 28, buttons and chips full. The drawings also have 14, 18, 24 and 30, which become the nearest of these.
+- **Typefaces:** Cormorant Garamond only for headings, with the titles of the dialogs. Names of dishes, order numbers and the rest are in Jost. *(2026-12-28)* The stylesheet of the drawings asks for Cormorant in the three, but another of its rules puts Jost everywhere, so nobody had seen it. The user compared both. At the same size Cormorant looks smaller and thinner, and the name of a dish is read in a hurry.
+- **Weights:** headings 300, dialog titles, labels, names of dishes and order numbers 500, buttons and text 400.
+- **Radius:** 6, 12, 20, 28 and full (`sm`, `md`, `lg`, `xl`). Fields 12, cards and tiles 20, dialogs and the bar 28, buttons and chips full. The drawings also have 14, 18, 24 and 30, which become the nearest of these.
 - **Shadows:** sm `0 1px 3px rgba(88,66,20,.06)`, md `0 10px 28px rgba(88,66,20,.09)`, lg `0 30px 70px rgba(40,28,6,.22)`. In dark, those of today.
-- **Relaxed rules:** UX-04 as today, TYPO-05 for the texts that the `app-shell` spec lists, and TYPO-08 for headings only.
+- **Relaxed rules:** UX-04 as today and TYPO-08 for headings only. The texts under 16px are the ones that the `app-shell` spec lists.
 
 ### 2. The colours
 
@@ -80,9 +81,12 @@ It is rewritten before any code, because the design hooks check the styles again
 | Glass | 62%: muted text is 2.6:1 over a dark message | 88%: 4.55:1 or more over black and over white |
 | Main button | Pale gold, 1.1 to 1.8:1 on the card, almost the same as a chosen option | The drawn `gold`, deeper, with a `gold-edge` border (3.2:1 or more) |
 | Star, light | `#c9a152`, 2.4:1 | `#a9822f`, 3.5:1 |
+| Star that isn't chosen, light | Muted at 62%, 2.75:1 | `muted-foreground`, 6.4:1, as today |
 | Switch, on and off | Gold track and grey knob, 1.9:1 each | Light: `#8a6a24` and `#8d8270`. Dark: `#a07c2c` and `#7b7260`. White knob in both |
 | Mark of the chosen section, dark | Gold at 55%: its text is about 3:1 | `choice`, like any chosen option |
 | Price and category on a tile | In the text colour | The same. Muted would be 2.8:1 on dark mustard |
+| Sold-out tile | Its colour, with muted text: 2.2:1 in dark | A plain `muted` background, as today: 5.5:1 or more |
+| Text on a chosen option, dark | Muted for the number of dishes: 2.66:1 | Only `foreground` and `accent-foreground` go on `choice`. Gold text would be 3.34:1 |
 
 - *Alternative:* keep the glass at 62% and use only the text colour on it. Errors in red would still be 2.6:1.
 - *Alternative:* keep the drawn colours and lower the limits of the test. The specs ask for 4.5:1, and the counter is used in any light.
@@ -94,7 +98,14 @@ It is rewritten before any code, because the design hooks check the styles again
 - **The bar says how many lines are out of view,** and below the dishes its lines wrap and scroll down as today. A mouse wheel doesn't scroll sideways, and the drawing hides the scrollbar.
 - **The bar also appears with only a name** (`!isEmpty(draft)`), and not only with a dish.
 - **The title of *Pedidos de hoy* is 22px,** so that its count fits next to it.
-- **The total on *Registrar* is in Jost.** The drawing has it in Cormorant at 18px, where the amount is hard to read.
+- **Headings are in Cormorant Garamond,** where the drawings show Jost by mistake (§1).
+- **Errors and long explanations are aligned to the left.** The stylesheet of the drawings puts every paragraph of a dialog in the middle. An error belongs next to its field, and a question with several paragraphs, such as the one of a restore, is hard to read like that.
+- **In a short window the two buttons of a form are side by side,** so that more of the form is in view. At 800×600 they took a quarter of it.
+- **The red button is as round as the others.** The drawing leaves it at 12px.
+- ***Mesas* has an armchair and *Ajustes* a gear.** Lucide has no dining table, and the drawing gives *Ajustes* the icon of *Administrar*.
+- **The bar below the dishes keeps its three columns,** where the drawing has two rows. Its lines wrap and scroll down, so they need the height of two of them.
+- **The buttons of a line are 34px circles, as drawn, with 40px to tap.** They are 40 by 36px today, and a finger needs it.
+- **The side ticket has its title, *Pedido*,** as drawn. The text is the one that the bar already had above its lines.
 
 ### 4. Where the bar is
 
@@ -105,12 +116,14 @@ from 1280px   'menu bar today'                 narrower   'menu today'
                                                           'bar  today'
 ```
 
-- **`OrderArea`** is the element in the area `bar`. It decides whether the bar is open: `!isEmpty(draft) || waiting > 0`, or the name field has the focus. Closed, it takes no space and is `inert`, but the form stays in the page.
+- **`OrderArea`** is the element in the area `bar`, and `useOrderInView` decides whether it is open: `!isEmpty(draft) || waiting > 0`, or the name field has the focus. Changing to another window doesn't count as leaving the field. Closed, it takes no space and is `inert`, but the form stays in the page.
 - **A media query and not a script,** so crossing 1280px moves the same element: nothing typed is lost and the focus stays.
 - **It opens in two parts.** Its column takes its width (20rem) at once, so `TileGrid` fits the tiles once. Then the ticket slides in inside it (420ms). It closes at once, because the tiles take its place.
-- **When it closes with an order that nobody finished,** it sets the service back to *Para comer aquí*. Otherwise the next order would start with a *Para llevar* that nobody sees.
+- **When it closes with something left that nobody sees,** a *Para llevar* or a name of only spaces, that draft gives way to a new one. Otherwise the next order would start with it.
 - **Focus on the name after a search** needs the bar open first, so that dispatch goes in `flushSync`.
-- **Inside,** `order-bar` gets a third arrangement for the side: name, service, count, lines and button, one below the other, and the lines take what is left. The other two are those of today.
+- **Inside,** `order-bar` gets an arrangement for the side: name, service, count, lines and button, one below the other, and the lines take what is left. Below the dishes it has the two of today, and one more for a strip between 36 and 44rem, as in a window of 1024px: the button goes next to the lines and not below them. The strip is then 182px tall and not 242.
+- **The tiles are fitted before the browser paints** (`flushSync` in the `ResizeObserver` of `TileGrid`). Without it they are seen for a frame with the columns that they had, squeezed.
+- **The note of a line opens at its left** when the order is at the side, over the dishes. Above the line it would cover the order.
 - *Alternative:* animate the width, as drawn. The tiles would be fitted on every frame and change columns halfway.
 - *Alternative:* two bars, one for each place. Each has its own focus and text being typed.
 - *Alternative:* always in view (option A of the drawings). The tiles would never move. The user chose the one that appears.
@@ -119,6 +132,7 @@ from 1280px   'menu bar today'                 narrower   'menu today'
 
 `useSameSpot`, in `src/components/orders/`, remembers the last press and where it was. When the bar opens or closes, for one second it takes every press and click within 8px of there before anything else gets them. If a tile opened the bar, the click adds that dish again. Otherwise it does nothing.
 
+- **It only acts when a press of the pointer made the bar open or close,** and a press that it takes also takes its click.
 - **It listens on `window`, in the capture phase,** so it comes before `useSecondClick`, which listens on `document`.
 - **It takes `pointerdown` and `mousedown` too.** The name field can be under the pointer, and it would take the focus.
 - **Clicks without a pointer don't count** (`detail` is 0): those of the keyboard go to what has the focus.
@@ -131,12 +145,14 @@ A `glass` utility: `--glass`, `backdrop-filter: blur(22px) saturate(180%)` with 
 - **Only dialogs and the cards of the entry screens.** Popovers, menus and messages are opaque: they open often, over text.
 - **Fields inside have their own background** (`card`), so their edges keep 3:1.
 - **If it isn't smooth,** the dialog opens opaque and gets the blur when its animation ends. If it still isn't, dialogs are opaque on every laptop. It is measured in group 2, before anything depends on it.
+- **Measured on 2026-12-28: neither step was needed.** The production build in WebKitGTK 2.54, in a real window of 1920×1080 on this laptop (Intel UHD 630), with six dishes in the bar and the queue in view, 20 times. While a dialog opens or closes no frame takes more than 34ms (0 of 895, median 16ms). The frame of the click itself, before anything moves, takes about 55ms, also without the blur. In Nítido it took 45.
 
 ### 7. The header
 
 `theme, user, warnings | title | Reservas, Administrar`, in a grid of `1fr auto 1fr` and in that order in the page, so Tab follows what is seen.
 
-- **Under 1024px** the title is 20px, the name of the user is cut sooner, and the warnings go on a row of their own below. By estimate, the three parts then take about 714 of the 752px of the smallest window; task 3.1 measures it.
+- **Under 1536px the warnings go on a row of their own below.** At 1366px the one about the backups doesn't fit next to a name longer than *Ana Quispe*, and the drawing leaves 12px before the title. At 1920px they are next to the user.
+- **Under 1024px** the title is 20px and the name of the user is cut at 5rem. Measured on 2026-12-28 at 800, 1024, 1280, 1366 and 1920px with a name of 40 letters and both warnings: every button is in reach and nothing is on top of the title. At 800px the title is 44px left of the middle, because what is at its right is wider.
 - **The list of users** opens from the left edge now.
 
 ### 8. Fonts and numbers
@@ -144,6 +160,7 @@ A `glass` utility: `--glass`, `backdrop-filter: blur(22px) saturate(180%)` with 
 `@fontsource-variable/jost` and `@fontsource-variable/cormorant-garamond`, imported in `main.tsx` like Inter was. The Latin files are 26 and 39 KB; Inter's was 49.
 
 - **`font-serif` always asks for lining figures,** in the theme and not in each use.
+- **The new sizes have names** (`text-note`, `text-dialog`, `text-section`, `text-brand`, `text-page`), registered in `src/lib/utils.ts`. Without that, `cn` takes them for colours and drops them when a text colour follows. The controls import `cn` from there too.
 - **Amounts and numbers that line up** are in Jost with `tabular-nums`, as today.
 - **`font-bold` and `font-extrabold` go away,** except in the paper of the ticket. A test keeps them out.
 
@@ -153,19 +170,19 @@ Pure moves first, with every test as it is. Then the change.
 
 | Today | After |
 |---|---|
-| `src/index.css` | `index.css` (base and utilities), `styles/theme.css` (colours), `styles/motion.css` |
-| `orders/OrderView.tsx` | `OrderView`, `MenuArea`, `useRegister`, `useUndoNotices`, `lib/menuPills.ts` |
-| `orders/OrderBar.tsx` | `OrderBar`, `BarLines`, `CustomerField`, `ServiceChoice`; new `OrderArea`, `OrderHint`, `useSameSpot` |
+| `src/index.css` | `index.css` (base and utilities), `styles/theme.css` (the values of the colours and shadows), `styles/tokens.css` (their names in Tailwind, fonts, sizes and radii), `styles/motion.css` |
+| `orders/OrderView.tsx` | `OrderView`, `MenuArea`, `OrderDialogs`, `useMenuView`, `useQueueView`, `useRegister` (with `useSentFrom`, `useSayDone` and `useUndoRegistration`), `useUndoNotices`, `lib/menuPills.ts` |
+| `orders/OrderBar.tsx` | `OrderBar`, `BarSummary`, `BarLines`, `CustomerField`, `ServiceChoice`; new `OrderArea`, `useOrderInView`, `OrderHint`, `useSameSpot` |
 | `ui/form.tsx` | `form.tsx`, `form-dialog.tsx`, `pill.ts` |
 | `settings/SettingsScreen.tsx` | `SettingsScreen`, `RestaurantName`, `DuplicateWindow`, `OrderOfQueue`, `PinSettings` |
 | `menu/ItemsScreen.tsx` | `ItemsScreen`, `ItemTable` |
 | `manage/ManageArea.tsx` | `ManageArea`, `ManageNav` |
 
-Three tests read `src/index.css` from the disk (`theme`, `reducedMotion` and `queue`). They get it from one helper, `src/test/styles.ts`, that joins the three files.
+Three tests read `src/index.css` from the disk (`theme`, `reducedMotion` and `queue`). They get it from one helper, `src/test/styles.ts`, that joins the four files.
 
 ## Risks / Trade-offs
 
-- **The restaurant doesn't like it.** They chose Nítido → Task 1.1 shows it to them before any code. The bar (group 5) doesn't depend on the colours and can be kept without them.
+- **The restaurant doesn't like it.** The owner of the product decided on 2026-12-28 to build it before showing it, because it is the first design that the restaurant will see → docs/pending-checks.md has it as a pending decision. The bar (group 5) doesn't depend on the colours and can be kept without them.
 - **The tiles move once per order,** which the old bar avoided on purpose → §5 for quick taps. Someone who goes for another dish at that moment has to look again.
 - **The name can't be typed before the first dish** → A search with no matches still offers it, and an order from a reservation has it.
 - **Small and thin text at a busy counter** → Only the texts that the spec lists. The contrast is kept, and docs/pending-checks.md gets a check on the restaurant's laptop.

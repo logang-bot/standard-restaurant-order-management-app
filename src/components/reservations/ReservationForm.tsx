@@ -1,5 +1,6 @@
 import { LoadFailed } from '@/components/manage/parts'
-import { FormDialog, TextField } from '@/components/ui/form'
+import { TextField } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { MAX_CUSTOMER_NAME } from '@/lib/draft'
 import { MAX_NOTE, MAX_PHONE, type TypedField } from '@/lib/reservationForm'
 import type { Reservation, ReservedTable, Shift } from '@/lib/reservations'

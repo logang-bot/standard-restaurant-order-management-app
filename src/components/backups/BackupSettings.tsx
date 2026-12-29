@@ -98,7 +98,7 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
         <dl className="space-y-6">
           <div>
             <dt className="text-sm text-muted-foreground">{text.folder}</dt>
-            <dd className="font-semibold break-all">{status.folder ?? text.noFolder}</dd>
+            <dd className="font-medium break-all">{status.folder ?? text.noFolder}</dd>
             {status.folder && !status.folderReachable && (
               <dd className="measure mt-1 text-destructive-text">{text.folderUnreachable}</dd>
             )}
@@ -106,7 +106,7 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{text.keepDays}</dt>
-            <dd className="font-semibold tabular-nums">{text.days(status.keepDays)}</dd>
+            <dd className="font-medium tabular-nums">{text.days(status.keepDays)}</dd>
           </div>
         </dl>
         <div className="flex items-center gap-4">
@@ -176,11 +176,11 @@ export function BackupSettings({ status }: { status: BackupStatus }) {
             <DialogDescription>{text.lowerDaysText(Number(draft.keepDays))}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
-              {es.common.cancel}
-            </Button>
             <Button type="button" onClick={() => void save(draft)}>
               {es.common.save}
+            </Button>
+            <Button autoFocus type="button" variant="outline" onClick={() => setConfirming(false)}>
+              {es.common.cancel}
             </Button>
           </DialogFooter>
         </DialogContent>

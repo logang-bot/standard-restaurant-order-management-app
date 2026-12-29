@@ -17,7 +17,7 @@ it('finds the components', () => {
   expect(Object.keys(sources)).toContain('./components/Header.tsx')
 })
 
-// Raw colours would ignore the dark theme. Add a name to src/index.css instead.
+// Raw colours would ignore the dark theme. Add a name to src/styles/theme.css instead.
 it.each(Object.entries(sources))('%s only uses colours from the theme', (_file, source) => {
   expect(source.match(RAW_COLOR) ?? []).toEqual([])
 })

@@ -70,3 +70,15 @@ describe('desktop behaviour', () => {
     expect(seen).toBe(true)
   })
 })
+
+describe('what was used last', () => {
+  const usingKeys = () => document.documentElement.hasAttribute('data-using-keys')
+
+  it('is in the page, for the focus ring of the choices', () => {
+    expect(usingKeys()).toBe(false)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(usingKeys()).toBe(true)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(usingKeys()).toBe(false)
+  })
+})

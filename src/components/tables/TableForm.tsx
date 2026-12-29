@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { FormDialog, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { SwitchField, TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/api'
 import { formatDay } from '@/lib/dates'

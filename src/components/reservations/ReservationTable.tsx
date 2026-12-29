@@ -92,7 +92,7 @@ function ReservationRow({
         <WhenCell reservation={reservation} withDay={withDay} />
       </td>
       <td className={cn(TOP, 'wrap-anywhere')}>
-        <p className="font-semibold">{customerName}</p>
+        <p className="font-medium">{customerName}</p>
         <p className="text-muted-foreground">{text.takenBy(phone, createdBy.name)}</p>
         <p className="lg:hidden">{text.peopleAt(peopleOf(reservation), tablesOf(reservation))}</p>
         {note && <p>{note}</p>}
@@ -125,7 +125,7 @@ function WhenCell({ reservation, withDay }: { reservation: Reservation; withDay:
   const text = es.reservations
   return (
     <>
-      <p className="font-bold">{withDay ? formatDay(date) : time}</p>
+      <p className="font-medium">{withDay ? formatDay(date) : time}</p>
       {withDay && <p className="text-muted-foreground">{text.dayTime(time, shift)}</p>}
       {isNextDate && <p className="text-muted-foreground">{withDay ? text.nightOf(formatDay(businessDay)) : formatDay(date)}</p>}
     </>

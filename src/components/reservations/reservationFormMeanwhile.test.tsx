@@ -121,7 +121,7 @@ describe('what goes wrong with a new one', () => {
     backend.refuse('POST', RESERVATIONS, 409, 'reservation_key_used', { reservation: saved })
     await save()
     expect(error()).toBe('Esta reserva ya se había guardado antes de estos cambios. Guárdelos para actualizarla.')
-    expect(buttons()).toEqual(['Volver', 'Guardar cambios'])
+    expect(buttons()).toEqual(['Guardar cambios', 'Volver'])
     await save()
     expect(backend.writes.at(-1)).toMatchObject({ method: 'PUT', path: FIRST, body: { version: 1, time: '21:00' } })
     expect(backend.reservations.all).toHaveLength(1)

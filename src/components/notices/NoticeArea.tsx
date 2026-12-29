@@ -64,7 +64,7 @@ function Notice({ notice }: { notice: UndoNotice }) {
       <button
         type="button"
         disabled={disabled}
-        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-toast-foreground px-4 font-bold text-toast tabular-nums focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-toast-foreground"
+        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md bg-toast-foreground px-4 font-medium text-toast tabular-nums focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-toast-foreground"
         onClick={onAction}
       >
         <Undo2Icon aria-hidden="true" className="size-5" />

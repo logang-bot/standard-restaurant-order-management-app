@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { FormDialog, RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useMenu, type Category, type MenuItem } from '@/lib/menu'
 import { formatAmount, parseMoney } from '@/lib/money'
@@ -147,7 +148,7 @@ export function ItemForm({
         label={text.price}
         prefix={es.money.symbol}
         inputMode="decimal"
-        className="pl-10 font-semibold tabular-nums"
+        className="pl-10 font-medium tabular-nums"
         placeholder={text.pricePlaceholder}
         error={errors.price}
         value={draft.price}

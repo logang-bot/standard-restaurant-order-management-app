@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
+import { ScreenHeading } from '@/components/manage/parts'
 import { Button } from '@/components/ui/button'
 import { errorMessage, errorText } from '@/lib/api'
 import { useBackupStatus, useRestore, type BackupStatus, type RestoreRequest } from '@/lib/backups'
@@ -23,7 +24,7 @@ function useMinuteTick() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-      <h3 className="text-lg font-bold">{title}</h3>
+      <h3 className="text-section">{title}</h3>
       {children}
     </section>
   )
@@ -33,8 +34,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function BackupsScreen({ restore }: { restore?: RestoreRequest }) {
   const { status } = useBackupStatus()
   return (
-    <div className="max-w-3xl space-y-6">
-      <h2 className="text-2xl font-bold">{es.backups.title}</h2>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <ScreenHeading title={es.backups.title} />
       {status && <Loaded status={status} request={restore} />}
     </div>
   )
@@ -81,7 +82,7 @@ function Loaded({ status, request }: { status: BackupStatus; request?: RestoreRe
       <Section title={text.statusTitle}>
         <dl>
           <dt className="text-sm text-muted-foreground">{text.lastSuccess}</dt>
-          <dd className="font-semibold tabular-nums">
+          <dd className="font-medium tabular-nums">
             {status.lastSuccessAt ? formatRelative(new Date(status.lastSuccessAt)) : text.never}
           </dd>
         </dl>

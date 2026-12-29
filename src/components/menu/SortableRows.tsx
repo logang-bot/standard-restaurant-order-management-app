@@ -119,7 +119,7 @@ export function SortableRow({
           {...attributes}
           {...listeners}
           aria-label={es.reorder.handle(entry.name)}
-          className="flex size-10 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring active:cursor-grabbing"
+          className="flex size-10 cursor-grab touch-none items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring active:cursor-grabbing"
         >
           <GripVerticalIcon aria-hidden="true" className="size-5" />
         </button>

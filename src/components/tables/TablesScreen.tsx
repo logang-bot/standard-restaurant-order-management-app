@@ -36,7 +36,7 @@ export function TablesScreen() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <ScreenHeading title={text.title} count={tables && text.count(tables.length)}>
         {tables && tables.length > 0 && newButton}
       </ScreenHeading>
@@ -94,7 +94,7 @@ export function TablesScreen() {
 function TableRow({ table, highlighted, onEdit }: { table: DiningTable; highlighted: boolean; onEdit: () => void }) {
   return (
     <SortableRow id={`${ROW_ID}-${table.id}`} entry={table} className={cn(ROW, highlighted && 'animate-locate')}>
-      <td className={cn(CELL, 'font-semibold wrap-anywhere', !table.active && 'text-muted-foreground')}>
+      <td className={cn(CELL, 'font-medium wrap-anywhere', !table.active && 'text-muted-foreground')}>
         {table.name}
         {!table.active && <Tag>{es.categories.hidden}</Tag>}
       </td>

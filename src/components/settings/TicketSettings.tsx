@@ -57,7 +57,7 @@ export function TicketSettings({
   return (
     <form ref={form} noValidate aria-labelledby="ticket-title" className="space-y-6" onSubmit={submit}>
       <div className="space-y-4">
-        <h3 id="ticket-title" className="text-lg font-bold">
+        <h3 id="ticket-title" className="text-section">
           {text.title}
         </h3>
         <p className="measure">{text.text}</p>

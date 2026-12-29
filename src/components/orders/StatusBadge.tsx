@@ -31,7 +31,7 @@ export function StatusBadge({
     <span
       data-badge
       className={cn(
-        'inline-flex h-6 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-bold',
+        'inline-flex h-6 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-medium',
         BADGE[status],
         className,
       )}

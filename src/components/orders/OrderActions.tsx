@@ -15,7 +15,6 @@ const ICON: Partial<Record<OrderStatus, LucideIcon>> = {
 export function OrderActions({
   order,
   label,
-  next,
   busy,
   disabled,
   menu,
@@ -24,8 +23,6 @@ export function OrderActions({
   order: Order
   /** What it is called, for screen readers. */
   label: string
-  /** The one to work on next, whose button stands out a little. */
-  next: boolean
   /** A request about it is on its way. */
   busy: boolean
   disabled: boolean
@@ -45,12 +42,7 @@ export function OrderActions({
         // Not disabled while it is busy, or it would lose the focus.
         aria-busy={busy}
         disabled={disabled}
-        className={cn(
-          'h-11 min-w-0 flex-1 has-[>svg]:px-2',
-          READABLE_DISABLED,
-          // Only Registrar is solid.
-          next && 'border-transparent bg-accent text-accent-foreground hover:border-primary hover:bg-accent hover:text-accent-foreground',
-        )}
+        className={cn('h-11 min-w-0 flex-1 has-[>svg]:px-2', READABLE_DISABLED)}
         // After the first click of a double click it is already the button of
         // the following step. The same goes for Enter held down, and for an
         // Enter after a click, which was meant for something else. With the

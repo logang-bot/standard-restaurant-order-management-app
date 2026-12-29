@@ -52,7 +52,7 @@ export function FolderStep({
             role="status"
             className="space-y-4 rounded-md border border-warning bg-warning-soft p-4 text-warning-text"
           >
-            <p className="font-semibold">{text.older(formatDateTime(new Date(older.takenAt)))}</p>
+            <p className="font-medium">{text.older(formatDateTime(new Date(older.takenAt)))}</p>
             <p>{text.olderHint}</p>
             <Button type="button" onClick={() => onRestore(older.name)}>
               {text.restoreOlder}

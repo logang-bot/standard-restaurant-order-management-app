@@ -1,7 +1,8 @@
 /**
  * Makes the webview behave like a desktop app: no browser menu outside text
  * fields, and the browser's own shortcuts do nothing. Events are never stopped,
- * only their default action, so the app can give one of these keys a meaning.
+ * only their default action, so the app can give one of these keys a meaning. It
+ * also says in the page whether the keyboard was the last thing used.
  */
 
 /** With Ctrl: find, print, save, source, open, downloads, history and zoom.
@@ -34,11 +35,20 @@ export function installDesktopBehavior({ allowReload }: { allowReload: boolean }
     if (event.ctrlKey) event.preventDefault()
   }
 
+  const { dataset } = document.documentElement
+  const usingKeys = () => void (dataset.usingKeys = '')
+  const usingPointer = () => void delete dataset.usingKeys
+
   document.addEventListener('contextmenu', onContextMenu)
+  document.addEventListener('keydown', usingKeys, true)
+  document.addEventListener('pointerdown', usingPointer, true)
   document.addEventListener('keydown', onKeyDown, true)
   document.addEventListener('wheel', onWheel, { passive: false })
   return () => {
+    usingPointer()
     document.removeEventListener('contextmenu', onContextMenu)
+    document.removeEventListener('keydown', usingKeys, true)
+    document.removeEventListener('pointerdown', usingPointer, true)
     document.removeEventListener('keydown', onKeyDown, true)
     document.removeEventListener('wheel', onWheel)
   }

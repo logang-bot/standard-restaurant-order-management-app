@@ -1,5 +1,7 @@
+import { CalendarDaysIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useReservationDay } from '@/lib/reservations'
+import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
 
 /** Opens *Reservas*, and says how many of today are still to come. */
@@ -12,14 +14,15 @@ export function ReservationsButton({ isOpen, onOpen }: { isOpen: boolean; onOpen
       variant="outline"
       aria-current={isOpen ? 'page' : undefined}
       aria-label={expected > 0 ? text.expected(expected) : undefined}
-      className="has-data-expected:pr-2 aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+      className={cn('text-note tracking-[0.14em] uppercase has-data-expected:pr-2', isOpen && 'border-gold-edge bg-choice')}
       onClick={onOpen}
     >
+      <CalendarDaysIcon aria-hidden="true" className="size-4.5" />
       {text.title}
       {expected > 0 && (
         <span
           data-expected
-          className="flex h-6 min-w-6 items-center justify-center rounded-full bg-status-new-bg px-1.5 text-sm font-bold text-status-new-text tabular-nums"
+          className="flex h-6 min-w-6 items-center justify-center rounded-full border border-gold-edge bg-gold px-1.5 text-sm font-medium tracking-normal text-gold-foreground tabular-nums"
         >
           {expected}
         </span>

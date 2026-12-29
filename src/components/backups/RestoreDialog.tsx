@@ -30,7 +30,7 @@ export function RestoreDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{es.backups.dialogTitle(when)}</DialogTitle>
-          <DialogDescription asChild className="space-y-3">
+          <DialogDescription asChild className="space-y-3 text-left">
             <div>
               {noData ? (
                 <p>{es.backups.dialogNoData}</p>
@@ -46,11 +46,11 @@ export function RestoreDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            {es.common.cancel}
-          </Button>
           <Button variant={noData ? 'default' : 'destructive'} onClick={onConfirm}>
             {es.backups.restore}
+          </Button>
+          <Button autoFocus variant="outline" onClick={onCancel}>
+            {es.common.cancel}
           </Button>
         </DialogFooter>
       </DialogContent>

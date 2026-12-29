@@ -98,7 +98,7 @@ export function DishTile({
         aria-disabled={item.soldOut || undefined}
         title={item.soldOut ? es.orders.mark.availableHelp : es.orders.mark.soldOutHelp}
         className={cn(
-          'relative flex min-w-0 touch-manipulation flex-col justify-between overflow-hidden rounded-md border px-3.5 py-2.5 text-left [-webkit-touch-callout:none]',
+          'relative flex min-w-0 touch-manipulation flex-col justify-between overflow-hidden rounded-lg border px-3 py-2 text-left @[13rem]:px-4 @[13rem]:py-3 [-webkit-touch-callout:none]',
           'transition-[box-shadow,scale] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
           item.soldOut
             ? 'cursor-not-allowed bg-muted text-muted-foreground'
@@ -118,16 +118,9 @@ export function DishTile({
         onKeyDown={keyDown}
         {...hold}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute inset-y-0 left-0 w-1',
-            item.soldOut ? 'bg-switch-off opacity-50' : 'bg-(--tile-color)',
-          )}
-        />
         <span className={cn('block', quantity > 0 && 'pr-8')}>
           {category && (
-            <span className="mb-0.5 block truncate text-xs font-bold tracking-wider text-muted-foreground uppercase">
+            <span className="mb-0.5 block truncate text-xs font-medium tracking-wider uppercase">
               {category}
             </span>
           )}
@@ -136,7 +129,7 @@ export function DishTile({
             // The size goes first, or its line height would replace this one.
             className={cn(
               nameClass,
-              'line-clamp-2 leading-tight font-bold wrap-anywhere',
+              'line-clamp-2 leading-[1.1] font-medium wrap-anywhere',
               item.soldOut && 'line-through decoration-2',
             )}
             style={{ WebkitLineClamp: nameLines }}
@@ -147,13 +140,13 @@ export function DishTile({
         <span
           className={cn(
             priceClass,
-            'flex items-end justify-between gap-1 leading-tight font-semibold text-muted-foreground tabular-nums',
+            'flex items-end justify-between gap-1 leading-tight tabular-nums',
           )}
         >
           {formatMoney(item.priceCentavos)}
           {item.soldOut && (
             // Next to the price there is room for the border from 11rem, and for the icon from 13.
-            <span className="inline-flex items-center gap-1 text-xs leading-none font-bold text-card-foreground @[11rem]:rounded-full @[11rem]:border @[11rem]:bg-card @[11rem]:px-2 @[11rem]:py-0.5 @[11rem]:text-sm @[11rem]:leading-none">
+            <span className="inline-flex items-center gap-1 text-xs leading-none font-medium text-card-foreground @[11rem]:rounded-full @[11rem]:border @[11rem]:bg-card @[11rem]:px-2 @[11rem]:py-0.5 @[11rem]:text-sm @[11rem]:leading-none">
               <CircleSlash2Icon aria-hidden="true" className="hidden size-3.5 @[13rem]:block" />
               {es.orders.soldOut}
             </span>
@@ -163,7 +156,7 @@ export function DishTile({
           <span
             // Again each time it changes, so the pop is seen.
             key={quantity}
-            className="absolute top-2.5 right-2.5 grid h-7.5 min-w-7.5 animate-pop place-items-center rounded-full bg-primary px-2 font-bold text-primary-foreground tabular-nums"
+            className="absolute top-2 right-2 grid h-7.5 min-w-7.5 animate-pop place-items-center rounded-full border border-gold-edge bg-gold px-2 font-medium text-gold-foreground tabular-nums"
           >
             <span aria-hidden="true">{quantity}</span>
             <span className="sr-only">{es.orders.inOrder(quantity)}</span>

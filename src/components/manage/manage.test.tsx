@@ -106,3 +106,30 @@ describe('Manage area', () => {
     )
   })
 })
+
+describe('the navigation of Administrar', () => {
+  const mark = () => nav().querySelector<HTMLElement>('span[aria-hidden="true"]')!
+
+  it('has an icon for each section, which a screen reader does not read', async () => {
+    await renderApp(backend)
+    await openManage()
+    const sections = within(nav()).getAllByRole('button')
+    expect(sections.map((b) => b.textContent)).toEqual([
+      'Volver a pedidos', 'Productos', 'Categorías', 'Mesas', 'Empleados', 'Talonarios', 'Copias de seguridad', 'Ajustes',
+    ])
+    for (const section of sections) {
+      expect(section.querySelectorAll('svg')).toHaveLength(1)
+      expect(section.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+      expect(section).toHaveAccessibleName(section.textContent)
+    }
+  })
+
+  it('slides its mark to the chosen section', async () => {
+    await renderApp(backend)
+    await openManage()
+    expect(mark().style.getPropertyValue('--at')).toBe('0')
+    goTo('Mesas')
+    expect(mark().style.getPropertyValue('--at')).toBe('2')
+    expect(selected()).toEqual(['Mesas'])
+  })
+})

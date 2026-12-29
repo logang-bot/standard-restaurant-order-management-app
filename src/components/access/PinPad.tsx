@@ -116,7 +116,7 @@ export function PinPad({
     return () => document.removeEventListener('keydown', listener)
   }, [])
 
-  const key = 'h-15 short:h-12 rounded-lg bg-secondary text-2xl font-bold tabular-nums hover:bg-secondary-hover'
+  const key = 'h-15 short:h-12 text-2xl tabular-nums'
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy.current && onCancel()}>
@@ -151,7 +151,7 @@ export function PinPad({
           >
             <LockIcon className="size-6" />
           </span>
-          <DialogTitle className="pr-0 wrap-anywhere">{title}</DialogTitle>
+          <DialogTitle className="px-0">{title}</DialogTitle>
           <DialogDescription className="mt-1 text-muted-foreground wrap-anywhere">{text}</DialogDescription>
           <div aria-hidden="true" className="mt-4 mb-2 flex justify-center gap-4">
             {Array.from({ length: DIGITS }, (_, i) => (
@@ -161,13 +161,13 @@ export function PinPad({
                 data-filled={i < typed}
                 className={cn(
                   'size-4 rounded-full border-2 border-input transition-colors duration-100',
-                  i < typed && 'border-primary bg-primary',
+                  i < typed && 'border-gold-edge bg-gold',
                   red && 'border-destructive-text',
                 )}
               />
             ))}
           </div>
-          <p role="status" className="mb-2 min-h-12 font-semibold text-destructive-text">
+          <p role="status" className="mb-2 min-h-12 font-medium text-destructive-text">
             {error}
             {!error && checking && <span className="sr-only">{es.access.checking}</span>}
             {!error && !checking && typed > 0 && (
@@ -178,7 +178,7 @@ export function PinPad({
             {[...'1234567890'].map((digit) => (
               <Button
                 key={digit}
-                variant="secondary"
+                variant="outline"
                 className={cn(key, digit === '0' && 'col-start-2')}
                 onClick={() => press(digit)}
               >
@@ -186,7 +186,7 @@ export function PinPad({
               </Button>
             ))}
             <Button
-              variant="secondary"
+              variant="outline"
               className={key}
               aria-label={es.access.deleteDigit}
               onClick={() => press('Backspace')}
@@ -204,7 +204,7 @@ export function PinPad({
           {enter && (
             <div className="flex flex-col items-center gap-2 p-6 duration-200 animate-in fade-in-0 slide-in-from-right-12">
               <RightCheck />
-              <p className="mt-3 text-xl font-bold text-success-text">{es.access.pinRight}</p>
+              <p className="mt-3 text-xl font-medium text-success-text">{es.access.pinRight}</p>
               {success && <p className="text-muted-foreground">{success}</p>}
             </div>
           )}

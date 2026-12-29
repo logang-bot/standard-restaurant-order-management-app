@@ -1,6 +1,6 @@
 # Proposal
 
-> **Planned, not started.** Written on 2026-12-28 from the drawings of that day. Nothing is built until someone asks for it.
+> Written on 2026-12-28 from the drawings of that day, and started the same day. The restaurant hasn't seen it yet: the owner of the product decided to build it first.
 
 ## Why
 
@@ -16,7 +16,7 @@ The drawings are in the design project (§11, item 10), *Pedidos screens*. On 20
 
 ## What Changes
 
-- **A new look for every screen, called *Elegante*,** in place of Nítido: cream and gold, with a dark version. Headings in Cormorant Garamond, the rest in Jost, rounder shapes, and dialogs that look like glass. Both fonts ship inside the app.
+- **A new look for every screen, called *Elegante*,** in place of Nítido: cream and gold, with a dark version. Headings in Cormorant Garamond, the rest in Jost (also the names of the dishes), rounder shapes, and dialogs that look like glass. Both fonts ship inside the app.
 - **The order bar appears with the order.** While there is nothing in it, the menu uses its space. It appears with the first dish or a customer name, as a ticket at the side in a window of 1280px or more, and as a strip at the bottom in a narrower one.
 - **Two quick taps on a dish are still two,** although the tiles move when the bar appears. When it goes away, a tap in the same place does nothing, so a dish isn't added by accident.
 - **A line under the categories** says how to begin and how to mark a dish sold out, while there is no bar to say it.
@@ -27,7 +27,7 @@ The drawings are in the design project (§11, item 10), *Pedidos screens*. On 20
 
 ### Departures from docs/design.md
 
-- **§8, visual style.** The restaurant chose Nítido on 2026-12-25. The first task shows them the new look before anything is built.
+- **§8, visual style.** Nítido was chosen on 2026-12-25, and the restaurant hasn't been shown any look yet. This one is the first that they will see, once it is built.
 - **§8, principle 3, "the order bar shows exactly what will be saved".** It still does, but it isn't in view while there is nothing to save.
 - **§5.2, the bar below the tiles.** It can be at their side now. `DESIGN.md` also gave it a fixed height, so that the tiles never moved while someone tapped them. Now they move once, when it appears.
 
@@ -39,7 +39,8 @@ They keep something that a spec asks for, or that can't be read as drawn. Design
 - *Productos* keeps the colour of each category, where the drawing has one gold mark for all.
 - The bar still says how many lines are out of view, and its lines scroll down and not sideways.
 - The bar also appears with only a customer name. In the drawing it needs a dish, so a name from a search or from a reservation would be hidden.
-- The total on *Registrar* is in Jost, and the title of *Pedidos de hoy* is smaller, so that its count fits next to it.
+- Headings are in Cormorant Garamond. The drawings ask for it but show Jost, because of a mistake in their styles.
+- The title of *Pedidos de hoy* is smaller, so that its count fits next to it.
 
 ### Unchanged on purpose
 

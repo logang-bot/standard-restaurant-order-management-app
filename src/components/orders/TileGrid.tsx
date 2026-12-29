@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { CategoryColor, MenuItem } from '@/lib/menu'
 import { fitTiles } from '@/lib/tiles'
 import { cn } from '@/lib/utils'
@@ -20,9 +21,10 @@ const PADDING_REM = 0.5
 /** By the height of the tile, in rem. */
 const NAME_SIZES = [
   { from: 10, rem: 1.5, name: 'text-2xl', price: 'text-lg' },
-  { from: 8.3, rem: 1.25, name: 'text-xl', price: 'text-base' },
-  { from: 0, rem: 1.125, name: 'text-lg', price: 'text-base' },
+  { from: 0, rem: 1.25, name: 'text-xl', price: 'text-base' },
 ]
+/** Of a name. Two lines of one, the category and the price fit in the smallest tile. */
+const NAME_LINE_HEIGHT = 1.1
 /** What a tile has besides the name: its edges, the category and the price. */
 const REST_REM = 4
 
@@ -38,7 +40,9 @@ function useSpace() {
       setSpace({ width: box.clientWidth - padding, height: box.clientHeight - padding, rootFontSize })
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    // Before the browser paints. Later, the tiles would be seen for a moment with
+    // the columns of the space that they had.
+    const observer = new ResizeObserver(() => flushSync(measure))
     observer.observe(box)
     return () => observer.disconnect()
   }, [])
@@ -62,10 +66,10 @@ export function TileGrid({
   const rem = fit.height / rootFontSize
   // Names snap to the type scale, and the price is one step smaller.
   const size = NAME_SIZES.find((size) => rem >= size.from)!
-  const nameLines = Math.max(2, Math.floor((rem - REST_REM) / (size.rem * 1.25)))
+  const nameLines = Math.max(2, Math.floor((rem - REST_REM) / (size.rem * NAME_LINE_HEIGHT)))
 
   return (
-    <div ref={box} className="relative min-h-31 flex-1">
+    <div ref={box} className="relative min-h-31 flex-1 short:min-h-20">
       <ul
         aria-label={es.orders.dishes}
         className={cn(

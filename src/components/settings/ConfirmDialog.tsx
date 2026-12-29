@@ -8,7 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { FieldError, useFocusReturn, useForm } from '@/components/ui/form'
+import { FieldError, useForm } from '@/components/ui/form'
+import { useFocusReturn } from '@/components/ui/form-dialog'
 import { es } from '@/strings/es'
 
 /** Explains an action before doing it. If it fails, stays open and says why. */
@@ -65,11 +66,11 @@ export function ConfirmDialog({
         >
           {errors.form && <FieldError>{errors.form}</FieldError>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-              {es.common.cancel}
-            </Button>
             <Button type="submit" disabled={saving} aria-busy={saving}>
               {action}
+            </Button>
+            <Button autoFocus type="button" variant="outline" disabled={saving} onClick={onClose}>
+              {es.common.cancel}
             </Button>
           </DialogFooter>
         </form>

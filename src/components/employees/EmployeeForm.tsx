@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PinFields, usePinFields } from '@/components/access/PinFields'
-import { FormDialog, RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useAccess, type Employee, type Role } from '@/lib/access'
 import { errorMessage } from '@/lib/api'

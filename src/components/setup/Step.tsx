@@ -26,11 +26,11 @@ export function Step({
     <section
       ref={card}
       aria-labelledby={id}
-      className="w-full max-w-xl space-y-6 rounded-lg border bg-card p-6 shadow-sm sm:p-8"
+      className="w-full max-w-xl space-y-6 glass rounded-xl bg-glass p-6 shadow-lg sm:p-8"
     >
       <div className="space-y-2">
         {number && <p className="text-muted-foreground">{es.setup.stepOf(number)}</p>}
-        <h2 ref={heading} id={id} tabIndex={-1} className="text-2xl font-bold outline-none">
+        <h2 ref={heading} id={id} tabIndex={-1} className="text-page outline-none">
           {title}
         </h2>
         {text && <p className="measure">{text}</p>}

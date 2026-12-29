@@ -57,7 +57,7 @@ function HoursForm({ usual, reload }: { usual: UsualHours; reload: () => Promise
         }}
       >
         <div className="space-y-4">
-          <h3 id="reservation-hours-title" className="text-lg font-bold">
+          <h3 id="reservation-hours-title" className="text-section">
             {text.usualTitle}
           </h3>
           <p className="measure">{text.usualText}</p>

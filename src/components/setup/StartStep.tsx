@@ -23,7 +23,7 @@ function Choice({ title, hint, onClick }: { title: string; hint: string; onClick
       onClick={onClick}
     >
       <span className="text-lg">{title}</span>
-      <span className="font-normal text-muted-foreground">{hint}</span>
+      <span className="text-muted-foreground">{hint}</span>
     </Button>
   )
 }

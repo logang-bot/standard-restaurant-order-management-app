@@ -1,6 +1,6 @@
 import { useConnection } from '@/components/ConnectionProvider'
 import { Button } from '@/components/ui/button'
-import { FormDialog } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { useToast } from '@/components/ui/toast'
 import { formatDateTime, formatDayInFull } from '@/lib/dates'
 import { RESERVATIONS, SHIFTS, type Hours, type ReservationDay } from '@/lib/reservations'
@@ -50,7 +50,7 @@ export function DayHours({
         onSubmit={() => submit(isSame)}
         onClose={onClose}
       >
-        <p className="measure">{text.onlyThisDay}</p>
+        <p className="text-center text-pretty">{text.onlyThisDay}</p>
         {SHIFTS.map((shift) => (
           <ShiftFields
             key={shift}

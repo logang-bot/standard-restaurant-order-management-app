@@ -1,17 +1,10 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PILL, PILL_ON } from '@/components/ui/pill'
 import { Switch } from '@/components/ui/switch'
 import { ApiError, Cancelled, errorMessage } from '@/lib/api'
-import { es } from '@/strings/es'
 import { cn } from '@/lib/utils'
-
-/** Shared by the filter's buttons and the forms' radio buttons. */
-export const PILL =
-  'inline-flex min-h-10 max-w-full items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-left font-semibold text-card-foreground transition-colors hover:bg-secondary'
-export const PILL_ON = 'border-primary bg-accent text-accent-foreground hover:bg-accent'
 
 /** Error text by field, or under `form` when it belongs to none. */
 export type FormErrors<Field extends string> = Partial<Record<Field | 'form', string>>
@@ -72,86 +65,6 @@ export function useForm<Field extends string>() {
   return { form, errors, saving, refuse, clearError, save }
 }
 
-/** Gives the focus back when a dialog closes: to what had it when it opened, or
- *  to `returnFocus` where that one is gone by then, such as an entry of a menu.
- *  It isn't scrolled into view: what was saved can have taken it far away. */
-export function useFocusReturn(returnFocus?: () => HTMLElement | null) {
-  const [opener] = useState(() => document.activeElement)
-  return (event: Event) => {
-    event.preventDefault()
-    const target = returnFocus ? returnFocus() : opener
-    if (target instanceof HTMLElement) target.focus({ preventScroll: true })
-  }
-}
-
-/** A dialog with a form. The buttons, and an error that belongs to no field,
- *  stay in view while long forms scroll. */
-export function FormDialog({
-  title,
-  submitLabel,
-  submitIcon,
-  closeLabel = es.common.cancel,
-  danger = false,
-  form,
-  saving,
-  error,
-  returnFocus,
-  onSubmit,
-  onClose,
-  children,
-}: {
-  title: string
-  /** Without it, the form can only be closed. */
-  submitLabel?: string
-  submitIcon?: ReactNode
-  closeLabel?: string
-  /** What it does can't be undone. */
-  danger?: boolean
-  form: React.RefObject<HTMLFormElement | null>
-  saving: boolean
-  error?: string
-  /** What gets the focus when it has closed, if it isn't what opened it. */
-  returnFocus?: () => HTMLElement | null
-  onSubmit: () => void
-  onClose: () => void
-  children: ReactNode
-}) {
-  const giveFocusBack = useFocusReturn(returnFocus)
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    onSubmit()
-  }
-  return (
-    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent
-        className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-xl"
-        aria-describedby={undefined}
-        onInteractOutside={(event) => event.preventDefault()}
-        onCloseAutoFocus={giveFocusBack}
-      >
-        <DialogTitle className="px-6 pt-6 pb-2">{title}</DialogTitle>
-        <form ref={form} noValidate className="flex min-h-0 flex-col" onSubmit={submit}>
-          <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-4">{children}</div>
-          <div className="space-y-4 border-t px-6 py-4">
-            {error && <FieldError>{error}</FieldError>}
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-                {closeLabel}
-              </Button>
-              {submitLabel && (
-                <Button type="submit" variant={danger ? 'destructive' : 'default'} disabled={saving} aria-busy={saving}>
-                  {submitIcon}
-                  {submitLabel}
-                </Button>
-              )}
-            </DialogFooter>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** A labelled text field with its error. */
 export function TextField({
   id,
@@ -187,7 +100,7 @@ export function TextField({
         <div className="relative w-48">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-semibold text-muted-foreground"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-medium text-muted-foreground"
           >
             {prefix}
           </span>
@@ -224,7 +137,7 @@ export function SwitchField({
         className={cn(
           // `relative` holds the switch's hidden checkbox, which would
           // otherwise make the page taller than a short window.
-          'relative flex min-h-10 w-fit items-center gap-3 font-semibold',
+          'relative flex min-h-10 w-fit items-center gap-3 font-medium',
           disabled && 'text-muted-foreground',
         )}
       >
@@ -269,14 +182,14 @@ export function RadioPills<T extends string | number>({
       data-invalid={!!error}
       aria-describedby={error ? `${id}-error` : undefined}
     >
-      <legend className="font-semibold">{legend}</legend>
+      <legend className="font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <label
             key={option.value}
             className={cn(
               PILL,
-              'relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+              'relative holds-key-focus:outline-3 holds-key-focus:outline-offset-2 holds-key-focus:outline-ring',
               option.value === value && PILL_ON,
             )}
           >

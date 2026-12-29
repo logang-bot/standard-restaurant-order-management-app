@@ -39,7 +39,7 @@ export function RestoreNotice({
       className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-warning bg-warning-soft px-6 py-3 text-warning-text"
     >
       <div>
-        <p className="font-semibold">{text.restored(formatDateTime(new Date(notice.restoredTakenAt)))}</p>
+        <p className="font-medium">{text.restored(formatDateTime(new Date(notice.restoredTakenAt)))}</p>
         {newest && (
           <p>
             {(newest.kind === 'before_restore' ? text.newerBeforeRestore : text.newer)(

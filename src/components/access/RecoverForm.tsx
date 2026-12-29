@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { FormDialog, RadioPills, TextField, useForm } from '@/components/ui/form'
+import { RadioPills, TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { useAccess } from '@/lib/access'
 import { es } from '@/strings/es'
 import { PinFields, usePinFields } from './PinFields'
@@ -53,7 +54,7 @@ export function RecoverForm({
       onSubmit={submit}
       onClose={onCancel}
     >
-      <p className="measure">{text.recoverHint}</p>
+      <p className="text-center text-pretty">{text.recoverHint}</p>
       <TextField
         id="recovery-code"
         label={text.code}

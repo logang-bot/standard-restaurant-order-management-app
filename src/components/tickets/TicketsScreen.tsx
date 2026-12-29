@@ -30,7 +30,7 @@ export function TicketsScreen() {
   const shown = failed ? undefined : data
   const text = es.tickets
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <ScreenHeading title={text.title} count={shown && countOf(shown)}>
         {data && (
           <DayButtons
@@ -79,7 +79,7 @@ function Numbering({ missing }: { missing: Gap[] }) {
   const text = es.tickets
   if (missing.length === 0) {
     return (
-      <p className="flex items-center gap-2 font-semibold text-success-text">
+      <p className="flex items-center gap-2 font-medium text-success-text">
         <CircleCheckIcon aria-hidden="true" className="size-5 shrink-0" />
         {text.noGaps}
       </p>
@@ -89,7 +89,7 @@ function Numbering({ missing }: { missing: Gap[] }) {
     <div className="flex gap-3 rounded-md bg-warning-soft px-4 py-3 text-warning-text">
       <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 space-y-1">
-        <p className="font-semibold">{text.missing(missing)}</p>
+        <p className="font-medium">{text.missing(missing)}</p>
         <p className="measure">{text.missingHint}</p>
       </div>
     </div>
@@ -127,10 +127,10 @@ function TicketRow({ order, onTicket }: { order: Order; onTicket: () => void }) 
   const { undone, reason } = es.orders.today
   return (
     <tr id={rowId(order)} className={ROW}>
-      <td className={cn(NARROW_CELL, 'font-extrabold tabular-nums')}>{order.number}</td>
+      <td className={cn(NARROW_CELL, 'font-medium tabular-nums')}>{order.number}</td>
       <td className={cn(NARROW_CELL, 'tabular-nums')}>{formatTime(new Date(order.createdAt))}</td>
       <td className={cn(NARROW_CELL, 'wrap-anywhere')}>
-        <p className="font-semibold">{order.customerName}</p>
+        <p className="font-medium">{order.customerName}</p>
         {order.undone && <p className="text-muted-foreground">{undone}</p>}
         {order.cancelReason && <p className="text-muted-foreground">{reason(order.cancelReason)}</p>}
       </td>
@@ -140,7 +140,7 @@ function TicketRow({ order, onTicket }: { order: Order; onTicket: () => void }) 
       <td
         className={cn(
           NARROW_CELL,
-          'text-right font-semibold whitespace-nowrap tabular-nums',
+          'text-right font-medium whitespace-nowrap tabular-nums',
           voided && 'text-muted-foreground line-through',
         )}
       >

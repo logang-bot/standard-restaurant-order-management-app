@@ -32,7 +32,7 @@ export function SetupScreen() {
   const { restaurant, failed, retry, saveName } = useRestaurant()
   const backups = useBackupStatus()
   return (
-    <main className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto p-8">
+    <main className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-entry p-8">
       {restaurant && backups.status ? (
         <Steps restaurant={restaurant} status={backups.status} saveName={saveName} />
       ) : (

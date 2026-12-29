@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { FormDialog, PILL, RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { RadioPills, SwitchField, TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
+import { PILL } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
 import { CATEGORY_COLORS, useMenu, type Category } from '@/lib/menu'
 import { es } from '@/strings/es'
@@ -95,7 +97,7 @@ export function CategoryForm({
         onChange={setColor}
       />
       <div className="space-y-2">
-        <p className="font-semibold">{text.preview}</p>
+        <p className="font-medium">{text.preview}</p>
         <div className="rounded-md bg-background p-4">
           <span data-testid="category-preview" className={cn(PILL, 'hover:bg-card')}>
             <CategoryDot color={color} />

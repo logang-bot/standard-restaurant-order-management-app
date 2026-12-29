@@ -20,7 +20,7 @@ export function ShiftGroup({ shift, day, ...options }: { shift: Shift; day: Rese
   return (
     <section aria-label={title} className="space-y-2">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h3 className="text-lg font-bold">{title}</h3>
+        <h3 className="text-section">{title}</h3>
         {(open || !isEmpty) && <p className="tabular-nums">{open ? text.span(starts, ends) : text.noMoreTaken}</p>}
         {!isEmpty && <p className="ml-auto text-muted-foreground">{totalsText(reservations)}</p>}
       </div>

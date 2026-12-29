@@ -35,7 +35,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
 - A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
-- A **redesign of the whole app**, with a more elegant look *(idea added 2026-12-28, planned for later)*. See [§10.6](#106-redesign-planned)
+- A **redesign of the whole app**, with a more elegant look *(added 2026-12-28)*. See [§10.6](#106-redesign)
 
 **Out of scope for now**
 - Accounting, payments, cash register, invoicing
@@ -266,23 +266,21 @@ Two things changed from the draft:
 
 ### 5.2 Register an order (main flow)
 
-Validated with a clickable prototype: [`docs/prototype/order-entry.html`](prototype/order-entry.html). It shows layout and behavior only; the look is a placeholder, and its English labels and $ prices are placeholders too (the real UI is in Spanish with Bolivianos, see §7). The sketch below uses English labels for readability.
+Validated with a clickable prototype: [`docs/prototype/order-entry.html`](prototype/order-entry.html). It shows layout and behavior only; the look is a placeholder, and its English labels and $ prices are placeholders too (the real UI is in Spanish with Bolivianos, see §7). The sketch below shows a wide window with an order in progress, with English labels for readability.
 
 ```
-┌──────────────────────────────────────────────────────────┬──────────────────────┐
-│ New order                                 ⚙ Manage  Ana  │                      │
-├──────────────────────────────────────────────────────────┤ RECENT ORDERS        │
-│ [★ Popular] [Burgers 12] [Tacos 16] [Drinks 22] … [find] │ [search name or #  ] │
-│ ┌──────────┐ ┌──────────┐ ┌──────────┐                   │ #43 Carla   ● new    │
-│ │ Classic 2│ │ Cheese   │ │ Chicken  │   adaptive tiles  │ 2× Classic, Cola     │
-│ └──────────┘ └──────────┘ └──────────┘                   │ [Start preparing]    │
-│ ┌──────────┐ ┌──────────┐ ┌──────────┐                   │ #42 Luis  ● preparing│
-│ │ Cola    1│ │ Lemonade │ │ Fries    │                   │ [Mark ready]         │
-│ └──────────┘ └──────────┘ └──────────┘                   │ …                    │
-│ ┌─ ORDER BAR (highlighted) ─────────────────────────────┐│                      │
-│ │ Customer [Carla ]  −2× Classic+  −1× Cola+  [Register · Bs 18,50] ││           │
-│ └───────────────────────────────────────────────────────┘│                      │
-└──────────────────────────────────────────────────────────┴──────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ ☾  Ana ⌄                             O R D E R S                Reservations   Manage   │
+├────────────────────────────────────────┬──────────────────────┬────────────────────────┤
+│ [★ Popular] [Burgers] [Tacos] … [find] │        ORDER         │ TODAY'S ORDERS         │
+│ ┌──────────┐ ┌──────────┐ ┌──────────┐ │ [Carla             ] │ [search name or #    ] │
+│ │ Classic 2│ │ Cheese   │ │ Chicken  │ │ (For here) (To go)   │ #43 Carla   ● new      │
+│ └──────────┘ └──────────┘ └──────────┘ │ 3 items        Empty │ 2× Classic, Cola       │
+│ ┌──────────┐ ┌──────────┐ ┌──────────┐ │ Classic    − 2 + ✎   │ [Start preparing]      │
+│ │ Cola    1│ │ Lemonade │ │ Fries    │ │ Cola       − 1 + ✎   │ #42 Luis  ● preparing  │
+│ └──────────┘ └──────────┘ └──────────┘ │                      │ [Mark ready]           │
+│            adaptive tiles              │ [Register · Bs 18,50]│ …                      │
+└────────────────────────────────────────┴──────────────────────┴────────────────────────┘
 ```
 
 1. **The screen always opens here.** "New order" is the home screen, and the recent orders column is always visible on the right. The user never has to navigate away to check whether an order already exists.
@@ -295,7 +293,9 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
    - Sold-out items appear greyed out and can't be added.
    - A search with no results offers to use what was typed as the customer's name.
 3. **Review in the order bar.**
-   - Highlighted (dark, raised) so it reads as "this is what will be saved".
+   - Highlighted (raised) so it reads as "this is what will be saved".
+   - **It is only in view while there is an order** *(decided 2026-12-28)*: with the first dish or a customer's name, while an order is being edited, or while one is set aside. Otherwise the menu uses its space, and a line under the categories says how to begin. From 1280px wide it is a ticket between the dishes and today's orders, and in a narrower window a strip below the dishes.
+   - *(Builder call)* The tiles move once, when it appears. For a second, another tap in the same place still counts for the same dish. When it goes away, that tap does nothing.
    - Shows each line with −/+, a way to add a note to a line, the item count and the total.
    - **For here** or **to take away**, next to Register. *For here* is preselected, because asking every time would add a tap to each order *(decided 2026-12-26)*.
    - A line whose item sells out or is hidden meanwhile says so, and the order can't be registered until it is removed.
@@ -506,7 +506,7 @@ Atendido por: Ana
 **Principles**
 1. **Order entry is home.** Everything else is out of the way.
 2. **Big targets, few taps.** Tiles as large as the menu allows.
-3. **Always show the truth.** The order bar shows exactly what will be saved, and recent orders show what's already in.
+3. **Always show the truth.** The order bar shows exactly what will be saved, and is out of view only while there is nothing to save. Recent orders show what's already in.
 4. **Warn only when something looks wrong.** Undo is better than "Are you sure?".
 5. **Motion helps, never blocks.** Animations are short, never make the user wait, and turn off when the system's "reduce motion" setting is on.
 6. **Modern and polished.** It should look like a current product, not a legacy POS.
@@ -518,7 +518,7 @@ Atendido por: Ana
   - Category change: the new tiles replace the old ones at once (the grid is never blank) and rise and fade in with a short stagger.
   - Search: a light fade while typing.
   - Adding an item: a "pop" on the tapped tile's badge only.
-- **Highlighted order bar** with −/+ and the total on the Register button.
+- **Highlighted order bar** with −/+ and the total on the Register button. *(Changed 2026-12-28)* It appears with the order, at the side of the dishes in a wide window (§5.2). The option that was always in view left the menu with less space all the time.
 - **Duplicate warning + Undo** instead of a confirmation on every order.
 
 **Reservations have their own screen (decided 2026-12-28).** They open from a button in the header, because the phone rings in the middle of an order and there is no time for a PIN. The number on it is what's still to come today, so nobody has to open the screen to know. It doesn't share the page with the order view: a tab next to the recent orders would hide them (Layout C, below).
@@ -528,7 +528,9 @@ Atendido por: Ana
 - Layout A2 (recent orders under the category pills): too few orders visible, and it splits the pills from the tiles they control.
 - A confirmation dialog on every order.
 
-**Visual style (decided 2026-12-25): Nítido.** It was chosen over Cálido; both can still be seen in the clickable demo (`docs/demo/`). Its tokens are in [`DESIGN.md`](../DESIGN.md), and `visual-theme` brings them into the app. It also has a dark variant, chosen with a button in the header; light is the default. It reuses the dark surfaces of the demo's Nocturno option with Nítido's teal. The prototype's look was a placeholder. A logo is still to do. A redesign is planned, and Nítido stays until it is built: see [§10.6](#106-redesign-planned).
+**Visual style (decided 2026-12-28): *Elegante*.** Cream and gold, in light and dark, with Cormorant Garamond for headings and Jost for the rest (§10.6). Its tokens are in [`DESIGN.md`](../DESIGN.md). It takes the place of Nítido, which was decided on 2026-12-25:
+
+*(Before)* **Nítido.** It was chosen over Cálido; both can still be seen in the clickable demo (`docs/demo/`). `visual-theme` brought it into the app. It also had a dark variant, chosen with a button in the header; light is the default. It reuses the dark surfaces of the demo's Nocturno option with Nítido's teal. The prototype's look was a placeholder. A logo is still to do.
 
 ## 9. Future: kitchen display
 
@@ -619,9 +621,9 @@ To ask the restaurant before building it:
 1. **Whether they would use it,** because someone has to draw it once and keep it as the furniture is.
 2. **Whether the tables are in one room or in several,** such as a second floor or a terrace.
 
-### 10.6 Redesign: planned
+### 10.6 Redesign
 
-*(Idea added 2026-12-28. The whole plan is in `openspec/changes/ui-redesign/`. Nothing is built yet.)* The whole app gets a more elegant look, called *Elegante*, in place of Nítido. The order screen also works a little differently. The drawings are in the design project (§11, item 10), *Pedidos screens*, where every screen has the new look in light and dark.
+*(Idea added 2026-12-28, and built the same day. The whole plan is in `openspec/changes/ui-redesign/`, until it is archived.)* The whole app has a more elegant look, called *Elegante*, in place of Nítido. The order screen also works a little differently. The drawings are in the design project (§11, item 10), *Pedidos screens*, where every screen has the new look in light and dark.
 
 **What the drawings show**
 - **The look:** cream and gold instead of white and teal, with a dark version. Headings in Cormorant Garamond and the rest in Jost, rounder shapes, and dialogs that look like glass.
@@ -629,6 +631,7 @@ To ask the restaurant before building it:
 - **The order area appears with the first dish:** as a ticket at the side in a wide window, and as a strip at the bottom in one under 1280px.
 
 **Decided on 2026-12-28**
+- **Cormorant Garamond is only for headings.** Names of dishes and order numbers are in Jost, which is read faster. The drawings show Jost everywhere because of a mistake in their styles.
 - **The order area is hidden while the order is empty,** as drawn. It also appears with only a customer's name, from a search or from a reservation. The option that is always in view was rejected: the menu would always have less space.
 - **There is no photo of the restaurant for now.** *¿Quién está atendiendo?* and the first-time setup have a background of colour. A photo needs someone to provide it and a place that backups copy.
 - **The text has the sizes and weights of the drawings:** 13px for *Reservas*, *Administrar* and the notes of an order, 14px for the description of a dialog, and thin headings. Everything else stays at 16px or more.
@@ -639,10 +642,10 @@ To ask the restaurant before building it:
 - *(Builder call)* Some colours are darker than drawn and the glass is less see-through, so that everything can be read. The measures are in the design of the change.
 - *(Builder call)* The fonts are inside the app, because it works without internet.
 
-The rules in the backend stay as they are, and `DESIGN.md` is updated before any code.
+The rules in the backend are as they were.
 
-To ask the restaurant before building it:
-1. **Whether they like it,** because they chose Nítido on 2026-12-25. It is the first task of the change.
+Still to ask the restaurant:
+1. **Whether they like it.** *(Decided 2026-12-28)* The owner of the product had it built before showing it, because it is the first design that the restaurant will see: Nítido was chosen on 2026-12-25 without them. If they don't like it, the order area that appears can stay with other colours.
 
 ## 11. Mapping to OpenSpec
 
@@ -661,7 +664,7 @@ To ask the restaurant before building it:
 9. `talonarios`: the ticket document, "Ver ticket", "Generar PDF", the ticket texts and paper width in Settings, and the Talonarios control screen.
 10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next four so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
-12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Planned on 2026-12-28 and not started. It goes before the next two so that their screens are built once, in the new look.
+12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Built on 2026-12-28, and not shown to the restaurant yet. It went before the next two so that their screens are built once, in the new look.
 13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
 14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
 15. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.

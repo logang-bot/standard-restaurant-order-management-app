@@ -9,7 +9,8 @@ import { RestoreNotice } from '@/components/backups/RestoreNotice'
 import { RestoringScreen } from '@/components/backups/RestoringScreen'
 import { ConnectionProvider, useConnection } from '@/components/ConnectionProvider'
 import { Header } from '@/components/Header'
-import { ManageArea, type ManageSection } from '@/components/manage/ManageArea'
+import { ManageArea } from '@/components/manage/ManageArea'
+import type { ManageSection } from '@/components/manage/ManageNav'
 import { SetupScreen } from '@/components/setup/SetupScreen'
 import { MenuProvider } from '@/components/menu/MenuProvider'
 import { OrdersProvider } from '@/components/orders/OrdersProvider'
@@ -161,23 +162,27 @@ function Shell() {
           inReservations: manage === 'closed' && view === 'reservations',
         }}
       />
-      <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
-      {manage === 'closed' && view === 'orders' && <OrderView />}
-      {manage === 'closed' && view === 'reservations' && (
-        <ReservationsView
-          onClose={() => setView('orders')}
-          onOpenTables={() => void openManage({ section: 'tables' })}
-          onStartOrder={startOrder}
-        />
-      )}
-      {manage !== 'closed' && (
-        <ManageArea
-          section={place.section}
-          restore={place.restore}
-          onSection={(section) => setPlace({ ...place, section })}
-          onClose={access.closeManage}
-        />
-      )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <RestoreNotice onOpenBackups={(restore) => void openManage({ section: 'backups', restore })} />
+        {manage === 'closed' && view === 'orders' && <OrderView />}
+        {manage === 'closed' && view === 'reservations' && (
+          <ReservationsView
+            onClose={() => setView('orders')}
+            onOpenTables={() => void openManage({ section: 'tables' })}
+            onStartOrder={startOrder}
+          />
+        )}
+        {manage !== 'closed' && (
+          <ManageArea
+            section={place.section}
+            restore={place.restore}
+            onSection={(section) => setPlace({ ...place, section })}
+            onClose={access.closeManage}
+          />
+        )}
+        {/* Under the messages, which can still be about what was being done. */}
+        {asking && <div aria-hidden="true" data-entry className="absolute inset-0 z-30 bg-entry" />}
+      </div>
       <RecoveryCodeDialog />
       {asking && (
         <WhoIsWorking onChoose={chooseUser} onManage={() => void openManage()} />

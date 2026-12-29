@@ -20,7 +20,7 @@ export function LeftOutDialog({
     <ConfirmDialog title={text.leftOutTitle} action={text.saveAnyway} onConfirm={onConfirm} onClose={onClose} staysOnOutsideClick>
       <p>{text.leftOut(count)}</p>
       {firstDay && <p>{text.firstDay(firstDay)}</p>}
-      <p className="font-semibold">{text.leftOutTag(count)}</p>
+      <p className="font-medium">{text.leftOutTag(count)}</p>
     </ConfirmDialog>
   )
 }

@@ -1,6 +1,7 @@
 import { BanIcon } from 'lucide-react'
 import { useState } from 'react'
-import { FormDialog, TextField, useForm } from '@/components/ui/form'
+import { TextField, useForm } from '@/components/ui/form'
+import { FormDialog } from '@/components/ui/form-dialog'
 import { isCode } from '@/lib/access'
 import { orderLabel, type Order } from '@/lib/orders'
 import { searchKey } from '@/lib/text'
@@ -69,7 +70,7 @@ export function CancelDialog({
       onSubmit={submit}
       onClose={onClose}
     >
-      <p>{text.text}</p>
+      <p className="text-center text-pretty">{text.text}</p>
       <div className="space-y-3">
         <TextField
           id="cancel-reason"

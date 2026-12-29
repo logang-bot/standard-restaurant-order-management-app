@@ -45,8 +45,9 @@ async function readyForCarla() {
 }
 
 describe('the order bar', () => {
-  it('says how to begin while it is empty', async () => {
+  it('says how to begin with only a name', async () => {
     await openCounter(backend)
+    nameCustomer('Carla')
     expect(barForm()).toHaveTextContent('Elija los productos para agregarlos al pedido')
     expect(saveButton()).toHaveTextContent('Registrar pedido')
     expect(saveButton()).toBeDisabled()
@@ -116,9 +117,8 @@ describe('the order bar', () => {
     expect(barForm()).toHaveTextContent('4 productos · 1 más arriba, 1 más abajo')
   })
 
-  it('says how to mark a dish sold out, also with dishes in it', async () => {
+  it('leaves it to each tile to say how to mark its dish sold out', async () => {
     await openCounter(backend)
-    expect(barForm()).toHaveTextContent('Clic derecho en un producto para marcarlo agotado')
     tap('Api')
     expect(tile('Silpancho')).toHaveAttribute('title', 'Clic derecho para marcarlo agotado')
     backend.changeItem(11, { soldOut: true })
@@ -232,7 +232,8 @@ describe('a note that is still open', () => {
     await noteOpen()
     await user.click(button('Vaciar'))
     expect(barLines()).toEqual([])
-    await user.click(button(/^Deshacer/))
+    // Without a place: in jsdom every one is the same, and a second click there does nothing.
+    click(/^Deshacer/)
     expect(hasNote()).toBe(true)
   })
 
@@ -309,7 +310,8 @@ describe('registering', () => {
 
   it('does nothing with a name and no dishes', async () => {
     await openCounter(backend)
-    await userEvent.setup().type(customer(), 'Carla{Enter}')
+    nameCustomer('Carl')
+    await userEvent.setup().type(customer(), 'a{Enter}')
     expect(sent()).toEqual([])
     expect(customer()).toHaveValue('Carla')
   })

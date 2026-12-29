@@ -11,10 +11,10 @@ export function BackupRow({ backup, onRestore }: { backup: BackupInfo; onRestore
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
         <p>
-          <span className="font-semibold tabular-nums">{when}</span>
+          <span className="font-medium tabular-nums">{when}</span>
           <span className="ml-3 text-sm text-muted-foreground tabular-nums">{formatBytes(backup.sizeBytes)}</span>
           {backup.kind === 'before_restore' && (
-            <span className="ml-3 rounded-sm bg-secondary px-2 py-0.5 text-sm font-semibold text-secondary-foreground">
+            <span className="ml-3 rounded-sm bg-secondary px-2 py-0.5 text-sm font-medium text-secondary-foreground">
               {es.backups.beforeRestore}
             </span>
           )}

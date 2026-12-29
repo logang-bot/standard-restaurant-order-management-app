@@ -1,55 +1,36 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-
-// Read from disk because Vitest stubs CSS imports (see reducedMotion.test.ts).
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
-
-/** The custom properties of the first rule that starts with `selector {`. */
-function variables(selector: string) {
-  const start = css.indexOf(`\n${selector} {`)
-  expect(start).toBeGreaterThan(-1)
-  const block = css.slice(start, css.indexOf('\n}', start))
-  return new Map([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!]))
-}
-
-function luminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const value = parseInt(hex.slice(i, i + 2), 16) / 255
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
-}
-
-function contrast(a: string, b: string) {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
-  return (high! + 0.05) / (low! + 0.05)
-}
+import { BLACK, WHITE, contrast, luminance, rgbaOver } from './test/colors'
+import { styles } from './test/styles'
+import { rule, themeOf } from './test/themes'
 
 const SURFACES = ['background', 'card', 'popover']
 const CATEGORY_COLORS = ['orange', 'red', 'mustard', 'brown', 'blue', 'purple', 'green', 'pink']
 const STATUSES = ['new', 'preparing', 'ready', 'delivered', 'cancelled']
+/** The stops of each gradient. */
+const GOLD = ['gold-1', 'gold-2', 'gold-3']
+const CHOICE = ['choice-1', 'choice-2']
+const SOFT = ['soft-1', 'soft-2', 'soft-3']
+const WASH = ['wash-1', 'wash-2', 'wash-3']
 
 /** Text colour, then every surface it is used on. */
 const TEXT: [string, string[]][] = [
-  ['foreground', [...SURFACES, 'secondary', 'secondary-hover', 'muted', 'warning-soft']],
+  ['foreground', [...SURFACES, ...CHOICE, ...SOFT, ...WASH, 'secondary', 'secondary-hover', 'muted', 'warning-soft']],
   ['card-foreground', ['card', 'accent']],
   ['popover-foreground', ['popover', 'pin-wrong', 'pin-right']],
-  ['muted-foreground', [...SURFACES, 'secondary', 'muted', 'pin-wrong', 'pin-right']],
-  ['primary-foreground', ['primary', 'primary-hover']],
-  ['primary', [...SURFACES, 'pin-wrong']],
+  ['muted-foreground', [...SURFACES, ...SOFT, ...WASH, 'secondary', 'muted', 'pin-wrong', 'pin-right']],
+  ['gold-foreground', GOLD],
+  ['primary', [...SURFACES, ...WASH, 'pin-wrong']],
   ['secondary-foreground', ['secondary', 'secondary-hover']],
-  ['accent-foreground', ['accent']],
+  ['accent-foreground', ['accent', ...CHOICE]],
   ['destructive-foreground', ['destructive', 'destructive-hover']],
-  ['destructive-text', [...SURFACES, 'secondary', 'warning-soft', 'pin-wrong']],
-  ['warning-text', ['warning-soft', 'card']],
+  ['destructive-text', [...SURFACES, ...SOFT, 'secondary', 'warning-soft', 'pin-wrong']],
+  ['warning-text', ['warning-soft', 'card', ...WASH]],
   ['success-text', [...SURFACES, 'pin-right']],
   ['toast-foreground', ['toast', 'toast-hover']],
   // The order view: its bar, its lines and today's orders.
   ['card-foreground', ['bar', 'bar-line', 'bar-button', 'bar-button-hover', 'panel']],
   ['muted-foreground', ['bar', 'bar-line', 'panel']],
-  ['accent-foreground', ['bar-line']],
+  ['accent-foreground', ['bar', 'bar-line']],
   ['destructive-text', ['bar', 'bar-line', 'panel']],
   ['warning-text', ['bar', 'bar-line']],
   ['bar-off-foreground', ['bar-off']],
@@ -59,37 +40,51 @@ const TEXT: [string, string[]][] = [
 const pairs = (list: [string, string[]][]) => list.flatMap(([a, bs]) => bs.map((b) => [a, b] as const))
 
 describe.each([':root', '.dark'])('theme %s', (selector) => {
-  const theme = variables(selector)
-  const color = (name: string) => {
-    const value = theme.get(name)
-    expect(value, name).toMatch(/^#[0-9a-f]{6}$/)
-    return value!
-  }
+  const { names, value, color } = themeOf(selector)
 
   it.each(pairs(TEXT))('%s is readable on %s', (text, surface) => {
     expect(contrast(color(text), color(surface))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each([...SURFACES, 'secondary', 'accent', 'warning-soft', 'pin-wrong', 'bar', 'bar-line', 'panel'])(
+  it.each(['popover-foreground', 'muted-foreground', 'destructive-text', 'success-text', 'warning-text', 'primary'])(
+    '%s is readable on the glass, whatever is behind',
+    (text) => {
+      for (const behind of [BLACK, WHITE]) {
+        expect(contrast(color(text), rgbaOver(value('glass'), behind))).toBeGreaterThanOrEqual(4.5)
+      }
+    },
+  )
+
+  it.each([...SURFACES, ...WASH, 'secondary', 'accent', 'warning-soft', 'pin-wrong', 'bar', 'bar-line', 'panel'])(
     'the focus ring shows on %s',
     (surface) => {
       expect(contrast(color('ring'), color(surface))).toBeGreaterThanOrEqual(3)
     },
   )
 
+  it('the focus ring shows on the glass, whatever is behind', () => {
+    for (const behind of [BLACK, WHITE]) {
+      expect(contrast(color('ring'), rgbaOver(value('glass'), behind))).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  // Against the field's own background, which it also has on glass.
   it.each(['card', 'popover', 'bar', 'panel'])('the edge of a field shows on %s', (surface) => {
     expect(contrast(color('input'), color(surface))).toBeGreaterThanOrEqual(3)
   })
 
   it('has the eight category colours', () => {
-    const names = [...theme.keys()].filter((name) => name.startsWith('category-'))
-    expect(names).toEqual(CATEGORY_COLORS.map((name) => `category-${name}`))
-    expect(new Set(names.map(color)).size).toBe(8)
+    const categories = names.filter((name) => name.startsWith('category-'))
+    expect(categories).toEqual(CATEGORY_COLORS.map((name) => `category-${name}`))
+    expect(new Set(categories.map(value)).size).toBe(8)
   })
 
   // Shapes, not text: 3:1 is enough.
   it.each([
     ['star', 'card'],
+    ['muted-foreground', 'card'],
+    ...SURFACES.map((surface) => ['gold-edge', surface]),
+    ['gold-edge', 'bar'],
     ['switch-on', 'card'],
     ['switch-off', 'card'],
     ['switch-on', 'popover'],
@@ -102,60 +97,45 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     ['input', 'popover'],
     ['popover', 'success'],
   ])('%s shows on %s', (shape, surface) => {
-    expect(contrast(color(shape), color(surface))).toBeGreaterThanOrEqual(3)
-  })
-
-  /** A share of a category's colour over the card, as `tile` mixes it. */
-  const tinted = (category: string, share: string) => {
-    const part = Number(/^(\d+)%$/.exec(theme.get(share) ?? '')?.[1]) / 100
-    const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16)
-    const mix = (i: number) =>
-      Math.round(channel(color(`category-${category}`), i) * part + channel(color('card'), i) * (1 - part))
-    return `#${[1, 3, 5].map((i) => mix(i).toString(16).padStart(2, '0')).join('')}`
-  }
-
-  it.each(CATEGORY_COLORS)('a dish of a %s category is readable on its tile', (category) => {
-    const tile = tinted(category, 'tile-tint')
-    for (const text of ['card-foreground', 'muted-foreground']) {
-      expect(contrast(color(text), tile), text).toBeGreaterThanOrEqual(4.5)
-    }
-    expect(contrast(color('ring'), tile)).toBeGreaterThanOrEqual(3)
+    expect(contrast(color(shape!), color(surface!))).toBeGreaterThanOrEqual(3)
   })
 
   it('sets its own color-scheme', () => {
-    const start = css.indexOf(`\n${selector} {`)
     const scheme = selector === '.dark' ? 'dark' : 'light'
-    expect(css.slice(start, css.indexOf('--', start))).toContain(`color-scheme: ${scheme};`)
+    expect(rule(selector).split('--')[0]).toContain(`color-scheme: ${scheme};`)
   })
 })
 
 describe('theme names', () => {
+  const [light, dark] = [themeOf(':root'), themeOf('.dark')]
+
   it('are the same in light and dark', () => {
-    expect([...variables('.dark').keys()].sort()).toEqual([...variables(':root').keys()].sort())
+    expect([...dark.names].sort()).toEqual([...light.names].sort())
   })
 
   it('have the same light paper in both', () => {
-    for (const name of ['paper', 'paper-foreground']) {
-      expect(variables('.dark').get(name)).toBe(variables(':root').get(name))
-    }
-    expect(luminance(variables(':root').get('paper')!)).toBeGreaterThan(0.95)
+    for (const name of ['paper', 'paper-foreground']) expect(dark.value(name)).toBe(light.value(name))
+    expect(luminance(light.color('paper'))).toBeGreaterThan(0.95)
   })
 
-  it('has exactly the three corners of the brief', () => {
-    const radii = [...css.matchAll(/--radius-([\w*-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]])
-    expect(radii).toEqual([
-      ['*', 'initial'],
-      ['sm', '4px'],
-      ['md', '8px'],
-      ['lg', '12px'],
-    ])
+  it('has exactly the corners of the brief', () => {
+    const radii = [...styles.matchAll(/--radius-([\w*-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]])
+    expect(radii).toEqual([['*', 'initial'], ['sm', '6px'], ['md', '12px'], ['lg', '20px'], ['xl', '28px']])
+  })
+
+  it('asks for figures of the same height wherever the serif is used', () => {
+    expect(styles).toMatch(/--font-serif--font-feature-settings: 'lnum';/)
+  })
+
+  it('has nothing behind a dialog where it can not be blurred', () => {
+    expect(styles).toMatch(/@supports not \([^{]*backdrop-filter[^{]*\{\s*:root,\s*\.dark \{\s*--glass: var\(--popover\);/)
   })
 })
 
 describe('text selection', () => {
   it('is off, except in fields, with the prefix WebKitGTK needs', () => {
-    const rule = (value: string) => `-webkit-user-select: ${value};\\s*user-select: ${value};`
-    expect(css).toMatch(new RegExp(`body \\{[^}]*${rule('none')}`))
-    expect(css).toMatch(new RegExp(`input,\\s*textarea \\{\\s*${rule('text')}`))
+    const select = (choice: string) => `-webkit-user-select: ${choice};\\s*user-select: ${choice};`
+    expect(styles).toMatch(new RegExp(`body \\{[^}]*${select('none')}`))
+    expect(styles).toMatch(new RegExp(`input,\\s*textarea \\{\\s*${select('text')}`))
   })
 })

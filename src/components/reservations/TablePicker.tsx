@@ -1,6 +1,7 @@
 import { TriangleAlertIcon } from 'lucide-react'
 import { useId } from 'react'
-import { FieldError, PILL, PILL_ON } from '@/components/ui/form'
+import { FieldError } from '@/components/ui/form'
+import { PILL, PILL_ON } from '@/components/ui/pill'
 import type { Fit } from '@/lib/reservationTables'
 import type { ReservedTable } from '@/lib/reservations'
 import { cn } from '@/lib/utils'
@@ -45,10 +46,10 @@ export function TablePicker({
   const text = es.reservations.form
   return (
     <fieldset className="min-w-0" data-invalid={!!error} aria-describedby={error ? id : undefined}>
-      <legend className="mb-2 font-semibold">{text.tables}</legend>
+      <legend className="mb-2 font-medium">{text.tables}</legend>
       <div role="status" className="mb-3 empty:mb-0">
         {warning && (
-          <p className="flex gap-3 rounded-md bg-warning-soft px-4 py-3 font-semibold text-warning-text">
+          <p className="flex gap-3 rounded-md bg-warning-soft px-4 py-3 font-medium text-warning-text">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0 wrap-anywhere">{warning}</span>
           </p>
@@ -64,7 +65,7 @@ export function TablePicker({
                 key={table.id}
                 className={cn(
                   PILL,
-                  'relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+                  'relative holds-key-focus:outline-3 holds-key-focus:outline-offset-2 holds-key-focus:outline-ring',
                   isChosen && PILL_ON,
                 )}
               >
@@ -76,13 +77,13 @@ export function TablePicker({
                   onChange={() => onToggle(table)}
                 />
                 <span className="min-w-0 wrap-anywhere">{table.name}</span>
-                <span className="font-normal">{text.seats(table.seats)}</span>
+                <span>{text.seats(table.seats)}</span>
               </label>
             )
           })}
         </div>
       )}
-      <p role="status" className={cn('mt-2 font-semibold empty:mt-0', fit?.kind === 'fits' ? 'text-success-text' : 'text-warning-text')}>
+      <p role="status" className={cn('mt-2 font-medium empty:mt-0', fit?.kind === 'fits' ? 'text-success-text' : 'text-warning-text')}>
         {fit && fitText(fit, people)}
       </p>
       {error && (

@@ -1,0 +1,236 @@
+/* Elegante, light. Every colour in the app comes from here and from `.dark`. */
+:root {
+  color-scheme: light;
+
+  --background: #f8f4ec;
+  --foreground: #171410;
+  --card: #fffdf9;
+  --card-foreground: #171410;
+  --popover: #fffaf1;
+  --popover-foreground: #171410;
+  --primary: #7a5c1c;
+  --primary-hover: #5f4713;
+  --secondary: #f1e9db;
+  --secondary-hover: #e9dfcc;
+  --secondary-foreground: #171410;
+  --muted: #f2ede4;
+  --muted-foreground: #665d52;
+  --accent: #f4e8ca;
+  --accent-foreground: #4d3a0d;
+  --destructive: #c4302b;
+  --destructive-hover: #a52722;
+  --destructive-foreground: #ffffff;
+  --destructive-text: #b02a25;
+  --border: #e8dfcd;
+  --input: #8d8270;
+  --ring: #7a5c1c;
+  --overlay: rgba(23, 20, 16, 0.26);
+
+  /* The gradients, by their stops: `bg-gold` and the rest in index.css. */
+  --gold-1: #f1e0b4;
+  --gold-2: #d8b56a;
+  --gold-3: #c9a152;
+  --gold-edge: #a9822f;
+  --gold-foreground: #171410;
+  --choice-1: #eddcb7;
+  --choice-2: #f6ecd7;
+  --soft-1: #fcefe8;
+  --soft-2: #fbf4e0;
+  --soft-3: #eeeef9;
+  --soft-edge: rgba(160, 124, 48, 0.3);
+  --wash-1: #f6e3d3;
+  --wash-2: #f7ecd2;
+  --wash-3: #e6e6f1;
+  --entry-1: #e8c9b4;
+  --entry-2: #c9a96a;
+  --entry-3: #d9cdb8;
+  /* See-through: what is behind shows a little, blurred. */
+  --glass: rgba(255, 250, 241, 0.88);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+
+  --warning: #c27a00;
+  --warning-soft: #fff3d6;
+  --warning-text: #7a4b00;
+  --success: #1f9d57;
+  --success-text: #11623c;
+
+  --status-new-bg: #e4e8f4;
+  --status-new-text: #33436e;
+  --status-new-dot: #8796c4;
+  --status-preparing-bg: #f8ead0;
+  --status-preparing-text: #6d4a0b;
+  --status-preparing-dot: #cf9f45;
+  --status-ready-bg: #e2eddf;
+  --status-ready-text: #2f5434;
+  --status-ready-dot: #7ba57f;
+  --status-delivered-bg: #efebe4;
+  --status-delivered-text: #665d52;
+  --status-delivered-dot: #b0a797;
+  --status-cancelled-bg: #f6e0dc;
+  --status-cancelled-text: #8a2f2a;
+  --status-cancelled-dot: #c9847c;
+
+  --category-orange: #d9a273;
+  --category-red: #cf8f8a;
+  --category-mustard: #cbb06a;
+  --category-brown: #a98c74;
+  --category-blue: #8fa9c6;
+  --category-purple: #ab98c2;
+  --category-green: #8fb09b;
+  --category-pink: #d39bb0;
+
+  --pin-wrong: #f7ded5;
+  --pin-right: #e0eddb;
+
+  --star: #a9822f;
+  --switch-on: #8a6a24;
+  --switch-off: #8d8270;
+  --switch-knob: #ffffff;
+  --toast: #171410;
+  --toast-hover: #2a251e;
+  --toast-foreground: #f8f4ec;
+  --toast-success: #6fd3a0;
+  --toast-error: #ff9d9d;
+
+  /* How much of its category a tile takes: at its corner, all over, and at its
+     edge. And the gold at its foot. */
+  --tile-glow: 32%;
+  --tile-tint: 16%;
+  --tile-edge: 22%;
+  --tile-foot: 18%;
+  --bar: #fffdf9;
+  --bar-border: #e8dfcd;
+  --bar-line: #f3eee3;
+  --bar-button: #fffdf9;
+  --bar-button-hover: #f1e9db;
+  --bar-off: #eee8dc;
+  --bar-off-foreground: #665d52;
+  --panel: #fffdf9;
+  /* A ticket. It is paper in the dark theme too. */
+  --paper: #fffefb;
+  --paper-foreground: #1f1f1f;
+
+  --shadow-sm: 0 1px 3px rgba(88, 66, 20, 0.06);
+  --shadow-md: 0 10px 28px rgba(88, 66, 20, 0.09);
+  --shadow-lg: 0 30px 70px rgba(40, 28, 6, 0.22);
+}
+
+/* Elegante, dark: the same names, each with the same meaning. */
+.dark {
+  color-scheme: dark;
+
+  --background: #0f0e0c;
+  --foreground: #f4eee2;
+  --card: #181613;
+  --card-foreground: #f4eee2;
+  --popover: #1c1915;
+  --popover-foreground: #f4eee2;
+  --primary: #d9bb78;
+  --primary-hover: #e8cf93;
+  --secondary: #27231c;
+  --secondary-hover: #322d24;
+  --secondary-foreground: #f4eee2;
+  --muted: #201d18;
+  --muted-foreground: #b3a995;
+  --accent: #332b18;
+  --accent-foreground: #f0dca8;
+  --destructive: #c93339;
+  --destructive-hover: #b32b31;
+  --destructive-foreground: #ffffff;
+  --destructive-text: #ff9090;
+  --border: #332e24;
+  --input: #7b7260;
+  --ring: #d9bb78;
+  --overlay: rgba(0, 0, 0, 0.5);
+
+  --gold-1: #f1e0b4;
+  --gold-2: #d8b56a;
+  --gold-3: #c9a152;
+  --gold-edge: #a9822f;
+  --gold-foreground: #171410;
+  --choice-1: #705f3b;
+  --choice-2: #463c28;
+  --soft-1: #2e241f;
+  --soft-2: #2b2618;
+  --soft-3: #22212d;
+  --soft-edge: rgba(230, 200, 130, 0.26);
+  --wash-1: #2b201a;
+  --wash-2: #2a2416;
+  --wash-3: #1e1d27;
+  --entry-1: #4a3326;
+  --entry-2: #5a4620;
+  --entry-3: #16130f;
+  --glass: rgba(34, 30, 23, 0.88);
+  --glass-edge: rgba(255, 236, 190, 0.22);
+
+  --warning: #f5b52e;
+  --warning-soft: #353227;
+  --warning-text: #f7c45e;
+  --success: #2fae62;
+  --success-text: #8ce9ae;
+
+  --status-new-bg: #223348;
+  --status-new-text: #9cc8fb;
+  --status-new-dot: #60a5fa;
+  --status-preparing-bg: #3a3527;
+  --status-preparing-text: #f7c45e;
+  --status-preparing-dot: #f5b52e;
+  --status-ready-bg: #1e3a34;
+  --status-ready-text: #8ce9ae;
+  --status-ready-dot: #4ade80;
+  --status-delivered-bg: #28303a;
+  --status-delivered-text: #aab6c3;
+  --status-delivered-dot: #7d8a99;
+  --status-cancelled-bg: #362930;
+  --status-cancelled-text: #fca5a5;
+  --status-cancelled-dot: #f87171;
+
+  --category-orange: #f0954a;
+  --category-red: #ec6a6a;
+  --category-mustard: #e0b83a;
+  --category-brown: #b98563;
+  --category-blue: #5aa5ea;
+  --category-purple: #b98be6;
+  --category-green: #3fc096;
+  --category-pink: #ee74ae;
+
+  --pin-wrong: #341d1a;
+  --pin-right: #1f2e20;
+
+  --star: #d9bb78;
+  --switch-on: #a07c2c;
+  --switch-off: #7b7260;
+  --switch-knob: #ffffff;
+  --toast: #f4eee2;
+  --toast-hover: #e6dfd0;
+  --toast-foreground: #0f0e0c;
+  --toast-success: #17804a;
+  --toast-error: #b02a25;
+
+  --tile-glow: 32%;
+  --tile-tint: 16%;
+  --tile-edge: 22%;
+  --tile-foot: 18%;
+  --bar: #181613;
+  --bar-border: #332e24;
+  --bar-line: #26221b;
+  --bar-button: #2d2920;
+  --bar-button-hover: #3a3428;
+  --bar-off: #26221b;
+  --bar-off-foreground: #b3a995;
+  --panel: #141210;
+  --paper: #fffefb;
+  --paper-foreground: #1f1f1f;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+/* Where the web engine can't blur, nothing shows through a dialog. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :root,
+  .dark {
+    --glass: var(--popover);
+  }
+}

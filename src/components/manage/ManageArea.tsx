@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BackupsScreen } from '@/components/backups/BackupsScreen'
 import { CategoriesScreen } from '@/components/menu/CategoriesScreen'
@@ -7,21 +6,8 @@ import { EmployeesScreen } from '@/components/employees/EmployeesScreen'
 import { SettingsScreen } from '@/components/settings/SettingsScreen'
 import { TablesScreen } from '@/components/tables/TablesScreen'
 import { TicketsScreen } from '@/components/tickets/TicketsScreen'
-import { Button } from '@/components/ui/button'
 import type { RestoreRequest } from '@/lib/backups'
-import { es } from '@/strings/es'
-
-export type ManageSection = 'items' | 'categories' | 'tables' | 'employees' | 'tickets' | 'backups' | 'settings'
-
-const SECTIONS: { id: ManageSection; title: string }[] = [
-  { id: 'items', title: es.items.title },
-  { id: 'categories', title: es.categories.title },
-  { id: 'tables', title: es.tables.title },
-  { id: 'employees', title: es.employees.title },
-  { id: 'tickets', title: es.tickets.title },
-  { id: 'backups', title: es.backups.title },
-  { id: 'settings', title: es.settings.title },
-]
+import { ManageNav, SECTIONS, type ManageSection } from './ManageNav'
 
 /** The manager's area, in place of the order view. Later changes add sections. */
 export function ManageArea({
@@ -52,23 +38,7 @@ export function ManageArea({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <nav aria-label={es.manage.title} className="flex w-60 shrink-0 flex-col gap-2 overflow-y-auto border-r bg-card p-4">
-        <Button variant="ghost" className="mb-2 justify-start" onClick={onClose}>
-          <ArrowLeftIcon aria-hidden="true" />
-          {es.manage.backToOrders}
-        </Button>
-        {SECTIONS.map(({ id, title }) => (
-          <Button
-            key={id}
-            variant="ghost"
-            aria-current={id === section ? 'page' : undefined}
-            className="justify-start aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
-            onClick={() => onSection(id)}
-          >
-            {title}
-          </Button>
-        ))}
-      </nav>
+      <ManageNav section={section} onSection={onSection} onClose={onClose} />
       <main className="flex min-w-0 flex-1 flex-col">
         {SECTIONS.filter(({ id }) => visited.includes(id)).map(({ id }) => (
           // Each scrolls by itself, so the header and the navigation stay in view.

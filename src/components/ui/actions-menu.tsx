@@ -71,7 +71,7 @@ export function ActionsMenu({
             <DropdownMenu.Item
               key={text}
               className={cn(
-                'flex min-h-11 items-center gap-3 rounded-md px-3 pr-6 font-semibold outline-none data-highlighted:bg-secondary',
+                'flex min-h-11 items-center gap-3 rounded-md px-3 pr-6 outline-none data-highlighted:bg-secondary',
                 danger && 'text-destructive-text',
               )}
               onSelect={() => {

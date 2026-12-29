@@ -44,7 +44,7 @@ export function TicketDialog({
           returnFocus()?.focus({ preventScroll: true })
         }}
       >
-        <DialogTitle className="pr-0">{text.of(orderLabel(order, today))}</DialogTitle>
+        <DialogTitle className="px-0">{text.of(orderLabel(order, today))}</DialogTitle>
         <div className="flex min-h-0 flex-col gap-6 sm:flex-row">
           {failed ? (
             <div className="w-88 max-w-full">
@@ -92,14 +92,14 @@ function SavePdf({ busy, writingFile, outcome, savePdf }: ReturnType<typeof useS
       </Button>
       <div role="status">
         {outcome?.saved && (
-          <p className="mt-2 flex gap-2 font-semibold text-success-text">
+          <p className="mt-2 flex gap-2 font-medium text-success-text">
             <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             <span className="min-w-0 wrap-anywhere">{outcome.text}</span>
           </p>
         )}
       </div>
       {outcome && !outcome.saved && (
-        <p role="alert" className="mt-2 flex gap-2 font-semibold text-destructive-text">
+        <p role="alert" className="mt-2 flex gap-2 font-medium text-destructive-text">
           <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{outcome.text}</span>
         </p>

@@ -118,7 +118,7 @@ function Calendar({ day, today, last, onPick }: { day: string; today: string; la
         <MonthButton label={es.dates.monthBefore} onClick={() => go(addMonths(reachedDay, -1), false)}>
           <ChevronLeftIcon aria-hidden="true" />
         </MonthButton>
-        <p aria-live="polite" className="font-bold">
+        <p aria-live="polite" className="font-medium">
           {text.monthOf(month, year)}
         </p>
         <MonthButton
@@ -133,7 +133,7 @@ function Calendar({ day, today, last, onPick }: { day: string; today: string; la
         <thead>
           <tr>
             {text.weekdays.map((name) => (
-              <th key={name} scope="col" abbr={name} className="size-10 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+              <th key={name} scope="col" abbr={name} className="size-10 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 {name.slice(0, 2)}
               </th>
             ))}
@@ -153,9 +153,9 @@ function Calendar({ day, today, last, onPick }: { day: string; today: string; la
                       aria-current={date === today ? 'date' : undefined}
                       disabled={date > last}
                       className={cn(
-                        'tabular-nums disabled:font-normal disabled:text-muted-foreground not-aria-busy:disabled:opacity-100',
+                        'tabular-nums disabled:text-muted-foreground not-aria-busy:disabled:opacity-100',
                         date === today && 'border border-primary',
-                        date === day && 'bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground',
+                        date === day && 'border border-gold-edge bg-gold text-gold-foreground hover:bg-gold hover:text-gold-foreground',
                       )}
                       onClick={() => onPick(date)}
                     >

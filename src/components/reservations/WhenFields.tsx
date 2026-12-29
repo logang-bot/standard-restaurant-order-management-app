@@ -32,9 +32,9 @@ export function WhenFields({ form }: { form: ReservationFormState }) {
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <p id="reservation-day" className="leading-none font-semibold">
-            {es.reservations.day}
-          </p>
+          <Label asChild>
+            <p id="reservation-day">{es.reservations.day}</p>
+          </Label>
           <DayPicker
             day={state.day}
             today={today ?? state.day}
@@ -77,12 +77,12 @@ function ReadBack({ form: { state, when } }: { form: ReservationFormState }) {
   const date = formatDayInFull(when.date)
   return (
     <>
-      <div role="status" className="mt-4 rounded-md bg-accent px-4 py-3 text-accent-foreground">
-        <p className="text-lg font-bold">{when.time && when.shift ? text.readBack(date, when.time, when.shift) : date}</p>
+      <div role="status" className="mt-4 rounded-md bg-accent px-4 py-3 text-center text-accent-foreground">
+        <p className="text-lg font-medium">{when.time && when.shift ? text.readBack(date, when.time, when.shift) : date}</p>
         {when.date !== state.day && <p>{text.nightOf(formatDayInFull(state.day))}</p>}
       </div>
       {when.hasPassed && when.shift && (
-        <p className="flex items-center gap-2 font-semibold text-warning-text">
+        <p className="flex items-center gap-2 font-medium text-warning-text">
           <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
           {text.passed}
         </p>

@@ -1,22 +1,11 @@
 import { SearchIcon, StarIcon } from 'lucide-react'
 import type { RefObject } from 'react'
 import { CategoryDot } from '@/components/menu/parts'
-import { PILL, PILL_ON } from '@/components/ui/form'
+import { PILL, PILL_ON } from '@/components/ui/pill'
 import { Input } from '@/components/ui/input'
-import type { CategoryColor, MenuItem } from '@/lib/menu'
+import type { PillData, PillId } from '@/lib/menuPills'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
-
-/** *Populares*, or a category by its ID. */
-export type PillId = 'popular' | number
-
-export interface PillData {
-  id: PillId
-  name: string
-  /** *Populares* has none. */
-  color?: CategoryColor
-  dishes: MenuItem[]
-}
 
 /** What part of the menu is shown, and the search. */
 export function CategoryPills({
@@ -67,7 +56,11 @@ export function CategoryPills({
             </span>
             <span
               aria-hidden="true"
-              className="hidden text-xs font-bold text-muted-foreground tabular-nums min-[1500px]:inline"
+              className={cn(
+                'hidden text-xs tabular-nums min-[1500px]:inline',
+                // Muted can't be read on the gold of the chosen one in dark.
+                pill.id !== selected && 'text-muted-foreground',
+              )}
             >
               {pill.dishes.length}
             </span>

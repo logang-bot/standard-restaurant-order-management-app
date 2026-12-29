@@ -40,7 +40,7 @@ export function DuplicateDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="max-h-[calc(100vh-1rem)] gap-5 overflow-y-auto"
+        className="max-h-[calc(100vh-1rem)] gap-6 overflow-y-auto"
         // The second click of a double click on *Registrar* lands outside.
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => {
@@ -53,8 +53,8 @@ export function DuplicateDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-3">
-            <TriangleAlertIcon aria-hidden="true" className="size-6 shrink-0 text-warning" />
+          <DialogTitle>
+            <TriangleAlertIcon aria-hidden="true" className="mx-auto mb-2 size-6 text-warning" />
             {text.title}
           </DialogTitle>
           <DialogDescription>
@@ -65,12 +65,12 @@ export function DuplicateDialog({
         </DialogHeader>
         <OrderCard order={order} now={now} />
         <DialogFooter>
-          <Button variant="outline" onClick={onRegister}>
-            {text.registerAnyway}
-          </Button>
           <Button ref={show} onClick={onShow}>
             <EyeIcon aria-hidden="true" />
             {text.show}
+          </Button>
+          <Button variant="outline" onClick={onRegister}>
+            {text.registerAnyway}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -17,7 +17,7 @@ export function EmployeesScreen() {
   const employees = data?.employees
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <ScreenHeading title={text.title} count={employees && text.count(employees.length)}>
         {employees && (
           <Button onClick={() => setForm({})}>
@@ -50,7 +50,7 @@ export function EmployeesScreen() {
                   highlighted === employee.id && 'animate-locate',
                 )}
               >
-                <td className={cn(CELL, 'font-semibold wrap-anywhere')}>
+                <td className={cn(CELL, 'font-medium wrap-anywhere')}>
                   {employee.name}
                   {!employee.active && <Tag>{text.inactive}</Tag>}
                 </td>

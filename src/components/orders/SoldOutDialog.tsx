@@ -32,7 +32,7 @@ export function SoldOutDialog({ item, onClose }: { item: MenuItem; onClose: () =
       returnFocus={() => document.getElementById(tileId(id))}
     >
       <p>{soldOut ? text.availableText : text.soldOutText}</p>
-      {removed > 0 && <p className="font-semibold">{text.soldOutRemoves(removed)}</p>}
+      {removed > 0 && <p className="font-medium">{text.soldOutRemoves(removed)}</p>}
     </ConfirmDialog>
   )
 }

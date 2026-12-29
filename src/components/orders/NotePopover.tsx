@@ -1,13 +1,18 @@
 import { MessageSquarePlusIcon, MessageSquareTextIcon } from 'lucide-react'
 import { Popover } from 'radix-ui'
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MAX_NOTE, type BarLine } from '@/lib/draft'
 import { searchKey } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
+import { LINE_BUTTON } from './lineButton'
 import { Suggestions } from './Suggestions'
+
+/** Whether the order is next to the dishes, as `order-view` places it. The note
+ *  then opens over them, and not over the order. */
+const isOrderAtTheSide = () => window.matchMedia?.('(min-width: 80rem)').matches
 
 /** The button for a line's note, and where it is written. Only Esc leaves the
  *  note as it was: whatever else closes it, what was written is kept. */
@@ -17,6 +22,8 @@ export function NotePopover({ line, onNote }: { line: BarLine; onNote: (note: st
   const open = note !== undefined
   const trigger = useRef<HTMLButtonElement>(null)
   const content = useRef<HTMLDivElement>(null)
+  /** The line it opened from, so that the note doesn't cover it. */
+  const anchor = useRef<HTMLLIElement>(null)
   /** It was closed by pressing something else, which gets the focus. */
   const leftByPress = useRef(false)
   const text = es.orders.bar
@@ -48,9 +55,11 @@ export function NotePopover({ line, onNote }: { line: BarLine; onNote: (note: st
       onOpenChange={(next) => {
         if (!next) return save()
         leftByPress.current = false
+        anchor.current = trigger.current?.closest('li') ?? null
         setNote(line.note)
       }}
     >
+      <Popover.Anchor virtualRef={anchor as RefObject<HTMLLIElement>} />
       <Popover.Trigger asChild>
         <button
           ref={trigger}
@@ -58,7 +67,8 @@ export function NotePopover({ line, onNote }: { line: BarLine; onNote: (note: st
           aria-label={label}
           title={label}
           className={cn(
-            'grid h-10 w-9 shrink-0 place-items-center rounded-sm transition-colors hover:bg-bar-button focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            LINE_BUTTON,
+            'hover:bg-bar-button-hover',
             line.note ? 'text-accent-foreground' : 'text-muted-foreground',
           )}
         >
@@ -72,8 +82,8 @@ export function NotePopover({ line, onNote }: { line: BarLine; onNote: (note: st
       <Popover.Portal>
         <Popover.Content
           ref={content}
-          side="top"
-          sideOffset={8}
+          side={isOrderAtTheSide() ? 'left' : 'top'}
+          sideOffset={16}
           collisionPadding={8}
           aria-label={text.note(line.name)}
           className="z-50 w-88 max-w-(--radix-popover-content-available-width) rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0"
@@ -122,7 +132,7 @@ function NoteForm({
 
   return (
     <>
-      <label htmlFor={id} className="mb-2 block font-semibold wrap-anywhere">
+      <label htmlFor={id} className="mb-2 block font-medium wrap-anywhere">
         {text.note(line.name)}
       </label>
       <Input

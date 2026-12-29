@@ -65,7 +65,7 @@ Uninstall:
 
 *`app-foundation` tasks 6.7 and 9.1, `order-registration` task 10.4, and `order-queue` task 9.5.*
 
-Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar. Move an order: its card is in its new place at once, without a ring, and *Deshacer* counts from (5) down. The same with *Llegó* on a reservation, and a reservation that was just taken doesn't glow.
+Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar. Add the first dish of an order: the order is in its place at once, without sliding *(since `ui-redesign`)*. Move an order: its card is in its new place at once, without a ring, and *Deshacer* counts from (5) down. The same with *Llegó* on a reservation, and a reservation that was just taken doesn't glow.
 
 - [x] Linux: animations off in the desktop settings (`gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards). Passed on 2026-12-27 in the packaged app: changing category, registering, the undo countdown, the PIN pad, a wrong and a right PIN, and moving an order and undoing it. It only works with the app on Wayland. Under X11 it doesn't see that setting.
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
@@ -80,13 +80,13 @@ Linux (everything else in this section passed there on 2026-12-25):
 
 Windows, in the installed app, on the PC with no internet from section 2:
 
-- [ ] The text is in Inter, not Segoe UI, with the PC never connected. Compare it with the text in Windows' own Settings window: the letters should look different.
+- [ ] With the PC never connected, the titles (*Pedidos*, *Pedidos de hoy*) are in Cormorant Garamond, thin and with small strokes at the ends, and the rest is in Jost, plain and round. Compare it with the text in Windows' own Settings window: the letters should look different. *(Changed by `ui-redesign`: it was Inter.)*
 - [ ] Set Windows to dark (Settings → Personalisation → Colours): the app stays light.
 - [ ] Click the moon in the header: everything turns dark. Close and reopen: still dark. Click the sun to go back.
 - [ ] Right-click a heading, a button and an empty area: no menu. Drag across text: nothing is selected.
 - [ ] Outside fields, these do nothing: F5, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Ctrl+P, Ctrl+S, Ctrl+U, F3, F7, Ctrl and +, Ctrl and −, Ctrl+0, Ctrl+wheel.
 - [ ] In *Días que se guardan*: right-click opens the menu, and Ctrl+A, C, V, X and Z work. (On Linux Ctrl+Z does nothing in any field: the system's web engine doesn't support it.) F5 doesn't lose what was typed.
-- [ ] Tab through *Copias de seguridad* and a dialog: every button and field shows the teal ring.
+- [ ] Tab through *Copias de seguridad* and a dialog: every button and field shows the gold ring.
 
 ## 7. Menu screens on Windows
 
@@ -192,13 +192,13 @@ In the installed app on Windows, with some dishes in the menu and one of them ma
 - [ ] With a Spanish keyboard, start the search with `ñ`, and with an accent (´ and then a vowel): the character appears in the search and the dishes are found.
 - [ ] Search, tap a dish twice, and type another name: the bar has 2×, and the search is only the new name.
 - [ ] Type a customer's name and press Enter: the order is registered. Type a dish right away: it is searched, and *Nombre del cliente* stays empty.
-- [ ] Right-click a dish: *¿Marcar … como agotado?*. The same with the menu key and with Shift+F10 on a dish reached with Tab. After *Cancelar*, that dish still has the teal ring.
+- [ ] Right-click a dish: *¿Marcar … como agotado?*. The same with the menu key and with Shift+F10 on a dish reached with Tab. After *Cancelar*, that dish still has the gold ring.
 - [ ] Register an order twice for the same name: *¿Es un pedido repetido?* appears, and Enter goes to the existing one.
 - [ ] *Deshacer pedido* shows a bar that shrinks for 8 seconds. The order is back in the bar, and #n says *Anulado*.
 - [ ] Add a dish for *Rosa*, click *Editar* on another order, and double-click *Guardar cambios*: that order is saved, and *Rosa*'s is back in the bar without a number. The same with *Descartar*.
 - [ ] Double-click *Registrar* for a name that already has an order: *¿Es un pedido repetido?* stays open.
 - [ ] Right-click a dish in the middle of the window and double-click *Cancelar*: nothing is added. Double-click a dish: it adds two.
-- [ ] At 125% scale on a 1366×768 screen: the whole order bar is in view, and names of dishes aren't cut in the middle of a letter.
+- [ ] At 125% scale on a 1366×768 screen, which is a window of about 1093 px: the order bar appears below the dishes, all of it in view, and names of dishes aren't cut in the middle of a letter.
 - [ ] With Narrator, registering says *Pedido #n de … registrado* once, and doesn't read the seconds.
 
 What the design audit changed after the run by hand on Linux, only covered by automated tests and off-screen screenshots so far (`order-registration` task 12.6). In a fresh build, on Linux or Windows, in light and dark:
@@ -212,7 +212,7 @@ What the design audit changed after the run by hand on Linux, only covered by au
 On a touch screen, with any system:
 
 - [ ] Press and hold a dish: the question appears after half a second, and lifting the finger doesn't add the dish. The next tap does.
-- [ ] With the bar empty, it says *Mantenga presionado uno para marcarlo agotado* instead of *Clic derecho…*.
+- [ ] Without an order, the line under the categories says *Mantenga presionado uno para marcarlo agotado* instead of *Clic derecho…*.
 - [ ] Choose a suggestion in a note and tap *Registrar* without *Guardar*: the card has the note.
 - [ ] Scroll a long category with a finger that starts on a dish: nothing is added and the question doesn't appear.
 - [ ] Tap two neighbouring dishes quickly, one after the other: both are added. The same with two neighbouring digits of the PIN pad. The app ignores the second click of a double click when it lands on another button, and a touch screen could take two quick taps close together for one.
@@ -229,7 +229,7 @@ In the installed app on Windows, with five or more orders:
 - [ ] Click *Empezar a preparar* on an order with the mouse and press Enter: it moves one step only.
 - [ ] The texts of the buttons fit on the cards at 125% scale on a 1366×768 screen, and nothing scrolls sideways. With enough orders for a scrollbar, *Empezar a preparar* still has room on both sides.
 - [ ] Double-click **⋯**: its menu stays open. Click it again a moment later: it closes.
-- [ ] **⋯** → *Anular pedido*, with the mouse and with only the keyboard (Tab, Enter, the arrows, Esc). After *Volver*, **⋯** has the teal ring.
+- [ ] **⋯** → *Anular pedido*, with the mouse and with only the keyboard (Tab, Enter, the arrows, Esc). After *Volver*, **⋯** has the gold ring.
 - [ ] Open **⋯** and type letters: no dish is searched. Close it with Esc and type: now they are.
 - [ ] With a Spanish keyboard, search an order with `ñ` and with an accent (´ and then a vowel) in *Buscar por nombre o número*: it is found, and the dishes don't change. Esc, and type a dish: it is searched.
 - [ ] Scroll the queue halfway and search *1*: the results start at the first one. (Changed after the run by hand on Linux, so only covered by an automated test.)
@@ -328,7 +328,34 @@ Only covered by automated tests so far. In a fresh build, on Linux or Windows:
 
 - [ ] Open and close each of them with only the keyboard: the ring is on that button again, and the page doesn't jump.
 
+## 15. The new look on Windows and on the restaurant's laptop
+
+*`ui-redesign`. It passed on Linux on 2026-12-28: every screen at 800×600, 1024×768, 1280×800, 1366×768 and 1920×1080, in light and dark, and an order from start to end in the packaged app. Neither Windows, nor the restaurant's laptop, nor a touch screen was tried.*
+
+In the installed app on Windows:
+
+- [ ] Open a dialog over the order view: what is behind it is blurred and barely shows. It opens and closes without jumps.
+- [ ] The gradients of the buttons have no lines or steps, and the edges of the round buttons are clean, also at 125% and 150% scale.
+- [ ] Two quick clicks on the first dish of an order, one at the left and one at the right end of the menu: the order appears with 2×, and nothing else is pressed. The same on **−** when it is the last dish: the order goes away and no dish is added.
+- [ ] Make the window narrower and wider while typing a customer's name, past 1280 px: the order goes from the side to below the dishes and back, with the name, and the field keeps the focus.
+- [ ] In *Administrar*, the gold mark slides to each section that is clicked.
+
+On the restaurant's laptop, whatever its system:
+
+- [ ] **The blur of the dialogs.** Open and close *¿Marcar … como agotado?* several times with a full menu: if it isn't smooth, tell whoever maintains the app. Turning the blur off is one line (`openspec/changes/ui-redesign/design.md` §6).
+- [ ] **The small text,** read from where the receptionist stands: *Reservas* and *Administrar* in the header (13 px), the notes of an order (13 px) and the description of a dialog (14 px). Also the thin titles. In the light of the counter, in light and in dark.
+- [ ] **The gold and the amber.** The main button, a chosen category and a warning can be told apart at a glance.
+
+On a touch screen, with any system:
+
+- [ ] Two quick taps on the first dish of an order: the order has 2×. Tap one dish and quickly another one: the order has both.
+- [ ] The − and + buttons of a line are easy to press with a finger. They look smaller than before (34 px), but 40 px respond.
+
 ## Decisions to make
+
+Before anyone at the restaurant uses `ui-redesign` (2026-12-28):
+
+- [ ] **Show the restaurant the new look, *Elegante*,** with an order made from start to end, in light and dark. It was built before they saw it, and it is the first design that they will see. Write in [`design.md` §10.6](design.md#106-redesign) the date and what they ask to change. *(Task 1.1.)*
 
 Not checks, but found while testing backups:
 
@@ -365,9 +392,9 @@ Found while doing `order-registration` (2026-12-27):
 - [ ] **The same edit sent twice.** If the answer to *Guardar cambios* is lost, the changes are saved, but clicking again says that the order changed and only offers *Descartar*. Nothing is lost or saved twice, but the message can confuse. Registering doesn't have this problem, because it carries a key.
 - [x] Optional: run `/code-review` and `/design-audit` on it. Both were done on 2026-12-27. What the first found is fixed, and so are the serious and medium findings of the second.
 - [ ] The minor findings of that design audit, all in the order view unless it says otherwise:
-  - **Bar:** a note is teal there and amber on the card. The red edge of a line that can't be sold is faint in dark (2.5:1). Long notes are cut to one line. When an edit is refused, the message doesn't name *Descartar*, the only way out.
+  - **Bar:** a note is gold there and amber on the card. The red edge of a line that can't be sold is faint in dark (2.5:1). Long notes are cut to one line. When an edit is refused, the message doesn't name *Descartar*, the only way out.
   - **Messages:** *Deshacer pedido* doesn't show that it is working, and can't be closed before its 8 seconds.
-  - **Menu:** prices are weight 600 and `DESIGN.md` says 700. A dish already in the order looks the same with the pointer on it. The search has no button to clear it, and its results aren't announced to screen readers. The tiles start 8px further in than the pills and the bar. The menu and *Pedidos de hoy* are blank until they load.
+  - **Menu:** a dish already in the order looks the same with the pointer on it. The search has no button to clear it, and its results aren't announced to screen readers. The tiles start 8px further in than the pills and the bar. The menu and *Pedidos de hoy* are blank until they load.
   - **Texts:** marking a dish sold out during an edit says that it was taken out even when some of it stays. In *Ajustes*, *Minutos para avisar de un pedido repetido* can be understood backwards, and a failed load there talks about today's orders.
   - Some spacing isn't in the scale of `DESIGN.md` (`px-3.5`, `px-5`, `gap-5`).
 - [ ] **A click just as *Deshacer pedido* disappears** adds the dish that was behind it. It is a single click, so ignoring double clicks doesn't cover it. The extra dish shows in the bar and − removes it. Decide whether that is acceptable.
@@ -400,6 +427,12 @@ Left by the design audit of `talonarios` (2026-12-27):
 - [ ] **Who to tell when numbers are missing.** The warning says *avise a quien instaló la aplicación*. Confirm that it is the right person.
 - [ ] **What was typed in *Ajustes* and not saved is lost without a word** on *Volver a pedidos*. All its sections work like that, but the texts of the ticket are the longest. Suggested: one change for all of them, that says *Cambios sin guardar* or asks on leaving.
 - [ ] Smaller ones: *Reintentar* in *Talonarios* shows the last day that loaded until the answer arrives; the error of a text that is too long doesn't say how much to cut, and only the first of the two is marked; the badge in the ticket is the status of the order (*Nuevo*) and the table says *Emitido*, without saying which is which; *Sin saltos en la numeración* could be *No falta ningún número* (it is in the spec); the text of a PDF that can't be saved doesn't fit a full disk or a folder without permission.
+
+Found while doing `ui-redesign` (2026-12-28):
+
+- [ ] **In an 800 px wide window, *Productos* scrolls sideways** (147 px) to reach *Disponible* and *Editar*. It was there before, with 166 px. From 1024 px on it fits.
+- [ ] **With the keyboard, removing the last dish leaves the focus nowhere:** the order goes away with its **−** button, and the next Tab starts from the top. Registering has always done the same, on purpose, so that what is typed next is searched. Suggested: the tile of that dish.
+- [ ] Optional: the part of the design audit that needs judgement, on one screen at a time. Only the automatic one was run on the whole app, without findings. Every screen was compared with its drawing instead.
 
 ## For later changes
 

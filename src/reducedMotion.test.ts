@@ -1,12 +1,6 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import headerSource from './components/Header.tsx?raw'
-
-// Vitest stubs CSS imports (even ?raw), so read the stylesheet from disk.
-// Tests run from the project root (npm test, CI).
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+import { styles as css } from './test/styles'
 
 describe('reduced motion', () => {
   it('the global stylesheet disables animations and transitions under prefers-reduced-motion', () => {

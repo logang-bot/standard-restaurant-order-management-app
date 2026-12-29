@@ -61,10 +61,21 @@ export async function doubleClick(element: HTMLElement, under = () => element) {
   mouseClick(under(), 2)
   await settle()
 }
+/** Taps a place of the screen: `element` is what is there now. */
+export function tapAt(place: { x: number; y: number }, element: HTMLElement) {
+  const at = { clientX: place.x, clientY: place.y, button: 0 }
+  fireEvent.pointerDown(element, at)
+  fireEvent.mouseDown(element, { ...at, detail: 1 })
+  fireEvent.pointerUp(element, at)
+  fireEvent.mouseUp(element, { ...at, detail: 1 })
+  fireEvent.click(element, { ...at, detail: 1 })
+}
 export const openPill = (name: string) =>
   fireEvent.click(pills().getByRole('button', { name: new RegExp(`^${name}`) }))
 
 export const barForm = () => screen.getByRole('form', { name: /^(Pedido nuevo|Editando)/, hidden })
+/** Whether the order is in view, and in reach of the keyboard. */
+export const isBarInView = () => barForm().closest('[inert], [hidden]') === null
 export const bar = () => within(barForm())
 /** The lines of the bar, each as its text: `2× Silpancho`. */
 export const barLines = () => bar().queryAllByRole('listitem', { hidden }).map((li) => li.querySelector('[data-line]')!.textContent)

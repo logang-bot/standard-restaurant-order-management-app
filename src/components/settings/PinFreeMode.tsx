@@ -23,7 +23,7 @@ export function PinFreeMode({ data }: { data: AccessData }) {
     <section className="space-y-6" aria-labelledby="pin-free-title">
       <div className="space-y-4">
         <div className="flex items-center">
-          <h3 id="pin-free-title" className="text-lg font-bold">
+          <h3 id="pin-free-title" className="text-section">
             {text.title}
           </h3>
           {/* Not in the title, which names the section and the form. */}
@@ -49,12 +49,12 @@ export function PinFreeMode({ data }: { data: AccessData }) {
           onClose={() => setAsking(undefined)}
         >
           {asking.on ? (
-            <>
+            <div className="space-y-3 text-left">
               <List title={text.onAnyone} items={text.onAnyoneList} />
               <List title={text.onStillNeeded} items={text.onStillNeededList} />
               <p>{text.onHides(data.hideAfterMinutes)}</p>
               {asking.pinLogin && <p>{text.onPinLogin}</p>}
-            </>
+            </div>
           ) : (
             <>
               <p>{text.offManage}</p>
@@ -71,7 +71,7 @@ function List({ title, items }: { title: string; items: readonly string[] }) {
   const id = useId()
   return (
     <div className="space-y-1">
-      <p id={id} className="font-semibold">
+      <p id={id} className="font-medium">
         {title}
       </p>
       <ul aria-labelledby={id} className="list-disc space-y-1 pl-6">

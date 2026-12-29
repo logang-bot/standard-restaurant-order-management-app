@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./styles/theme.css";
+@import "./styles/tokens.css";
+@import "./styles/motion.css";
 
 /* Any `dark:` class follows the app's own switch (src/lib/theme.ts), never the
    operating system's setting. */
@@ -13,332 +16,16 @@
   }
 }
 
-@theme {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-
-  /* Only these three corners exist (DESIGN.md). */
-  --radius-*: initial;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  /* Shows once where a saved row is (DESIGN.md, locate-it highlight). */
-  --animate-locate: locate 1.4s ease-out;
-  @keyframes locate {
-    from {
-      background-color: var(--accent);
-    }
+/* A choice whose hidden radio button or checkbox has the keyboard's focus. When the
+   arrows move it, WebKitGTK no longer calls it `:focus-visible`, so the last thing
+   that was used counts too (src/lib/desktopBehavior.ts). */
+@custom-variant holds-key-focus {
+  &:has(:focus-visible) {
+    @slot;
   }
-
-  /* The dishes of another category settle in, from half visible: never blank. */
-  --animate-tile-in: tile-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  @keyframes tile-in {
-    from {
-      opacity: 0.5;
-      transform: translateY(6px);
-    }
+  [data-using-keys] &:has(:focus) {
+    @slot;
   }
-  /* How many of a dish are in the bar has changed. */
-  --animate-pop: pop 200ms ease-out;
-  @keyframes pop {
-    from {
-      transform: scale(0.55);
-    }
-  }
-  /* A new order slides in. It has its height from the start, so it can be
-     scrolled into view; the ones below make room (useSlide.ts). */
-  --animate-card-in: card-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @keyframes card-in {
-    from {
-      opacity: 0;
-      transform: translateX(1.5rem);
-    }
-  }
-  /* The time left to undo. Each notice sets its own duration. */
-  --animate-countdown: countdown linear forwards;
-  @keyframes countdown {
-    to {
-      transform: scaleX(0);
-    }
-  }
-
-  /* The check of a right PIN draws itself. */
-  --animate-draw: draw 0.35s ease-in-out;
-  @keyframes draw {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
-}
-
-@theme inline {
-  --shadow-*: initial;
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-hover: var(--secondary-hover);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-hover: var(--destructive-hover);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-text: var(--destructive-text);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-overlay: var(--overlay);
-
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-  --color-warning-text: var(--warning-text);
-  --color-success: var(--success);
-  --color-success-text: var(--success-text);
-
-  --color-status-new-bg: var(--status-new-bg);
-  --color-status-new-text: var(--status-new-text);
-  --color-status-new-dot: var(--status-new-dot);
-  --color-status-preparing-bg: var(--status-preparing-bg);
-  --color-status-preparing-text: var(--status-preparing-text);
-  --color-status-preparing-dot: var(--status-preparing-dot);
-  --color-status-ready-bg: var(--status-ready-bg);
-  --color-status-ready-text: var(--status-ready-text);
-  --color-status-ready-dot: var(--status-ready-dot);
-  --color-status-delivered-bg: var(--status-delivered-bg);
-  --color-status-delivered-text: var(--status-delivered-text);
-  --color-status-delivered-dot: var(--status-delivered-dot);
-  --color-status-cancelled-bg: var(--status-cancelled-bg);
-  --color-status-cancelled-text: var(--status-cancelled-text);
-  --color-status-cancelled-dot: var(--status-cancelled-dot);
-
-  --color-category-orange: var(--category-orange);
-  --color-category-red: var(--category-red);
-  --color-category-mustard: var(--category-mustard);
-  --color-category-brown: var(--category-brown);
-  --color-category-blue: var(--category-blue);
-  --color-category-purple: var(--category-purple);
-  --color-category-green: var(--category-green);
-  --color-category-pink: var(--category-pink);
-
-  --color-pin-wrong: var(--pin-wrong);
-  --color-pin-right: var(--pin-right);
-
-  --color-star: var(--star);
-  --color-switch-on: var(--switch-on);
-  --color-switch-off: var(--switch-off);
-  --color-switch-knob: var(--switch-knob);
-  --color-toast: var(--toast);
-  --color-toast-hover: var(--toast-hover);
-  --color-toast-foreground: var(--toast-foreground);
-  --color-toast-success: var(--toast-success);
-  --color-toast-error: var(--toast-error);
-
-  --color-bar: var(--bar);
-  --color-bar-border: var(--bar-border);
-  --color-bar-line: var(--bar-line);
-  --color-bar-button: var(--bar-button);
-  --color-bar-button-hover: var(--bar-button-hover);
-  --color-bar-off: var(--bar-off);
-  --color-bar-off-foreground: var(--bar-off-foreground);
-  --color-panel: var(--panel);
-  --color-paper: var(--paper);
-  --color-paper-foreground: var(--paper-foreground);
-}
-
-/* Nítido, light. Every colour in the app comes from here and from `.dark`. */
-:root {
-  color-scheme: light;
-
-  --background: #f3f5f7;
-  --foreground: #16202a;
-  --card: #ffffff;
-  --card-foreground: #16202a;
-  --popover: #ffffff;
-  --popover-foreground: #16202a;
-  --primary: #0d6e66;
-  --primary-hover: #0a5953;
-  --primary-foreground: #ffffff;
-  --secondary: #eef1f4;
-  --secondary-hover: #e2e7eb;
-  --secondary-foreground: #16202a;
-  --muted: #edf0f3;
-  --muted-foreground: #556371;
-  --accent: #dcefec;
-  --accent-foreground: #0a5f58;
-  --destructive: #c4302b;
-  --destructive-hover: #a52722;
-  --destructive-foreground: #ffffff;
-  --destructive-text: #b02a25;
-  --border: #dde3e8;
-  --input: #84919d;
-  --ring: #0d6e66;
-  --overlay: rgba(16, 32, 42, 0.4);
-
-  --warning: #c27a00;
-  --warning-soft: #fff3d6;
-  --warning-text: #7a4b00;
-  --success: #1f9d57;
-  --success-text: #11623c;
-
-  --status-new-bg: #e1eefc;
-  --status-new-text: #1b4d8c;
-  --status-new-dot: #3b82d6;
-  --status-preparing-bg: #fff0d3;
-  --status-preparing-text: #774900;
-  --status-preparing-dot: #df9a12;
-  --status-ready-bg: #dcf3e5;
-  --status-ready-text: #11623c;
-  --status-ready-dot: #1f9d57;
-  --status-delivered-bg: #eef1f4;
-  --status-delivered-text: #56626e;
-  --status-delivered-dot: #98a3ae;
-  --status-cancelled-bg: #fde4e3;
-  --status-cancelled-text: #9f2428;
-  --status-cancelled-dot: #d64b4b;
-
-  --category-orange: #e07a1f;
-  --category-red: #d64545;
-  --category-mustard: #c99a06;
-  --category-brown: #8c5a3c;
-  --category-blue: #2f80c9;
-  --category-purple: #9a5bd0;
-  --category-green: #1f9d77;
-  --category-pink: #d9468f;
-
-  --pin-wrong: #f7e2e1;
-  --pin-right: #e0f1e7;
-
-  --star: #c08300;
-  --switch-on: #1f9d57;
-  --switch-off: #84919d;
-  --switch-knob: #ffffff;
-  --toast: #16202a;
-  --toast-hover: #2a3744;
-  --toast-foreground: #f3f6f8;
-  --toast-success: #6fd3a0;
-  --toast-error: #ff9d9d;
-
-  --tile-tint: 0%;
-  --tile-tint-border: 0%;
-  --bar: #ffffff;
-  --bar-border: #dde3e8;
-  --bar-line: #f1f4f6;
-  --bar-button: #ffffff;
-  --bar-button-hover: #e4e9ed;
-  --bar-off: #e6eaee;
-  --bar-off-foreground: #56626e;
-  --panel: #ffffff;
-  /* A ticket. It is paper in the dark theme too. */
-  --paper: #fffefb;
-  --paper-foreground: #1f1f1f;
-
-  --shadow-sm: 0 1px 2px rgba(16, 32, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(16, 32, 42, 0.07);
-  --shadow-lg: 0 16px 40px rgba(16, 32, 42, 0.18);
-}
-
-/* Nítido oscuro: the same names, each with the same meaning. */
-.dark {
-  color-scheme: dark;
-
-  --background: #0e131a;
-  --foreground: #eef2f6;
-  --card: #161d26;
-  --card-foreground: #eef2f6;
-  --popover: #18202a;
-  --popover-foreground: #eef2f6;
-  --primary: #45b8ad;
-  --primary-hover: #5fcabf;
-  --primary-foreground: #06231f;
-  --secondary: #222c38;
-  --secondary-hover: #2b3746;
-  --secondary-foreground: #eef2f6;
-  --muted: #1d2630;
-  --muted-foreground: #a0adba;
-  --accent: #1e363c;
-  --accent-foreground: #7fd6cc;
-  --destructive: #c93339;
-  --destructive-hover: #b32b31;
-  --destructive-foreground: #ffffff;
-  --destructive-text: #ff9090;
-  --border: #263140;
-  --input: #66737f;
-  --ring: #45b8ad;
-  --overlay: rgba(0, 0, 0, 0.6);
-
-  --warning: #f5b52e;
-  --warning-soft: #353227;
-  --warning-text: #f7c45e;
-  --success: #2fae62;
-  --success-text: #8ce9ae;
-
-  --status-new-bg: #223348;
-  --status-new-text: #9cc8fb;
-  --status-new-dot: #60a5fa;
-  --status-preparing-bg: #3a3527;
-  --status-preparing-text: #f7c45e;
-  --status-preparing-dot: #f5b52e;
-  --status-ready-bg: #1e3a34;
-  --status-ready-text: #8ce9ae;
-  --status-ready-dot: #4ade80;
-  --status-delivered-bg: #28303a;
-  --status-delivered-text: #aab6c3;
-  --status-delivered-dot: #7d8a99;
-  --status-cancelled-bg: #362930;
-  --status-cancelled-text: #fca5a5;
-  --status-cancelled-dot: #f87171;
-
-  --category-orange: #f0954a;
-  --category-red: #ec6a6a;
-  --category-mustard: #e0b83a;
-  --category-brown: #b98563;
-  --category-blue: #5aa5ea;
-  --category-purple: #b98be6;
-  --category-green: #3fc096;
-  --category-pink: #ee74ae;
-
-  --pin-wrong: #31232c;
-  --pin-right: #1b3432;
-
-  --star: #f5b52e;
-  --switch-on: #2a9d58;
-  --switch-off: #66737f;
-  --switch-knob: #ffffff;
-  --toast: #eef2f6;
-  --toast-hover: #dbe2e9;
-  --toast-foreground: #0e131a;
-  --toast-success: #17804a;
-  --toast-error: #b02a25;
-
-  --tile-tint: 15%;
-  --tile-tint-border: 32%;
-  --bar: #1c2530;
-  --bar-border: #2c3847;
-  --bar-line: #273240;
-  --bar-button: #354457;
-  --bar-button-hover: #42536a;
-  --bar-off: #273240;
-  --bar-off-foreground: #a0adba;
-  --panel: #121820;
-  --paper: #fffefb;
-  --paper-foreground: #1f1f1f;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.25);
 }
 
 @layer base {
@@ -348,6 +35,11 @@
   /* 16px up to 1366 wide, 18px at 1920. Sizes in rem scale with it. */
   html {
     font-size: clamp(16px, calc(11.1px + 0.36vw), 18px);
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-light tracking-[0.14em] uppercase;
   }
   /* A desktop app, not a web page: only fields have selectable text. */
   body {
@@ -362,39 +54,85 @@
   }
 }
 
-/* Keeps running text under 75 characters a line in Inter. */
+/* Keeps running text under 75 characters a line in Jost. */
 @utility measure {
   max-width: 56ch;
 }
 
-/* A dish's tile. In dark it takes some of its category's colour, which the tile
-   sets as `--tile-color`. */
-@utility tile {
-  background-color: color-mix(in srgb, var(--tile-color) var(--tile-tint), var(--card));
-  border-color: color-mix(in srgb, var(--tile-color) var(--tile-tint-border), var(--border));
+/* The gradients. `border-box`, or they would start again under the border. */
+@utility bg-gold {
+  background: linear-gradient(135deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3)) border-box;
+}
+@utility bg-choice {
+  background: linear-gradient(135deg, var(--choice-1), var(--choice-2)) border-box;
+}
+@utility bg-soft {
+  background: linear-gradient(135deg, var(--soft-1), var(--soft-2) 55%, var(--soft-3)) border-box;
+}
+@utility bg-wash {
+  background: linear-gradient(120deg, var(--wash-1), var(--wash-2) 50%, var(--wash-3)) border-box;
+}
+@utility bg-entry {
+  background:
+    radial-gradient(56rem 38rem at 18% 20%, var(--entry-1), transparent 70%),
+    radial-gradient(50rem 38rem at 85% 80%, var(--entry-2), transparent 70%), var(--entry-3);
 }
 
-/* Where the parts of the order bar go: in three columns, with the choice of
-   service above the button that saves. In a narrow bar, one below the other. */
+/* What `bg-glass` needs besides its colour. */
+@utility glass {
+  border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* A dish's tile takes some of its category's colour, which the tile sets as
+   `--tile-color`: a glow at one corner, a tint all over, and gold at its foot. */
+@utility tile {
+  background:
+    radial-gradient(
+      9.375rem 6.875rem at 92% 6%,
+      color-mix(in srgb, var(--tile-color) var(--tile-glow), transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      11.25rem 7.5rem at 60% 120%,
+      color-mix(in srgb, var(--gold-2) var(--tile-foot), transparent),
+      transparent 72%
+    ),
+    linear-gradient(160deg, var(--card), color-mix(in srgb, var(--tile-color) var(--tile-tint), var(--card)))
+      border-box;
+  border-color: color-mix(in srgb, var(--tile-color) var(--tile-edge), var(--border));
+}
+
+/* Where the menu, the order and today's orders go. The order is between the other
+   two, or below the menu in a window under 1280px. */
+@utility order-view {
+  --order-from: 0, 1.5rem;
+  display: grid;
+  grid-template: 'menu today' minmax(0, 1fr) 'bar today' auto / minmax(0, 1fr) auto;
+  @media (min-width: 80rem) {
+    --order-from: 2.5rem, 0;
+    grid-template: 'menu bar today' minmax(0, 1fr) / minmax(0, 1fr) auto auto;
+  }
+}
+
+/* Where the parts of the order go. At the side, one below the other, and the lines
+   take what is left. Below the menu, in three columns with the choice of service
+   above the button that saves. Where that doesn't fit, in two columns, and in the
+   narrowest window with the button below. */
 @utility order-bar {
   display: grid;
   gap: 0.5rem;
   grid-template: 'name service' 'lines lines' 'save save' / minmax(0, 1fr) auto;
+  @container (min-width: 36rem) {
+    grid-template: 'name service' 'lines save' / minmax(0, 1fr) auto;
+  }
   @container (min-width: 44rem) {
     grid-template: 'name lines service' auto 'name lines save' 1fr / 13rem minmax(0, 1fr) minmax(15rem, auto);
     gap: 0.5rem 1rem;
   }
-}
-
-/* Reduced motion (app-shell spec): when the OS asks for less motion, no
-   animation or transition runs anywhere in the app. Components also use
-   Tailwind's motion-safe: variant for their own animations. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  @media (min-width: 80rem) {
+    grid-template: 'name' auto 'service' auto 'lines' minmax(0, 1fr) 'save' auto / minmax(0, 1fr);
+    gap: 0.75rem;
   }
 }

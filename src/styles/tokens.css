@@ -1,0 +1,119 @@
+@theme {
+  --font-sans: 'Jost Variable', system-ui, sans-serif;
+  /* Only for headings. Its own figures go above and below the line. */
+  --font-serif: 'Cormorant Garamond Variable', Georgia, serif;
+  --font-serif--font-feature-settings: 'lnum';
+
+  /* The sizes that Tailwind doesn't have (DESIGN.md). `src/lib/utils.ts` has to
+     know their names. */
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.4;
+  --text-dialog: 1.1875rem;
+  --text-dialog--line-height: 1.35;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.25;
+  --text-brand: 1.75rem;
+  --text-brand--line-height: 1.2;
+  --text-page: 1.875rem;
+  --text-page--line-height: 1.25;
+
+  /* Only these corners exist, and `full` (DESIGN.md). */
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+}
+
+@theme inline {
+  --shadow-*: initial;
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  --color-gold-2: var(--gold-2);
+  --color-gold-edge: var(--gold-edge);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-soft-edge: var(--soft-edge);
+  --color-glass: var(--glass);
+  --color-glass-edge: var(--glass-edge);
+
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+
+  --color-status-new-bg: var(--status-new-bg);
+  --color-status-new-text: var(--status-new-text);
+  --color-status-new-dot: var(--status-new-dot);
+  --color-status-preparing-bg: var(--status-preparing-bg);
+  --color-status-preparing-text: var(--status-preparing-text);
+  --color-status-preparing-dot: var(--status-preparing-dot);
+  --color-status-ready-bg: var(--status-ready-bg);
+  --color-status-ready-text: var(--status-ready-text);
+  --color-status-ready-dot: var(--status-ready-dot);
+  --color-status-delivered-bg: var(--status-delivered-bg);
+  --color-status-delivered-text: var(--status-delivered-text);
+  --color-status-delivered-dot: var(--status-delivered-dot);
+  --color-status-cancelled-bg: var(--status-cancelled-bg);
+  --color-status-cancelled-text: var(--status-cancelled-text);
+  --color-status-cancelled-dot: var(--status-cancelled-dot);
+
+  --color-category-orange: var(--category-orange);
+  --color-category-red: var(--category-red);
+  --color-category-mustard: var(--category-mustard);
+  --color-category-brown: var(--category-brown);
+  --color-category-blue: var(--category-blue);
+  --color-category-purple: var(--category-purple);
+  --color-category-green: var(--category-green);
+  --color-category-pink: var(--category-pink);
+
+  --color-pin-wrong: var(--pin-wrong);
+  --color-pin-right: var(--pin-right);
+
+  --color-star: var(--star);
+  --color-switch-on: var(--switch-on);
+  --color-switch-off: var(--switch-off);
+  --color-switch-knob: var(--switch-knob);
+  --color-toast: var(--toast);
+  --color-toast-hover: var(--toast-hover);
+  --color-toast-foreground: var(--toast-foreground);
+  --color-toast-success: var(--toast-success);
+  --color-toast-error: var(--toast-error);
+
+  --color-bar: var(--bar);
+  --color-bar-border: var(--bar-border);
+  --color-bar-line: var(--bar-line);
+  --color-bar-button: var(--bar-button);
+  --color-bar-button-hover: var(--bar-button-hover);
+  --color-bar-off: var(--bar-off);
+  --color-bar-off-foreground: var(--bar-off-foreground);
+  --color-panel: var(--panel);
+  --color-paper: var(--paper);
+  --color-paper-foreground: var(--paper-foreground);
+}

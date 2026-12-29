@@ -1,4 +1,4 @@
-import { PILL, PILL_ON } from '@/components/ui/form'
+import { PILL, PILL_ON } from '@/components/ui/pill'
 import { cn } from '@/lib/utils'
 
 /** Texts that fill the field above them. */

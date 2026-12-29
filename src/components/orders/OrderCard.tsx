@@ -59,20 +59,20 @@ export function OrderCard({
   return (
     <article
       className={cn(
-        'relative space-y-2 rounded-md border px-4 py-3',
-        small ? 'text-muted-foreground' : 'bg-card text-card-foreground shadow-sm',
+        'relative space-y-2 rounded-lg border px-4 py-3',
+        small ? 'text-muted-foreground' : 'bg-card text-card-foreground shadow-md',
         next && 'border-primary',
         highlighted && 'animate-locate',
       )}
     >
       {next && (
-        <span className="absolute -top-2.5 left-3 flex h-5 items-center rounded-full bg-primary px-2 text-xs font-bold tracking-wider text-primary-foreground uppercase">
+        <span className="absolute -top-2.5 left-3 flex h-5 items-center rounded-full border border-gold-edge bg-gold px-2 text-xs font-medium tracking-wider text-gold-foreground uppercase">
           {text.next}
         </span>
       )}
       {/* With a date there is no room left for the name, which goes below. */}
       <div className={cn('flex items-baseline gap-x-2 gap-y-1', otherDay && 'flex-wrap')}>
-        <span data-number className={cn('font-extrabold tabular-nums', !small && 'text-lg')}>
+        <span data-number className={cn('font-medium tabular-nums', !small && 'text-xl')}>
           {text.number(order.number)}
         </span>
         {otherDay && (
@@ -82,9 +82,9 @@ export function OrderCard({
         )}
         <span
           className={cn(
-            'min-w-0 leading-snug font-bold wrap-anywhere',
+            'min-w-0 leading-snug font-medium wrap-anywhere',
             otherDay ? 'order-last basis-full' : 'flex-1',
-            !small && 'text-lg/6',
+            !small && 'text-xl/6',
             order.status === 'cancelled' && 'line-through',
           )}
         >
@@ -104,11 +104,11 @@ export function OrderCard({
           <ul className="space-y-0.5">
             {order.lines.map((line) => (
               <li key={line.itemId} className="flex gap-2">
-                <span className="font-bold tabular-nums">{text.quantity(line.quantity)}</span>
+                <span className="font-medium tabular-nums">{text.quantity(line.quantity)}</span>
                 <span className="flex min-w-0 flex-wrap gap-x-2">
                   <span className="min-w-0 wrap-anywhere">{line.name}</span>
                   {line.note && (
-                    <span className="min-w-0 rounded-sm bg-warning-soft px-2 font-semibold wrap-anywhere text-warning-text">
+                    <span className="min-w-0 rounded-sm bg-warning-soft px-2 font-medium wrap-anywhere text-warning-text">
                       {line.note}
                     </span>
                   )}
@@ -118,12 +118,12 @@ export function OrderCard({
           </ul>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {order.service === 'takeaway' && (
-              <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="inline-flex items-center gap-1.5 font-medium">
                 <ShoppingBagIcon aria-hidden="true" className="size-4" />
                 {es.orders.bar.services.takeaway}
               </span>
             )}
-            <span className="ml-auto font-bold tabular-nums">{formatMoney(order.totalCentavos)}</span>
+            <span className="ml-auto font-medium tabular-nums">{formatMoney(order.totalCentavos)}</span>
           </div>
           {cancelReason && <p className="wrap-anywhere">{text.reason(cancelReason)}</p>}
           <div className="flex items-center gap-3">

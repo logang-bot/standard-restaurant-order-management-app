@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ClockIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { DayButtons } from '@/components/dates/DayButtons'
-import { LoadFailed, ScreenHeading, useHighlight } from '@/components/manage/parts'
+import { LoadFailed, PlainHeading, useHighlight } from '@/components/manage/parts'
 import { NoticeArea, type UndoNotice } from '@/components/notices/NoticeArea'
 import { useSecondClick } from '@/components/notices/useSecondClick'
 import { Button } from '@/components/ui/button'
@@ -106,12 +106,12 @@ export function ReservationsView({
           </div>
           {isSearching ? (
             <>
-              <ScreenHeading title={text.results} count={search.data && text.count(search.data.reservations.length)} />
+              <PlainHeading title={text.results} count={search.data && text.count(search.data.reservations.length)} />
               <SearchResults search={search} today={data?.today ?? ''} {...options} />
             </>
           ) : (
             <>
-              <ScreenHeading title={text.title} count={shown && headingOf(shown)}>
+              <PlainHeading title={text.title} count={shown && headingOf(shown)}>
                 {data && (
                   <div className="flex flex-wrap items-center gap-2">
                     <DayButtons
@@ -130,10 +130,10 @@ export function ReservationsView({
                     )}
                   </div>
                 )}
-              </ScreenHeading>
+              </PlainHeading>
               {day.failed && <LoadFailed text={text.dayFailed} onRetry={day.retry} />}
               {shown?.ownHours && (
-                <p className="flex items-center gap-2 font-semibold">
+                <p className="flex items-center gap-2 font-medium">
                   <ClockIcon aria-hidden="true" className="size-5 shrink-0" />
                   {text.hours.own(shown.ownHours.changedBy.name, formatDateTime(new Date(shown.ownHours.changedAt)))}
                 </p>

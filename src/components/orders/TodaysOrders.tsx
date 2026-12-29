@@ -103,7 +103,6 @@ export function TodaysOrders({
         <OrderActions
           order={order}
           label={labelOf(order)}
-          next={isNext(order)}
           busy={moves.isBusy(order)}
           disabled={isEdited(order)}
           menu={menuOf(order)}
@@ -123,7 +122,7 @@ export function TodaysOrders({
       rows.push(
         // A margin and not a padding, so that a copy that fades out is in its place.
         <li key="finished" className={cn(rows.length > 0 && 'mt-8')}>
-          <h3 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">{text.finished}</h3>
+          <h3 className="text-section text-muted-foreground">{text.finished}</h3>
         </li>,
         ...queue.finished.map((order) => row(order)),
       )
@@ -138,12 +137,12 @@ export function TodaysOrders({
     <section
       // Whatever it shows, it is the same place.
       aria-label={text.title}
-      className="flex min-h-0 w-[clamp(21rem,25vw,24rem)] shrink-0 flex-col border-l bg-panel"
+      className="flex min-h-0 w-[clamp(21rem,25vw,24rem)] flex-col border-l bg-panel [grid-area:today]"
     >
-      <div className="flex items-baseline justify-between gap-4 px-4 pt-5 pb-2">
-        <h2 className="text-xl font-bold">{searching ? text.results : text.title}</h2>
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-5 pb-2">
+        <h2 className="text-section tracking-widest whitespace-nowrap">{searching ? text.results : text.title}</h2>
         {queue && !searching && (
-          <p className="font-semibold text-muted-foreground">{text.inProgress(queue.active.length)}</p>
+          <p className="whitespace-nowrap text-muted-foreground">{text.inProgress(queue.active.length)}</p>
         )}
       </div>
       <SearchField

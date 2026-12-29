@@ -23,13 +23,13 @@ export function RecoveryCodeDialog() {
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="pr-0">{text.codeTitle}</DialogTitle>
+          <DialogTitle className="px-0">{text.codeTitle}</DialogTitle>
           <DialogDescription>{text.codeText}</DialogDescription>
         </DialogHeader>
-        <p className="rounded-md bg-secondary px-4 py-5 text-center font-mono text-2xl font-bold tracking-wider text-secondary-foreground select-text">
+        <p className="rounded-md bg-secondary px-4 py-5 text-center font-mono text-2xl font-medium tracking-wider text-secondary-foreground select-text">
           {recoveryCode}
         </p>
-        <p>{text.codeKeep}</p>
+        <p className="text-center">{text.codeKeep}</p>
         <DialogFooter>
           <Button size="lg" onClick={dismissRecoveryCode}>
             {text.codeDone}

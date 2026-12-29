@@ -8,7 +8,7 @@ export function Tag({ warning = false, children }: { warning?: boolean; children
   return (
     <span
       className={cn(
-        'ml-2 inline-block rounded-sm px-2 py-0.5 text-sm font-semibold',
+        'ml-2 inline-block rounded-sm px-2 py-0.5 text-sm font-medium',
         warning ? 'bg-warning-soft text-warning-text' : 'bg-secondary text-secondary-foreground',
       )}
     >
@@ -17,24 +17,44 @@ export function Tag({ warning = false, children }: { warning?: boolean; children
   )
 }
 
-/** A section's title, how much it holds, and its main button. */
-export function ScreenHeading({
-  title,
-  count,
-  children,
-}: {
+interface Heading {
   title: string
   count?: string
   children?: ReactNode
-}) {
+}
+
+/** A section's title and how much it holds, on a soft band, and its main button
+ *  below. */
+export function ScreenHeading({ title, count, children }: Heading) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg bg-wash p-6 text-center">
+        <Title title={title} count={count} />
+      </div>
+      {children && <div className="flex flex-wrap justify-end gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** The same without the band, on one row with its buttons, where the list below
+ *  needs the height. */
+export function PlainHeading({ title, count, children }: Heading) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 className="text-2xl font-bold">{title}</h2>
-        {count && <p className="text-muted-foreground">{count}</p>}
+        <Title title={title} count={count} />
       </div>
       {children}
     </div>
+  )
+}
+
+function Title({ title, count }: Pick<Heading, 'title' | 'count'>) {
+  return (
+    <>
+      <h2 className="text-page">{title}</h2>
+      {count && <p className="text-muted-foreground">{count}</p>}
+    </>
   )
 }
 
@@ -51,7 +71,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed bg-card p-12 text-center">
       <div className="space-y-1">
-        <p className="text-lg font-bold">{title}</p>
+        <p className="text-xl font-medium">{title}</p>
         {hint && <p className="measure text-muted-foreground">{hint}</p>}
       </div>
       {children}

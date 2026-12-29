@@ -35,7 +35,7 @@ export function CategoriesScreen() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <ScreenHeading title={text.title} count={menu && text.count(menu.categories.length)}>
         {menu && menu.categories.length > 0 && newButton}
       </ScreenHeading>
@@ -72,7 +72,7 @@ export function CategoriesScreen() {
                     <td className={cn(CELL, !category.active && 'text-muted-foreground')}>
                       <span className="flex items-center gap-3">
                         <CategoryDot color={category.color} />
-                        <span className="min-w-0 font-semibold wrap-anywhere">
+                        <span className="min-w-0 font-medium wrap-anywhere">
                           {category.name}
                           {!category.active && <Tag>{text.hidden}</Tag>}
                         </span>

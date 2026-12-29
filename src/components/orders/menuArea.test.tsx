@@ -130,6 +130,7 @@ describe('typing to search', () => {
 
   it('works with the focus on a tile, a pill, the header and Para llevar', async () => {
     await openCounter(backend)
+    tap('Api')
     for (const control of [
       tile('Silpancho'), pills().getAllByRole('button')[1]!, button('Ana'), screen.getByRole('radio', { name: 'Para llevar' }),
     ]) {
@@ -179,6 +180,7 @@ describe('typing to search', () => {
 
   it('does not take what is typed in a field, a dialog or the PIN pad', async () => {
     await openCounter(backend)
+    tap('Api')
     customer().focus()
     await keyboard('lim')
     expect([customer().value, search().value]).toEqual(['lim', ''])

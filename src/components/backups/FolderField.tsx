@@ -32,7 +32,7 @@ export function FolderField({
     <div className="space-y-2">
       {isDesktopApp() ? (
         <>
-          <p className="font-semibold">{text.folder}</p>
+          <p className="font-medium">{text.folder}</p>
           <p className="break-all">{folder || text.noFolder}</p>
           <Button type="button" variant="outline" onClick={() => void pick()}>
             {text.pickFolder}

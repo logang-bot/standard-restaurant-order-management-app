@@ -34,15 +34,17 @@ function Menu({ user, onChoose }: { user: Employee; onChoose: Choose }) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button variant="ghost" title={es.access.switchUser}>
-          <UserIcon aria-hidden="true" />
-          <span className="max-w-48 truncate">{user.name}</span>
+        <Button variant="outline" title={es.access.switchUser} className="has-[>svg]:pr-3 has-[>svg]:pl-1">
+          <span aria-hidden="true" className="grid size-7.5 place-items-center rounded-full bg-gold text-gold-foreground">
+            <UserIcon className="size-4" />
+          </span>
+          <span className="max-w-20 truncate lg:max-w-48">{user.name}</span>
           <ChevronDownIcon aria-hidden="true" className="size-4" />
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          align="end"
+          align="start"
           sideOffset={8}
           aria-label={es.access.switchUser}
           className="z-50 flex max-h-(--radix-popover-content-available-height) w-72 flex-col overflow-y-auto rounded-lg border bg-popover p-2 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0"
@@ -60,7 +62,7 @@ function Menu({ user, onChoose }: { user: Employee; onChoose: Choose }) {
             >
               <span className="min-w-0">
                 <span className="block wrap-anywhere">{employee.name}</span>
-                <span className="block font-normal text-muted-foreground">
+                <span className="block text-muted-foreground">
                   {es.access.roles[employee.role]}
                 </span>
               </span>

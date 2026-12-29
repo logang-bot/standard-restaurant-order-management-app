@@ -82,7 +82,7 @@ export function HiddenScreen({ onShow }: { onShow: () => void }) {
       // An open dialog turns pointer events off for the rest of the page.
       className="pointer-events-auto fixed inset-0 z-60 flex flex-col items-center justify-center gap-3 bg-background p-8 text-center"
     >
-      <p className="text-2xl font-bold">{es.access.hiddenTitle}</p>
+      <p className="text-2xl font-medium">{es.access.hiddenTitle}</p>
       <p className="text-muted-foreground">{es.access.hiddenHint}</p>
     </div>,
     document.body,

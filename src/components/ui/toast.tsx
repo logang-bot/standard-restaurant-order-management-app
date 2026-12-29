@@ -67,7 +67,7 @@ function ToastProvider({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setToast(undefined)}
-            className="-my-1 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-toast-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-toast-foreground"
+            className="-my-1 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-toast-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-toast-foreground"
           >
             <XIcon aria-hidden="true" className="size-5" />
             <span className="sr-only">{es.common.close}</span>
@@ -96,7 +96,7 @@ function ToastBox({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="toast"
       className={cn(
-        "pointer-events-auto flex max-w-xl items-center gap-3 rounded-lg bg-toast px-4 py-3 font-semibold text-toast-foreground shadow-lg duration-200 animate-in fade-in-0 slide-in-from-bottom-4",
+        "pointer-events-auto flex max-w-xl items-center gap-3 rounded-lg bg-toast px-4 py-3 font-medium text-toast-foreground shadow-lg duration-250 animate-in fade-in-0 slide-in-from-bottom-4",
         className
       )}
       {...props}
