@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "node scripts/test-all.mjs",
     "test:web": "vitest run",
-    "dev:backend": "cargo run -p backend --bin dev-server --"
+    "dev:backend": "cargo run -p backend --bin dev-server --",
+    "demo:video": "node scripts/demo/run.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -43,6 +44,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",

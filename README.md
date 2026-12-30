@@ -76,6 +76,27 @@ $env:VITE_BACKEND_URL="http://127.0.0.1:4000"; $env:VITE_BACKEND_TOKEN="dev"; np
 
 Open <http://localhost:1420>. This backend also uses `.dev-data/` (pass `--data-dir` to choose another folder), so it sees the same data as `npm run tauri dev`. Run one or the other, not both at once.
 
+### Record the demo video
+
+```sh
+npm run demo:video
+```
+
+It plays the app by itself: a quick tour, then the reservations, slowly. It needs Microsoft Edge. The restaurant, its customers and its reservations are made up, and are created again each time in `.dev-data/demo-video/`; your own development data isn't touched.
+
+1. Wait until the app's window opens and the terminal says *Ready*.
+2. Start the screen recorder (on Windows, Win+Shift+R) and choose the app's window.
+3. Click an empty part of the app's header, so the recorder no longer has the keyboard, and press **F9**. It starts after 3 seconds.
+4. The last screen stays. Stop the recorder and close the window, which also stops the servers.
+
+| Option (after `--`) | What it does |
+|---|---|
+| `--speed 1.2` | Everything 20% faster. Below 1 it is slower. |
+| `--from reservations` | Only the reservations. |
+| `--no-wait --shots <folder>` | For checking it: starts without F9 and saves a picture of each step. |
+
+The scenes are in `scripts/demo/walkthrough.mjs`, their pace in `pace.mjs` and the data in `seed.mjs`. They use the texts on screen, so a change to `src/strings/es.ts` can need one there too.
+
 ### Tests
 
 ```sh
