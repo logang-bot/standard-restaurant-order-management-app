@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod counter;
+pub mod desk;
 pub mod reservations;
 
 use std::collections::BTreeMap;
@@ -241,21 +242,43 @@ pub async fn request_with(
     body: Option<Value>,
     headers: &[(&str, &str)],
 ) -> (u16, Value) {
-    let body = body.map(|b| b.to_string()).unwrap_or_default();
-    let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
-    let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
-         {headers}Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-        running.token,
-        body.len()
-    );
+    let answer = raw_request(running, Asked { method, path, body, headers }).await;
+    (answer.status, serde_json::from_slice(&answer.body).unwrap_or(Value::Null))
+}
+
+pub struct Asked<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub body: Option<Value>,
+    pub headers: &'a [(&'a str, &'a str)],
+}
+
+/// What came back, whatever it is.
+pub struct RawAnswer {
+    pub status: u16,
+    /// The status line and the headers.
+    pub head: String,
+    pub body: Vec<u8>,
+}
+
+/// The same request, for an answer that isn't JSON.
+pub async fn raw_request(running: &Running, asked: Asked<'_>) -> RawAnswer {
     let mut stream = tokio::net::TcpStream::connect(running.addr).await.unwrap();
-    stream.write_all(head.as_bytes()).await.unwrap();
-    stream.write_all(body.as_bytes()).await.unwrap();
+    stream.write_all(http_text(running, asked).as_bytes()).await.unwrap();
     let mut response = Vec::new();
     stream.read_to_end(&mut response).await.unwrap();
-    let response = String::from_utf8(response).unwrap();
-    let (head, body) = response.split_once("\r\n\r\n").unwrap();
+    let end = response.windows(4).position(|bytes| bytes == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8(response[..end].to_vec()).unwrap();
     let status = head.split(' ').nth(1).unwrap().parse().unwrap();
-    (status, serde_json::from_str(body).unwrap_or(Value::Null))
+    RawAnswer { status, head, body: response[end + 4..].to_vec() }
+}
+
+fn http_text(running: &Running, Asked { method, path, body, headers }: Asked<'_>) -> String {
+    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+    let (token, length) = (&running.token, body.len());
+    format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
+         {headers}Authorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\n\r\n{body}"
+    )
 }

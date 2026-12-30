@@ -8,6 +8,7 @@ import {
   announce, barLines, card, cardNumbers, chooseUser, doubleClick, highlighted, inCard, nameCustomer, openCounter,
   register, said, search, tap, tile, today,
 } from '@/test/orderView'
+import { stopWatchingMotions, watchMotions, type Motion } from '@/test/motions'
 import { button, click, front, inFront, openManage, press, reduceMotion, settle, type } from '@/test/renderApp'
 import { styles } from '@/test/styles'
 
@@ -172,30 +173,17 @@ describe('the queue', () => {
 })
 
 describe('what moves when the queue changes', () => {
-  interface Motion {
-    element: HTMLElement
-    keyframes: Keyframe[]
-    onfinish?: () => void
-  }
   let motions: Motion[]
   const list = () => today().getAllByRole('list', { hidden: true })[0]!
 
   beforeEach(() => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
-    motions = []
-    // jsdom has neither of them: each row is 100 px below the one before it.
-    HTMLElement.prototype.animate = function (this: HTMLElement, keyframes) {
-      const motion: Motion = { element: this, keyframes: keyframes as Keyframe[] }
-      motions.push(motion)
-      return motion as unknown as Animation
-    }
+    motions = watchMotions()
+    // jsdom has no layout: each row is 100 px below the one before it.
     vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
       return [...this.parentElement!.children].indexOf(this) * 100
     })
   })
-  afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate')
-  })
+  afterEach(stopWatchingMotions)
 
   /** jsdom has no `AnimationEvent`, so there React waits for the older name. */
   const animationEnds = (element: Element) => {
@@ -255,7 +243,7 @@ describe('what moves when the queue changes', () => {
     await openWith(...five())
     fireEvent.scroll(list().parentElement!.parentElement!, { target: { scrollTop: 300 } })
     pass(60_000)
-    expect(motions).toEqual([])
+    expect(motions.filter(({ element }) => list().contains(element))).toEqual([])
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
     await moveElsewhere(6, 'preparing')
     expect(slides()).toEqual({})

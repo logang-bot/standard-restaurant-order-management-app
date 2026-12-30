@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { reducedMotion } from '@/lib/motion'
-
-const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+import { animateAway, leavingCopy } from '@/lib/leavingCopy'
+import { canMove, EASE_OUT } from '@/lib/motion'
 
 interface Place {
   /** In the list, so neither scrolling nor an animation changes it. */
@@ -29,7 +28,7 @@ export function useSlide(list: RefObject<HTMLUListElement | null>, still = false
     const width = parent.offsetWidth
     const last = before.current
     before.current = { places, width, still }
-    if (!last || reducedMotion() || typeof parent.animate !== 'function') return
+    if (!last || !canMove(parent)) return
 
     // With another width every text takes other lines, and no order moved.
     const slides = !still && !last.still && width === last.width
@@ -64,15 +63,11 @@ function mark(row: HTMLElement, status: string | undefined) {
   )
 }
 
-/** Leaves a copy where the row was, which nobody can click or read. */
+/** Leaves a copy where the row was. */
 function fadeOut(row: HTMLElement, top: number, parent: HTMLElement) {
-  const copy = row.firstElementChild?.cloneNode(true) as HTMLElement | undefined
-  if (!copy) return
-  for (const element of [copy, ...copy.querySelectorAll('[id]')]) element.removeAttribute('id')
-  copy.setAttribute('aria-hidden', 'true')
-  copy.setAttribute('inert', '')
+  if (!(row.firstElementChild instanceof HTMLElement)) return
+  const copy = leavingCopy(row.firstElementChild)
   Object.assign(copy.style, { position: 'absolute', top: `${top}px`, left: '0', right: '0', margin: '0' })
   parent.append(copy)
-  const animation = copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in' })
-  animation.onfinish = animation.oncancel = () => copy.remove()
+  animateAway(copy, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in' })
 }

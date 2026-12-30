@@ -28,8 +28,10 @@ const NAME_LINE_HEIGHT = 1.1
 /** What a tile has besides the name: its edges, the category and the price. */
 const REST_REM = 4
 
-/** The size of an element, and the text size of the page, as they change. */
-function useSpace() {
+/** The size of an element, and the text size of the page, as they change. When the
+ *  order comes or goes it is measured in the same update, so that the tiles are
+ *  already fitted when they start to glide. */
+function useSpace(orderInView: boolean) {
   const element = useRef<HTMLDivElement>(null)
   const [space, setSpace] = useState({ width: 0, height: 0, rootFontSize: 16 })
   useLayoutEffect(() => {
@@ -45,23 +47,25 @@ function useSpace() {
     const observer = new ResizeObserver(() => flushSync(measure))
     observer.observe(box)
     return () => observer.disconnect()
-  }, [])
+  }, [orderInView])
   return [element, space] as const
 }
 
 /** The dishes, as large as the space allows. */
 export function TileGrid({
   dishes,
+  orderInView,
   onAdd,
   onMark,
 }: {
   dishes: Dish[]
+  orderInView: boolean
   onAdd: (item: MenuItem) => void
   /** Sold out, or available again. */
   onMark: (item: MenuItem) => void
 }) {
   // The box outside doesn't scroll, so its size doesn't depend on what fits.
-  const [box, { width, height, rootFontSize }] = useSpace()
+  const [box, { width, height, rootFontSize }] = useSpace(orderInView)
   const fit = fitTiles(dishes.length, width, height, rootFontSize)
   const rem = fit.height / rootFontSize
   // Names snap to the type scale, and the price is one step smaller.
@@ -72,10 +76,8 @@ export function TileGrid({
     <div ref={box} className="relative min-h-31 flex-1 short:min-h-20">
       <ul
         aria-label={es.orders.dishes}
-        className={cn(
-          'absolute inset-0 grid content-start p-2',
-          fit.scroll ? 'overflow-y-auto' : 'overflow-hidden',
-        )}
+        // Not clipped while they all fit: a tile can glide from where the order is.
+        className={cn('absolute inset-0 grid content-start p-2', fit.scroll && 'overflow-y-auto')}
         style={{
           gap: fit.gap,
           gridTemplateColumns: `repeat(${fit.columns}, minmax(0, 1fr))`,

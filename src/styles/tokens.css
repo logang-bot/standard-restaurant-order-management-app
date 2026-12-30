@@ -116,4 +116,9 @@
   --color-panel: var(--panel);
   --color-paper: var(--paper);
   --color-paper-foreground: var(--paper-foreground);
+  --color-printer: var(--printer);
+  --color-printer-foreground: var(--printer-foreground);
+  --color-printer-edge: var(--printer-edge);
+  --color-printer-slot: var(--printer-slot);
+  --color-printer-light: var(--printer-light);
 }

@@ -16,7 +16,24 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       // All user-visible text comes from src/strings/es.ts, never from JSX literals.
       'react/jsx-no-literals': ['error', { noStrings: true, ignoreProps: true }],
+      // The app's own dialog grows out of its button and goes back into it.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'radix-ui',
+              importNames: ['Dialog', 'AlertDialog'],
+              message: 'Use @/components/ui/dialog, which has the motion of every dialog.',
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    files: ['src/components/ui/dialog.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     // Tests may write expected text directly.

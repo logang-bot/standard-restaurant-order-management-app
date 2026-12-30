@@ -6,20 +6,21 @@ import { Button } from '@/components/ui/button'
 import { useMenu, type MenuItem } from '@/lib/menu'
 import { es } from '@/strings/es'
 import { CategoryPills } from './CategoryPills'
+import { OrderHint } from './OrderHint'
 import { TileGrid } from './TileGrid'
 import type { MenuView } from './useMenuView'
 
 /** The dishes to choose from: a category, or what was searched. */
 export function MenuArea({
   view,
-  hint,
+  orderInView,
   onAdd,
   onMark,
   onUseAsCustomer,
 }: {
   view: MenuView
-  /** Between the categories and the dishes, if there are any. */
-  hint: ReactNode
+  /** It takes some of the space of the dishes, and says itself how to go on. */
+  orderInView: boolean
   onAdd: (item: MenuItem) => void
   /** Sold out, or available again. */
   onMark: (item: MenuItem) => void
@@ -54,11 +55,12 @@ export function MenuArea({
         </NoDishes>
       ) : (
         <>
-          {menu && hint}
+          {menu && !orderInView && <OrderHint />}
           <TileGrid
             // Other tiles for another category, so they settle in.
             key={searching ? 'search' : pill?.id}
             dishes={dishes}
+            orderInView={orderInView}
             onAdd={onAdd}
             onMark={onMark}
           />

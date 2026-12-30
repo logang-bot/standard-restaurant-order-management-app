@@ -47,6 +47,20 @@
     }
   }
 
+  /* A ticket comes out of the printer in small steps, as a thermal one does. */
+  --animate-feed: feed 2.2s steps(22, end);
+  @keyframes feed {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+  --animate-blink: blink 0.5s steps(2, jump-none) infinite;
+  @keyframes blink {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
   /* The check of a right PIN draws itself. */
   --animate-draw: draw 0.35s ease-in-out;
   @keyframes draw {
@@ -54,6 +68,14 @@
       stroke-dashoffset: 1;
     }
   }
+}
+
+/* What is only seen going away (src/lib/leavingCopy.ts) is a copy, in which these
+   would start again. */
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* Reduced motion (app-shell spec): when the OS asks for less motion, no

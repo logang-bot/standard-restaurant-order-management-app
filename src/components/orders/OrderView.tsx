@@ -7,11 +7,11 @@ import { MAX_CUSTOMER_NAME, addProblem, editOf } from '@/lib/draft'
 import { useMenu, type MenuItem } from '@/lib/menu'
 import { es } from '@/strings/es'
 import { useDraft } from './DraftProvider'
+import { Glide } from './Glide'
 import { MenuArea } from './MenuArea'
 import { OrderArea } from './OrderArea'
 import { OrderBar } from './OrderBar'
 import { OrderDialogs, type Asked } from './OrderDialogs'
-import { OrderHint } from './OrderHint'
 import { TodaysOrders } from './TodaysOrders'
 import { useMenuView } from './useMenuView'
 import { useMoves } from './useMoves'
@@ -69,10 +69,13 @@ export function OrderView() {
 
   return (
     <main className="order-view min-h-0 flex-1">
-      <div className="relative flex min-h-0 min-w-0 flex-col gap-4 px-6 py-4 [grid-area:menu] short:gap-2 short:px-4 short:py-2">
+      <Glide
+        roomTakenBy={inView}
+        className="relative flex min-h-0 min-w-0 flex-col gap-4 px-6 py-4 [grid-area:menu] short:gap-2 short:px-4 short:py-2"
+      >
         <MenuArea
           view={menuView}
-          hint={!inView && <OrderHint />}
+          orderInView={inView}
           onAdd={add}
           onMark={(item) => setAsked({ for: 'mark', item })}
           onUseAsCustomer={searchToCustomer}
@@ -80,7 +83,7 @@ export function OrderView() {
         <div className="absolute inset-x-6 bottom-4 short:bottom-2">
           <NoticeArea notices={notices} />
         </div>
-      </div>
+      </Glide>
       <OrderArea inView={inView}>
         <OrderBar
           nameField={nameField}

@@ -47,12 +47,21 @@ export interface Api {
     body?: unknown,
     managerPin?: string,
   ): Promise<T>
+  /** A file that the backend makes, and records that it did. */
+  download(path: string): Promise<Blob>
   /** What later requests carry. The `api` object stays the same, so a new user
    *  doesn't make every view load its data again. */
   setAccess(kind: AccessKind, token: string | undefined): void
   /** Called whenever a request is refused because what it carried as current
    *  user or manager access isn't valid. */
   onAccessRefused(listener: (code: AccessRefusal) => void): () => void
+}
+
+interface Asked {
+  method: string
+  path: string
+  body?: unknown
+  managerPin?: string
 }
 
 /** HTTP client for the backend. Every request carries the app's token. */
@@ -74,48 +83,36 @@ export function createApi(
     for (const listener of refusedListeners) listener(refusal)
   }
 
-  async function request<T>(
-    method: string,
-    path: string,
-    body?: unknown,
-    managerPin?: string,
-  ): Promise<T> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-    for (const [kind, value] of access) headers[ACCESS_HEADERS[kind]] = value
-    if (managerPin !== undefined) headers[MANAGER_PIN_HEADER] = managerPin
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
-
-    let response: Response
-    try {
-      response = await fetchFn(`${baseUrl}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
-    } catch {
-      throw new ApiError('network', 0)
-    }
-
-    if (!response.ok) {
-      let code = 'unknown'
-      let data: unknown
-      try {
-        const parsed = (await response.json()) as { error?: { code?: unknown; data?: unknown } }
-        if (typeof parsed.error?.code === 'string') code = parsed.error.code
-        data = parsed.error?.data
-      } catch {
-        // not the uniform error body
-      }
-      accessRefused(code, headers)
-      throw new ApiError(code, response.status, data)
-    }
+  async function request<T>(asked: Asked): Promise<T> {
+    const response = await answerUnlessRefused(asked)
     if (response.status === 204) return undefined as T
     return (await response.json()) as T
   }
 
+  async function answerUnlessRefused({ method, path, body, managerPin }: Asked): Promise<Response> {
+    const headers = headersFor({ body, managerPin })
+    const sent = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }
+    const response = await fetchFn(`${baseUrl}${path}`, sent).catch(() => {
+      throw new ApiError('network', 0)
+    })
+    if (response.ok) return response
+    const { code, data } = await refusalIn(response)
+    accessRefused(code, headers)
+    throw new ApiError(code, response.status, data)
+  }
+
+  function headersFor({ body, managerPin }: Pick<Asked, 'body' | 'managerPin'>): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+    for (const [kind, value] of access) headers[ACCESS_HEADERS[kind]] = value
+    if (managerPin !== undefined) headers[MANAGER_PIN_HEADER] = managerPin
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    return headers
+  }
+
   return {
-    get: (path) => request('GET', path),
-    send: (method, path, body, managerPin) => request(method, path, body, managerPin),
+    get: (path) => request({ method: 'GET', path }),
+    send: (method, path, body, managerPin) => request({ method, path, body, managerPin }),
+    download: async (path) => (await answerUnlessRefused({ method: 'POST', path })).blob(),
     setAccess: (kind, value) => {
       if (value === undefined) access.delete(kind)
       else access.set(kind, value)
@@ -125,4 +122,15 @@ export function createApi(
       return () => refusedListeners.delete(listener)
     },
   }
+}
+
+/** The backend's stable error code, or `unknown` if it isn't its own refusal. */
+async function refusalIn(response: Response): Promise<{ code: string; data: unknown }> {
+  const parsed = (await response.json().catch(() => undefined)) as Refusal | undefined
+  const code = parsed?.error?.code
+  return { code: typeof code === 'string' ? code : 'unknown', data: parsed?.error?.data }
+}
+
+interface Refusal {
+  error?: { code?: unknown; data?: unknown }
 }

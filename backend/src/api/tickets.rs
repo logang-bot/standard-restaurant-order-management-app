@@ -3,7 +3,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderName, StatusCode, header};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
@@ -48,9 +48,20 @@ pub async fn save_pdf(
 ) -> Result<(StatusCode, Json<SavedFile>), ApiError> {
     let document = read(&state, order).await?;
     let file = write(path, document).await?;
-    let (clock, saved) = (state.clock.clone(), PdfSaved { order, employee: user.id });
-    state.db.call(move |conn| Ok(orders::record_pdf(conn, &clock, saved))).await??;
+    record(&state, PdfSaved { order, employee: user.id }).await?;
     Ok((StatusCode::CREATED, Json(SavedFile { file })))
+}
+
+/// `POST /api/orders/{id}/ticket/pdf/download`. The same file, for whoever can't
+/// choose a place on this laptop.
+pub async fn download_pdf(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(order): ApiPath<i64>,
+) -> Result<([(HeaderName, &'static str); 1], Vec<u8>), ApiError> {
+    let file = pdf::render(&read(&state, order).await?);
+    record(&state, PdfSaved { order, employee: user.id }).await?;
+    Ok(([(header::CONTENT_TYPE, "application/pdf")], file))
 }
 
 /// `GET /api/tickets?day=`. Without a day, the current one.
@@ -69,4 +80,9 @@ async fn read(state: &AppState, order: i64) -> Result<Document, ApiError> {
 async fn write(path: String, document: Document) -> Result<String, ApiError> {
     let written = tokio::task::spawn_blocking(move || file::save(&path, &pdf::render(&document)));
     Ok(written.await.map_err(|err| ApiError::Internal(err.to_string()))??)
+}
+
+async fn record(state: &AppState, saved: PdfSaved) -> Result<(), ApiError> {
+    let clock = state.clock.clone();
+    Ok(state.db.call(move |conn| Ok(orders::record_pdf(conn, &clock, saved))).await??)
 }

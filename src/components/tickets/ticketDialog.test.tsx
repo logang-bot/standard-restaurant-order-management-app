@@ -46,6 +46,8 @@ const savePdf = async () => {
   click('Generar PDF')
   await settle()
 }
+/** What it says about the PDF. The other one is about printing. */
+const pdfStatus = () => inFront().getAllByRole('status')[0]!
 const sentPdfs = () => backend.calls.filter((call) => call.path === PDF).map((call) => call.body)
 
 describe('TicketPaper', () => {
@@ -63,13 +65,13 @@ describe('TicketPaper', () => {
 })
 
 describe('the ticket of an order', () => {
-  it('has its number, lines, status and paper width, and nothing to print with', async () => {
+  it('has its number, lines, status and paper width', async () => {
     await openTicket()
     expect(title()).toBe('Ticket del pedido #12')
     expect(lines()).toContain('Cliente: Carla')
     expect(front()).toHaveTextContent('Nuevo')
     expect(front()).toHaveTextContent('Vista previa · papel de 80 mm')
-    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+    expect(buttons()).toEqual(['Generar PDF', 'Imprimir', 'Cerrar'])
     expect(front()).not.toHaveTextContent('Falta el nombre')
   })
 
@@ -94,7 +96,7 @@ describe('the ticket of an order', () => {
     click('Reintentar')
     await settle()
     expect(lines()).toContain('Cliente: Carla')
-    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+    expect(buttons()).toEqual(['Generar PDF', 'Imprimir', 'Cerrar'])
   })
 
   it('shows what another window changes meanwhile', async () => {
@@ -139,7 +141,7 @@ describe('Generar PDF', () => {
       expect.objectContaining({ defaultPath: 'talonario-2026-12-20-N12.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] }),
     )
     expect(sentPdfs()).toEqual([{ path: PLACE }])
-    expect(inFront().getByRole('status')).toHaveTextContent('PDF guardado: talonario-2026-12-20-N12.pdf')
+    expect(pdfStatus()).toHaveTextContent('PDF guardado: talonario-2026-12-20-N12.pdf')
   })
 
   it('says the name that the backend gave it', async () => {
@@ -147,7 +149,7 @@ describe('Generar PDF', () => {
     await openTicket()
     backend.answer('POST', PDF, () => json(201, { file: 'carla.pdf' }))
     await savePdf()
-    expect(inFront().getByRole('status')).toHaveTextContent('PDF guardado: carla.pdf')
+    expect(pdfStatus()).toHaveTextContent('PDF guardado: carla.pdf')
   })
 
   it('does nothing when no place is chosen', async () => {
@@ -155,7 +157,7 @@ describe('Generar PDF', () => {
     await openTicket()
     await savePdf()
     expect(sentPdfs()).toEqual([])
-    expect(inFront().getByRole('status')).toBeEmptyDOMElement()
+    expect(pdfStatus()).toBeEmptyDOMElement()
     expect(inFront().queryByRole('alert')).not.toBeInTheDocument()
     expect(dialogs()).toHaveLength(1)
   })
@@ -184,12 +186,12 @@ describe('Generar PDF', () => {
     await openTicket()
     backend.answer('POST', PDF, () => new Promise((resolve) => finish.mockImplementation(resolve)))
     await savePdf()
-    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+    expect(buttons()).toEqual(['Generar PDF', 'Imprimir', 'Cerrar'])
     await act(async () => choose(PLACE))
-    expect(buttons()).toEqual(['Guardando PDF…', 'Cerrar'])
+    expect(buttons()).toEqual(['Guardando PDF…', 'Imprimir', 'Cerrar'])
     await act(async () => finish(json(201, { file: 'carla.pdf' })))
     await settle()
-    expect(buttons()).toEqual(['Generar PDF', 'Cerrar'])
+    expect(buttons()).toEqual(['Generar PDF', 'Imprimir', 'Cerrar'])
   })
 
   it('can not be closed while the place is being chosen', async () => {
@@ -232,7 +234,7 @@ describe('Generar PDF', () => {
     backend.accept('POST', PDF)
     await savePdf()
     expect(inFront().queryByRole('alert')).not.toBeInTheDocument()
-    expect(inFront().getByRole('status')).toHaveTextContent('PDF guardado')
+    expect(pdfStatus()).toHaveTextContent('PDF guardado')
   })
 
   it('says so when the system can not open its dialog', async () => {
@@ -252,11 +254,5 @@ describe('Generar PDF', () => {
     await settle()
     expect(title()).toBe('Ticket del pedido #12')
     expect(inFront().getByRole('alert')).toHaveTextContent('Elija quién está atendiendo e intente de nuevo.')
-  })
-
-  it('is not offered in a browser', async () => {
-    delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
-    await openTicket()
-    expect(buttons()).toEqual(['Cerrar'])
   })
 })

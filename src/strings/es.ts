@@ -438,6 +438,13 @@ export const es = {
     choosePlace: 'Guardar el ticket como PDF',
     fileName: (businessDay: string, number: number) => `talonario-${businessDay}-N${number}.pdf`,
     pdfSaved: (file: string) => `PDF guardado: ${file}`,
+    pdfDownloaded: (file: string) => `PDF descargado: ${file}`,
+
+    /** There is no printer yet, and nobody should wait for a paper. */
+    print: 'Imprimir',
+    printing: 'Simulando impresión…',
+    printer: 'Impresora (simulación)',
+    printed: 'Simulación: no salió ningún papel. Todavía no hay una impresora conectada.',
     /** In Administrar, when nobody was chosen before opening it. */
     nobody:
       'Primero elija quién está atendiendo: cierre el ticket y pulse «Volver a pedidos».',

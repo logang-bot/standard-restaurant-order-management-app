@@ -94,16 +94,14 @@ export function DishTile({
         ref={button}
         id={tileId(item.id)}
         type="button"
+        data-glides="move"
         // Not `disabled`: it has to be in reach to make it available again.
         aria-disabled={item.soldOut || undefined}
         title={item.soldOut ? es.orders.mark.availableHelp : es.orders.mark.soldOutHelp}
         className={cn(
-          'relative flex min-w-0 touch-manipulation flex-col justify-between overflow-hidden rounded-lg border px-3 py-2 text-left @[13rem]:px-4 @[13rem]:py-3 [-webkit-touch-callout:none]',
-          'transition-[box-shadow,scale] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          item.soldOut
-            ? 'cursor-not-allowed bg-muted text-muted-foreground'
-            : 'tile text-card-foreground hover:shadow-md active:scale-97',
-          quantity > 0 && 'border-primary shadow-md ring-1 ring-primary',
+          'group relative isolate flex min-w-0 touch-manipulation flex-col justify-between rounded-lg border border-transparent px-3 py-2 text-left @[13rem]:px-4 @[13rem]:py-3 [-webkit-touch-callout:none]',
+          'transition-[scale] duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          item.soldOut ? 'cursor-not-allowed text-muted-foreground' : 'text-card-foreground active:scale-97',
         )}
         style={{ '--tile-color': `var(--category-${color})` } as CSSProperties}
         onClick={(event) => {
@@ -118,6 +116,16 @@ export function DishTile({
         onKeyDown={keyDown}
         {...hold}
       >
+        {/* Apart from the texts, so that it can be stretched while the tile glides. */}
+        <span
+          aria-hidden="true"
+          data-glides="resize"
+          className={cn(
+            'absolute -inset-px -z-1 rounded-lg border transition-shadow duration-150',
+            item.soldOut ? 'bg-muted' : 'tile group-hover:shadow-md',
+            quantity > 0 && 'border-primary shadow-md ring-1 ring-primary',
+          )}
+        />
         <span className={cn('block', quantity > 0 && 'pr-8')}>
           {category && (
             <span className="mb-0.5 block truncate text-xs font-medium tracking-wider uppercase">
@@ -138,6 +146,8 @@ export function DishTile({
           </span>
         </span>
         <span
+          data-price
+          data-glides="move"
           className={cn(
             priceClass,
             'flex items-end justify-between gap-1 leading-tight tabular-nums',

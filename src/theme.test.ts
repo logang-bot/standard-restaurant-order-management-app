@@ -35,6 +35,7 @@ const TEXT: [string, string[]][] = [
   ['warning-text', ['bar', 'bar-line']],
   ['bar-off-foreground', ['bar-off']],
   ['paper-foreground', ['paper']],
+  ['printer-foreground', ['printer']],
   ...STATUSES.map((s): [string, string[]] => [`status-${s}-text`, [`status-${s}-bg`]]),
 ]
 const pairs = (list: [string, string[]][]) => list.flatMap(([a, bs]) => bs.map((b) => [a, b] as const))
@@ -96,6 +97,8 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     // The dots of the PIN pad and its check.
     ['input', 'popover'],
     ['popover', 'success'],
+    ['printer-edge', 'muted'],
+    ['printer-light', 'printer'],
   ])('%s shows on %s', (shape, surface) => {
     expect(contrast(color(shape!), color(surface!))).toBeGreaterThanOrEqual(3)
   })

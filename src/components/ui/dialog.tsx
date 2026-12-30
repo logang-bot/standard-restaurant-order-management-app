@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { useBackdropFade, useDialogZoom } from "@/components/ui/useDialogZoom"
 import { es } from "@/strings/es"
 
 function Dialog({
@@ -31,19 +32,30 @@ function DialogClose({
 }
 
 function DialogOverlay({
+  ref,
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
+      ref={useBackdropFade(ref)}
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-overlay duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 animate-in bg-overlay duration-200 fade-in-0",
         className
       )}
       {...props}
     />
   )
+}
+
+/** The element of a dialog. It is only in the page while the dialog is open, so
+ *  this is where its motion is, for every dialog of the app. */
+function ZoomingContent({
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  return <DialogPrimitive.Content ref={useDialogZoom(ref)} {...props} />
 }
 
 function DialogContent({
@@ -60,10 +72,10 @@ function DialogContent({
   return (
     <DialogPortal data-slot="dialog-portal">
       {backdrop && <DialogOverlay />}
-      <DialogPrimitive.Content
+      <ZoomingContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 glass rounded-xl bg-glass p-6 text-popover-foreground shadow-lg outline-none data-[state=closed]:animate-out data-[state=closed]:duration-240 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:duration-360 data-[state=open]:ease-[cubic-bezier(0.2,0.8,0.2,1)] data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-105",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 glass rounded-xl bg-glass p-6 text-popover-foreground shadow-lg outline-none sm:max-w-105",
           className
         )}
         {...props}
@@ -78,7 +90,7 @@ function DialogContent({
             <span className="sr-only">{es.common.close}</span>
           </DialogPrimitive.Close>
         )}
-      </DialogPrimitive.Content>
+      </ZoomingContent>
     </DialogPortal>
   )
 }

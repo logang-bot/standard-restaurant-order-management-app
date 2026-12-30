@@ -107,6 +107,7 @@ fn open_routes() -> Router<AppState> {
         .route("/api/orders/search", get(orders::search))
         .route("/api/orders/{id}/ticket", get(tickets::ticket))
         .route("/api/orders/{id}/ticket/pdf", post(tickets::save_pdf))
+        .route("/api/orders/{id}/ticket/pdf/download", post(tickets::download_pdf))
         .route("/api/tickets", get(tickets::day))
         .route("/api/tables", get(tables::list))
         .route("/api/reservations", get(reservations::of_day).post(reservations::take))

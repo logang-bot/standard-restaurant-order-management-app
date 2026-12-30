@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
 import { useAccess } from '@/lib/access'
 import { errorText, type Api } from '@/lib/api'
+import { isDesktopApp } from '@/lib/backend'
+import { downloadFile } from '@/lib/downloadFile'
 import type { Order } from '@/lib/orders'
 import { es } from '@/strings/es'
 
@@ -20,8 +22,9 @@ interface Progress {
 const NOT_STARTED: Progress = { writingFile: false }
 const NOBODY_WORKING: Outcome = { saved: false, text: es.tickets.nobody }
 
-/** Asks where to save the ticket of an order as a PDF, and has the backend
- *  write it there. */
+/** Gives the ticket of an order as a PDF, which the backend makes. The desktop app
+ *  asks where to save it and has the backend write it there. Anywhere else it is
+ *  downloaded: a path would be one of the computer where the backend is. */
 export function useSavePdf(order: Order) {
   const { api } = useConnection()
   const { user } = useAccess()
@@ -29,7 +32,7 @@ export function useSavePdf(order: Order) {
   const { busy, run } = useOneAtATime()
   const saveIt = async () => {
     setProgress(NOT_STARTED)
-    const outcome = user ? await choosePlaceAndWrite(api, order, () => setProgress({ writingFile: true })) : NOBODY_WORKING
+    const outcome = user ? await givePdf(api, order, () => setProgress({ writingFile: true })) : NOBODY_WORKING
     setProgress({ writingFile: false, outcome })
   }
   return { ...progress, busy, savePdf: () => run(saveIt) }
@@ -50,6 +53,9 @@ function useOneAtATime() {
   return { busy, run }
 }
 
+const givePdf = (api: Api, order: Order, onStarted: () => void) =>
+  isDesktopApp() ? choosePlaceAndWrite(api, order, onStarted) : download(api, order, onStarted)
+
 /** `undefined` when no place was chosen. */
 async function choosePlaceAndWrite(
   api: Api,
@@ -62,6 +68,17 @@ async function choosePlaceAndWrite(
     onChosen()
     const written = await api.send<{ file: string }>('POST', `/api/orders/${order.id}/ticket/pdf`, { path })
     return { saved: true, text: es.tickets.pdfSaved(written.file) }
+  } catch (err) {
+    return { saved: false, text: errorText(err) }
+  }
+}
+
+async function download(api: Api, order: Order, onStarted: () => void): Promise<Outcome> {
+  const name = es.tickets.fileName(order.businessDay, order.number)
+  try {
+    onStarted()
+    downloadFile(await api.download(`/api/orders/${order.id}/ticket/pdf/download`), name)
+    return { saved: true, text: es.tickets.pdfDownloaded(name) }
   } catch (err) {
     return { saved: false, text: errorText(err) }
   }

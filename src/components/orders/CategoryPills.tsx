@@ -38,6 +38,7 @@ export function CategoryPills({
           <button
             key={pill.id}
             type="button"
+            data-glides="move"
             aria-pressed={pill.id === selected}
             className={cn(
               PILL,
@@ -67,7 +68,7 @@ export function CategoryPills({
           </button>
         ))}
       </div>
-      <div className="relative ml-auto max-w-64 min-w-32 flex-[1_1_8rem]">
+      <div data-glides="move" className="relative ml-auto max-w-64 min-w-32 flex-[1_1_8rem]">
         <SearchIcon
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-3 my-auto size-5 text-muted-foreground"

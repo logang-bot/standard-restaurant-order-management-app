@@ -141,7 +141,7 @@ The values are in `src/styles/theme.css`. What each one is for:
   - *Reservas* looks chosen while its screen is open. The number of today's reservations still to come is on a gold circle, and isn't there when it is 0.
   - **The warnings** (no connection, and the backups) are next to who is working from 1536px, and on a row of their own below in a narrower window.
   - **Under 1024px** the title is 1.25rem, and the name of who is working is cut at 5rem.
-- **Order bar** (`--bar*`): it is only in view while there is an order. It takes its space at once and slides inside it, and the tiles are fitted once.
+- **Order bar** (`--bar*`): it is only in view while there is an order. It takes its space at once and slides inside it. The tiles are fitted once and glide to their new place, and so do the categories and the search.
   - **From 1280px it is a ticket at the side,** 20rem wide and as tall as the dishes: its title, the name, the service, how many products, the lines and *Registrar*. Each line is a row with a rule below, with its name first.
   - **In a narrower window it is a strip below the dishes.** Each line is a pill, with its buttons first. It shows two rows of them from 44rem wide and one in a narrower strip, and its height never changes with the order. *Registrar* is above, next to or below the lines, by the width that there is.
   - **The row above the lines** says how many products there are and how many lines are out of view, or, in the danger text colour, which dish keeps the order from being saved.
@@ -172,6 +172,8 @@ The values are in `src/styles/theme.css`. What each one is for:
 - **PIN pad** (`--pin-wrong`, `--pin-right`): a glass card with round keys. Its whole background changes after a PIN. The result is always written too. In short windows (the `short` variant in `index.css`) the pad drops its padlock and its keys go from 60 to 48px, so all of it stays in view.
 - **Ticket paper** (`--paper`, `--paper-foreground`): the system monospace font (Consolas on Windows), 0.875rem, on an off-white receipt as wide as its lines: 48 characters for 80 mm paper and 32 for 58 mm. It's a preview of the printed talonario, not an app surface, so its two colours are the same in light and dark. It has only what a receipt printer can print: one ink, bold, and hyphens for the rules. *ANULADO* is a printed line, not a stamp.
 - **Ticket dialog:** glass, with the paper on a muted background at the left, and its status, width and buttons at the right, or below it in a narrow window. Only the paper scrolls. While the file is written, its button says *Guardando PDF…* with a spinner. What happened is said below it, because messages are under the backdrop of a dialog.
+  - **Buttons:** *Generar PDF* is the gold one, because it is the one that does something. *Imprimir* and *Cerrar* are soft.
+  - ***Imprimir* is a simulation** until there is a printer. A drawn one (`--printer*`) appears above the paper, as wide as it, with a green light that blinks, and the paper comes out of its slot in steps. Like the paper, it has the same colours in light and dark. It is labelled *Impresora (simulación)*, and the text at the end says that no paper came out, with an information icon and in the muted text colour. It isn't a success and never looks like one.
 - **Calendar** (*Talonarios* and *Reservas*): one month in a popover, 2.5rem per day, the week from Monday. The chosen day is gold, today has a gold border, and the days after the last one that can be chosen (today, or a year ahead in *Reservas*) are disabled, in the muted colour. There is 0.25rem between days, so that the chosen one and today don't merge; in short windows only between columns, so that six weeks fit. Its days are one stop for Tab: the arrows move by day and week, and PageUp and PageDown by month.
 - **Talonarios:** *Emitido* has the colours of *Listo*, and *Anulado* its own. The total of a cancelled order is muted and crossed out, because nobody paid it. The check of the numbers is a line in the success text colour, or a box in the warning colours that says which are missing and what to do.
 - **Reservas, the day:** its title has no band, so that the buttons of the day fit next to it and the list has more height.
@@ -193,8 +195,11 @@ The values are in `src/styles/theme.css`. What each one is for:
 - Changing category: the new tiles replace the old ones at once, never leaving the grid blank, and settle in from half opacity (220 ms, 8 ms stagger). Pages in Administrar fade in only when you switch tabs; filters and toggles inside a page update it in place.
 - Queue changes: an order slides in from the right when it's added (380 ms), with its full height from the start. The others slide to their new place (420 ms). An order that changes status gets a ring and a pop on its badge (≈ 900 ms). A removed order fades out (320 ms). While searching, cards don't slide.
 - The order: slides in when it appears, from the right as a ticket and from below as a strip (420 ms). It goes away at once, because the tiles take its place, and it doesn't slide when someone comes back to the view.
+- The menu makes room for the order: tiles, categories and the search glide from where they were, in the same 420 ms and with the same easing. Tiles also change size: only their background is stretched on the way, never their text. The same when the order goes away, and never when it is the window that changes.
 - Messages: slide and fade in over 250 ms. The undo bar counts down 8 s after registering or emptying the bar, and 5 s after a status change, of an order or of a reservation. Each of the three has its own message, and they stack with the status change on top. A plain notice goes above them instead of replacing one. A newer status change replaces the one before.
-- Dialogs and popovers: the backdrop and popovers fade in over 200 ms; dialogs grow into place in 360 ms and leave in 200.
+- Dialogs: grow out of the button that opened them in 360 ms and shrink back into it in 240. Without a button, from 86% in the middle. It is in `ui/dialog.tsx`, so every dialog has it and no screen asks for it. The backdrop fades in over 200 ms and out over 240. When a dialog opens another one in its place, the first one goes away at once.
+- Popovers fade in over 200 ms and go away at once.
+- The simulated printer: the ticket comes out in 22 steps over 2.2 s.
 - Switches slide in 320 ms. Hover and press take 150 ms.
 - Manager PIN: right PIN shows a check for about 0.7 s, then Administrar opens. Wrong PIN: the card shakes (420 ms) and stays red 1.2 s, then fades back (600 ms); it never blocks typing.
 - Locate-it highlight: a new queue card, a saved reservation or a saved Administrar row glows once for 1.4 s, so the eye finds it.
@@ -202,7 +207,7 @@ The values are in `src/styles/theme.css`. What each one is for:
 
 ## Relaxed rules
 
-- **UX-04** (animations run 200–500 ms): hover and press feedback on tiles, pills and buttons runs 80–150 ms. `docs/design.md` §8 asks for motion that is "short, never blocking". At a busy counter a 200 ms hover feels slow. Animations that show a change stay at 200–500 ms. The longer ones are on purpose and never block: the 8 s and 5 s undo bars are countdowns, and the status ring (~0.9 s), the locate-it highlight (1.4 s) and the wrong-PIN red (1.2 s + 0.6 s fade) mark something the eye has to find.
+- **UX-04** (animations run 200–500 ms): hover and press feedback on tiles, pills and buttons runs 80–150 ms. `docs/design.md` §8 asks for motion that is "short, never blocking". At a busy counter a 200 ms hover feels slow. Animations that show a change stay at 200–500 ms. The longer ones are on purpose and never block: the 8 s and 5 s undo bars are countdowns, and the status ring (~0.9 s), the locate-it highlight (1.4 s) and the wrong-PIN red (1.2 s + 0.6 s fade) mark something the eye has to find. The simulated printer takes 2.2 s because a real one does, and the ticket can be closed meanwhile.
 - **TYPO-08** (no weight below 400): only for headings, which are 300. They are 22px or more, and near-black on cream or the other way round.
 
 The texts under 16px aren't a relaxed rule: that one can't be. They are the labels of 12, 13 and 14px in the table of sizes, which are the ones that the `app-shell` spec allows. Errors, fields and buttons are never among them, except the two buttons of the header.
@@ -211,7 +216,7 @@ The texts under 16px aren't a relaxed rule: that one can't be. They are the labe
 
 - **Colours and shadows:** `src/styles/theme.css`. `:root` holds the light values and `.dark` the dark ones. shadcn's names are used where one fits (`--primary`, `--card`, `--muted-foreground`), and ours for the rest (`--warning-*`, `--success-*`, `--status-*`, `--category-*`).
 - **Their names in Tailwind, the fonts, the sizes and the radii:** `src/styles/tokens.css`. The fonts come from `@fontsource-variable/jost` and `@fontsource-variable/cormorant-garamond`, so the app needs no internet.
-- **Gradients, the glass and the layout of the order bar:** the utilities of `src/index.css`. Animations: `src/styles/motion.css`.
+- **Gradients, the glass and the layout of the order bar:** the utilities of `src/index.css`. Animations: `src/styles/motion.css`, and those that need to measure the page in `ui/useDialogZoom.ts` (dialogs), `lib/glide.ts` (the menu) and `orders/useSlide.ts` (the queue).
 - **Controls:** `src/components/ui/`. Size, hover and focus are set there, not where they are used.
 - **Switch:** `src/lib/theme.ts` and `src/components/ThemeToggle.tsx`.
 

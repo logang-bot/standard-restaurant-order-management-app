@@ -2,7 +2,7 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-28.
+Last updated: 2026-12-29.
 
 ## Before you start
 
@@ -65,7 +65,7 @@ Uninstall:
 
 *`app-foundation` tasks 6.7 and 9.1, `order-registration` task 10.4, and `order-queue` task 9.5.*
 
-Turn on the setting, then open a dialog in the app: it should appear with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar. Add the first dish of an order: the order is in its place at once, without sliding *(since `ui-redesign`)*. Move an order: its card is in its new place at once, without a ring, and *Deshacer* counts from (5) down. The same with *Llegó* on a reservation, and a reservation that was just taken doesn't glow.
+Turn on the setting, then open a dialog in the app and close it: it should appear and go away with no zoom or fade. In the PIN pad, a wrong PIN doesn't shake, and a right one opens *Administrar* at once, without *PIN correcto*. Register an order: its card appears without sliding, and *Deshacer pedido* counts the seconds, from (8) down, instead of showing a bar. Add the first dish of an order: the order is in its place at once, without sliding *(since `ui-redesign`)*, and so are the dishes and the categories *(since `ticket-and-motion-fixes`)*. Click *Imprimir* in a ticket: no printer moves, and it says at once that it was a simulation. Move an order: its card is in its new place at once, without a ring, and *Deshacer* counts from (5) down. The same with *Llegó* on a reservation, and a reservation that was just taken doesn't glow.
 
 - [x] Linux: animations off in the desktop settings (`gsettings set org.gnome.desktop.interface enable-animations false`; set it back to `true` afterwards). Passed on 2026-12-27 in the packaged app: changing category, registering, the undo countdown, the PIN pad, a wrong and a right PIN, and moving an order and undoing it. It only works with the app on Wayland. Under X11 it doesn't see that setting.
 - [ ] Windows: Settings → Accessibility → Visual effects → Animation effects off.
@@ -351,6 +351,23 @@ On a touch screen, with any system:
 - [ ] Two quick taps on the first dish of an order: the order has 2×. Tap one dish and quickly another one: the order has both.
 - [ ] The − and + buttons of a line are easy to press with a finger. They look smaller than before (34 px), but 40 px respond.
 
+## 16. Dialogs, the menu and the ticket on Windows
+
+*`ticket-and-motion-fixes`. It passed on Linux on 2026-12-29: in the web engine of the app at 1366×768, 1024×768 and 800×600, in light and dark, with 3, 12 and 40 dishes, and with reduced motion. Also in Chromium, which has the same engine as the app on Windows. This is what was reported from Windows, so it has to be seen there.*
+
+In the installed app, opened from its icon. **Not in the window of `npm run demo:video`:** that one is Microsoft Edge without tabs or an address bar, and it looks the same.
+
+- [ ] ***Generar PDF* opens Windows' save dialog.** It was reported missing on Windows. The likely cause is that it was looked for in the window of `npm run demo:video`, which is a browser, where the button was hidden until now. If the installed app says *PDF descargado: …* instead of opening the dialog, it doesn't recognise its own window: tell whoever maintains it.
+- [ ] *Imprimir*: the printer appears, the ticket comes out of it in small steps, and at the end it says that it was a simulation. The dialog doesn't jump when the printer appears.
+- [ ] Open and close a few dialogs, also in *Reservas* and in *Administrar*: each one grows out of its button and goes back into it, smoothly. With the keyboard too: Tab to *Nueva reserva*, Enter, and Esc.
+- [ ] Press Esc in a dialog and click something behind it right away: it works at the first click.
+- [ ] Tap the first dish of an order, in a category with few dishes and in one with many: the dishes and the categories glide to their place while the order slides in, without blinking or stretched letters. Tap **−**: they glide back.
+- [ ] Two quick clicks on the first dish: 2×. A click on another dish while everything moves: that one.
+
+In a browser (README, *UI in a normal browser*, or the window of `npm run demo:video`):
+
+- [ ] *Generar PDF* downloads *talonario-…-N….pdf*, and it opens.
+
 ## Decisions to make
 
 Before anyone at the restaurant uses `ui-redesign` (2026-12-28):
@@ -409,7 +426,7 @@ Found while doing `order-queue` (2026-12-27):
   - **Search:** a delivered order that was found shows when it was registered, not when it was delivered. The small card in *Terminados* does. With more than 50 results it says to write more of the name, which doesn't help with a number.
   - **Keyboard:** *Deshacer* is far from the cards with Tab, and the focus is lost after *Marcar entregado*.
   - **Dates:** the bar says *Editando el pedido #12* without the date when it is of another day.
-  - **Motion, from before:** toasts take 200 ms and dialogs grow from their centre in 200 ms. `DESIGN.md` says 250 ms, and 360 and 240 ms from the button that opened them.
+  - ~~**Motion, from before:** toasts take 200 ms and dialogs grow from their centre in 200 ms.~~ Fixed: messages take 250 ms since `ui-redesign`, and dialogs grow out of their button since `ticket-and-motion-fixes` (2026-12-29).
 
 Found while doing `talonarios` (2026-12-27):
 
