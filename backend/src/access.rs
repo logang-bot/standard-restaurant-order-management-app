@@ -6,7 +6,8 @@
 //! so deactivating someone takes effect at once.
 //!
 //! In the PIN-free mode anyone may manage, and what would let them take
-//! control needs a manager's PIN in the same request.
+//! control needs a manager's PIN in the same request. The sales need an access
+//! that was opened with one.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -318,6 +319,17 @@ impl Access {
         }
     }
 
+    /// The same for the sales, which nobody reads without a PIN: in the
+    /// PIN-free mode it fails with [`AccessError::PinRequired`] unless a
+    /// manager's opened the access.
+    pub async fn require_sales_reader(&self, token: Option<&str>) -> Result<()> {
+        let opened_by = self.require_manager(token).await?;
+        if opened_by.is_none() && self.inner.db.call(|conn| employees::pin_free(conn)).await? {
+            return Err(AccessError::PinRequired);
+        }
+        Ok(())
+    }
+
     /// Who may dismiss the restored-data notice: a manager who is the current
     /// user, whoever has manager access, or anyone while there is no manager
     /// or in the PIN-free mode. Returns who it is, if known.
@@ -444,7 +456,8 @@ impl Access {
     }
 
     /// Turns the PIN-free mode on or off, which needs a manager's PIN, or
-    /// only changes its minutes, which doesn't. PIN login goes off with it.
+    /// only changes its minutes, which doesn't. PIN login goes off with it, and
+    /// so does the access from before: from then on the sales need a new PIN.
     pub async fn save_pin_free(&self, on: bool, hide_after_minutes: u32, pin: Option<Pin>) -> Result<PinFreeSaved> {
         check_minutes("hideAfterMinutes", hide_after_minutes)?;
         let (_, managers) = self.managers().await?;
@@ -470,6 +483,9 @@ impl Access {
                 Ok(changed)
             })
             .await?;
+        if changed && on {
+            self.sessions().manage = None;
+        }
         // Ends every access from while the mode was on.
         let token = approved_by
             .filter(|_| changed && !on)

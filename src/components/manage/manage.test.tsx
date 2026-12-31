@@ -115,7 +115,7 @@ describe('the navigation of Administrar', () => {
     await openManage()
     const sections = within(nav()).getAllByRole('button')
     expect(sections.map((b) => b.textContent)).toEqual([
-      'Volver a pedidos', 'Productos', 'Categorías', 'Mesas', 'Empleados', 'Talonarios', 'Copias de seguridad', 'Ajustes',
+      'Volver a pedidos', 'Productos', 'Categorías', 'Mesas', 'Empleados', 'Ventas', 'Talonarios', 'Copias de seguridad', 'Ajustes',
     ])
     for (const section of sections) {
       expect(section.querySelectorAll('svg')).toHaveLength(1)

@@ -15,6 +15,7 @@ pub mod menu;
 pub mod orders;
 pub mod placing;
 pub mod reservations;
+pub mod sales;
 pub mod secrets;
 pub mod settings;
 pub mod startup;

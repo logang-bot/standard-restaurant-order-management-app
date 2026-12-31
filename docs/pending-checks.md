@@ -2,7 +2,7 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-31.
+Last updated: 2026-12-31 (`sales-metrics`).
 
 ## Before you start
 
@@ -370,6 +370,35 @@ In the installed app, opened from its icon. **Not in the window of `npm run demo
 In a browser (README, *UI in a normal browser*, or the window of `npm run demo:video`):
 
 - [ ] *Generar PDF* downloads *talonario-…-N….pdf*, and it opens.
+
+## 17. *Ventas* on Windows, on a touch screen and with a screen reader
+
+*`sales-metrics` task 7.5. On Linux all of it was checked on 2026-12-31: a day added up by hand from *Talonarios*, an order edited, one cancelled and one registered after midnight, the locks, only the keyboard, 800×600 to 1920×1080, light and dark, and reduced motion.*
+
+Windows, with some orders in the app:
+
+- [ ] At 125% and at 150% scale, *Administrar → Ventas* has no sideways scrolling, and no label of a chart touches the next one. Try *Este mes* and two whole months in *Otras fechas*.
+- [ ] The bars are sharp, and the background of the chosen one is as tall as the chart.
+- [ ] The two calendars of *Otras fechas* open inside the window.
+- [ ] In *Ver pedidos* only the list scrolls, and *Cerrar* stays in view.
+- [ ] Add up one day from *Talonarios* and compare it with *Ventas*: the total, the orders and the *anulados*.
+
+The restaurant's laptop:
+
+- [ ] A year in *Otras fechas* appears in about a second or less. It took 0.15 seconds of work on the development laptop. If it takes longer, *Cargando…* appears and the old figures fade until it arrives.
+- [ ] While that year loads in one window, registering an order in another one doesn't feel slow.
+
+A touch screen:
+
+- [ ] Touching a bar chooses it, and the line below says what it has. A low bar is as easy to touch as a high one.
+- [ ] Sliding a finger up or down over a chart scrolls the page.
+- [ ] With two months in view, the bars are too narrow for a finger: *Ver como tabla* has to be enough.
+
+A screen reader (Narrator or NVDA on Windows):
+
+- [ ] Going through a chart, it says the day, the amount and the orders of each bar, and which one is the chosen one.
+- [ ] Choosing another period, it says the new days. If it takes long, it says *Cargando…* first.
+- [ ] After the PIN in *Ver ventas*, it says the period that has the focus.
 
 ## Decisions to make
 

@@ -4,6 +4,7 @@
 pub mod counter;
 pub mod desk;
 pub mod reservations;
+pub mod sales;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -11,6 +11,7 @@ pub mod menu;
 pub mod orders;
 pub mod reservations;
 pub mod restaurant;
+pub mod sales;
 pub mod tables;
 pub mod tickets;
 
@@ -146,6 +147,8 @@ fn management_routes() -> Router<AppState> {
         .route("/api/backups", post(backups::take))
         .route("/api/backups/settings", put(backups::save_settings))
         .route("/api/backups/{name}/restore", post(backups::restore))
+        .route("/api/sales", get(sales::sales))
+        .route("/api/sales/cancelled", get(sales::cancelled))
 }
 
 /// Logs method, path and status. Never the query string, which can carry the

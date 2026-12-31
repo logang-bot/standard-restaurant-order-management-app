@@ -33,7 +33,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - Local storage and backups
 - **Talonarios:** numbered tickets, a control screen, an on-screen ticket preview and an on-demand PDF (see §5.6)
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
-- **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-details-to-confirm)
+- **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-decided)
 - A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
 - A **redesign of the whole app**, with a more elegant look *(added 2026-12-28)*. See [§10.6](#106-redesign)
 
@@ -51,7 +51,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 | Role | Can do |
 |---|---|
 | **Receptionist** | Register orders, edit orders that are still New, move orders through statuses, mark an item sold out |
-| **Manager** | Everything the receptionist can, plus the Manage area: items, categories, employees, backups, settings. Protected by a PIN. |
+| **Manager** | Everything the receptionist can, plus the Manage area: items, categories, employees, sales, backups, settings. Protected by a PIN. |
 
 - One person uses the app at a time, on one laptop at the reception counter.
 - **Current user (decided).** The current employee's name is always shown in the header. Every order and status change records who made it, which is what lets the duplicate warning say "registered by Manager, 3 min ago". Switching user: tap the name in the header, then tap your name in the list.
@@ -63,6 +63,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
   - *(Builder call)* After 5 wrong PINs in a row, that name is locked for 30 seconds.
 - **Manage always needs a manager PIN,** whatever the setting and even if a manager is the current user, so the area can't be left open by accident. The one exception is the PIN-free mode ([§3.1](#31-pin-free-mode)).
   - **It also locks after 5 minutes without use (decided 2026-12-25),** with PIN login on or off. The PIN pad covers it, and what was half-typed is still there after the PIN. There is no lock, and no PIN is asked for, until the first manager exists.
+- **Only a manager can read the sales (decided 2026-12-31).** They are for the owner, to see how the business is going. The backend refuses them without manager access, and in the PIN-free mode without a manager's PIN ([§3.1](#31-pin-free-mode)). Everything else can be read by anyone who has the app open, also the total of each order. Any active manager's PIN is accepted: the app doesn't know who the owner is.
 
 ### 3.1 PIN-free mode
 *(Proposed 2026-12-25, decided 2026-12-26 in `pin-free-mode`.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance. It is part of the restaurant's data, so restoring a backup brings back the mode it had.
@@ -83,6 +84,8 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 
 Each PIN is for one action: the next one asks again. *Olvidé mi PIN* is in that same pad.
 
+**Seeing the sales also needs a manager PIN** *(decided 2026-12-31)*, but that one isn't for one action. It lasts while someone reads them: until they leave *Ventas*, close Manage, or don't use the app for 5 minutes. It allows nothing else, and the rest of Manage stays open without it. Turning the mode on ends an access from before, so a PIN that was entered to open Manage doesn't open the sales afterwards.
+
 **Turning it on or off** is done in Manage → Settings. Both ways, a dialog first explains what will change, and then asks for a manager PIN. The text for turning it on:
 
 > **¿Usar la aplicación sin PIN?**
@@ -92,6 +95,7 @@ Each PIN is for one action: the next one asks again. *Olvidé mi PIN* is in that
 > - Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres
 >
 > **Seguirán necesitando el PIN de un encargado:**
+> - Ver las ventas
 > - Poner, cambiar o quitar un PIN
 > - Agregar o quitar encargados
 > - Generar un código de recuperación nuevo
@@ -326,13 +330,14 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - If it moves on, or another window changes it, while it is being edited, the bar says so and only offers Discard.
 - After New, editing isn't allowed, since the kitchen may already be working on it: cancel and re-register.
 
-### 5.5 Manage area (items, categories, tables, employees, backups, settings)
-- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3, and §3.1 for the PIN-free mode). It opens a separate area with its own navigation: **Items · Categories · Tables · Employees · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
+### 5.5 Manage area (items, categories, tables, employees, sales, backups, settings)
+- **Entry point:** a ⚙ **Manage** button in the header, asking for a manager PIN. It locks after 5 minutes without use (see §3, and §3.1 for the PIN-free mode). It opens a separate area with its own navigation: **Items · Categories · Tables · Employees · Sales · Talonarios · Backups · Settings**, plus a clear "Back to orders" button. It's never part of the order-entry screen, because it's mostly used once at setup and rarely afterwards.
 - **Items:** list filterable by category; create, edit, hide/unhide, reorder within a category, mark Popular, mark sold out. Hidden items stay in the list with an *Oculto* tag, and a filter shows or leaves them out.
 - **Categories:** create, rename, recolor, reorder, hide. A category with visible items can't be hidden until its items are moved or hidden.
 - **Tables:** create, rename, change the seats, reorder, hide and show. Reservations need at least one, so *Reservas* offers to open this section while there is none.
 - **Reordering** categories, items and tables is done by dragging a handle, and also works with the keyboard. It saves on drop.
 - **Employees:** add, rename, set role, set/reset PINs, deactivate.
+- **Sales** (*Ventas*): what was sold in a day or in any range of dates, and the cancelled orders with their reasons. It opens on today, keeps itself current, and nothing in it can be changed. Closing the area takes it back to today. In the PIN-free mode it is the only section that asks for a PIN (§3.1). What it shows and how it is added up are in [§10.4](#104-sales-metrics-decided).
 - **Backups:** see [§6](#6-data-safety).
 - **Settings:**
   - Restaurant name and business day start.
@@ -385,7 +390,7 @@ The restaurant's "talonarios" are **pre-numbered tickets produced by a printer**
 - Generating a PDF is recorded in the order's history (who and when). It changes neither the ticket's status nor the order: it doesn't count as its last change (see "Status change" in §4).
 
 **Talonarios control screen** (Manage → Talonarios)
-- One business day at a time (today by default, with a date picker), listed by daily number, with time, customer, status (*emitido* / *anulado*) and total, and a check that flags any gap in that day's sequence. An *anulado* says why. It has no sums of money: those belong to `sales-metrics`.
+- One business day at a time (today by default, with a date picker), listed by daily number, with time, customer, status (*emitido* / *anulado*) and total, and a check that flags any gap in that day's sequence. An *anulado* says why. It has no sums of money: those are in Manage → *Ventas*, which only a manager can read ([§10.4](#104-sales-metrics-decided)). Both have the same number of *anulados* for a day.
 - This replaces counting stubs by hand.
 - *(Decided 2026-12-27)* **What the check can see:** a number between 1 and the last one that has no order. In normal use there is none, because the number is given in the transaction that saves the order, so a gap means that the data was changed or damaged outside the app. It can't see that the last numbers of a day are missing: nothing says that they existed.
 
@@ -595,21 +600,31 @@ To confirm with the restaurant:
 
 The rules that came out of this are in §4, **Reservation**. Hours by day of the week, such as no dinner on Sundays, are left for later: each date is changed by itself.
 
-### 10.4 Sales metrics: details to confirm
+### 10.4 Sales metrics: decided
 
-*(Asked for by the client, added 2026-12-27.)* The client wants a module with the sales report and other useful metrics, for today or for any other range of dates. They didn't ask for a specific metric.
+*(Asked for by the client, added 2026-12-27. Decided 2026-12-31 in `sales-metrics`.)* The client wanted the sales report and other useful metrics, for today or for any other range of dates. They didn't ask for a specific metric.
 
-**Starting point** *(a proposal)*
-- **Metrics:** total sold, number of orders, average per order, best-selling items, sales by category, by day and by hour, for here or to take away, and cancelled orders with their reasons.
-- **Filters:** today, yesterday, this week, this month, or any range of dates. Always in business days.
+**What it shows,** in Manage → *Ventas*: total sold, number of orders and average per order; sales by day or by month, and by hour; by category; for here and to take away; the best-selling dishes; and the cancelled orders with their reasons.
 
-To decide in the proposal:
-1. **What counts as a sale.** Suggested: every order that isn't cancelled or undone. Counting only the delivered ones would leave out the orders that nobody marked *Delivered*.
-2. **Amounts are order totals, not money received,** because the app doesn't record payments. The screen has to make that clear.
-3. **Category:** an order keeps the name and price of each item, but not its category. Moving an item to another category would also move its past sales, unless the category is stored too.
+**Periods:** today, yesterday, this week, this month, last month, or a first and a last day. Always business days, a week starts on Monday, and a day after today can't be chosen. More than 62 days are shown by month. The days before the first order of the app aren't shown.
 
-To confirm with the restaurant:
-1. **Who sees it.** Suggested: inside Manage. In the PIN-free mode (§3.1) everyone could then see the sales. Is that acceptable?
+**Rules**
+1. **What counts as a sale:** every order that isn't cancelled or undone, also one that isn't delivered yet, as it is now and in the day it was registered. Counting only the delivered ones would leave out the orders that nobody marked *Delivered*.
+2. **Amounts are order totals, not money received,** because the app doesn't record payments. The screen says so next to the total.
+3. **Category and name:** a dish counts in the category that it has now, with the name that it has now, also for its past sales. Moving it to another category moves its past sales too. The totals never change with that, and the price is always the one that each order kept.
+4. **Cancelled orders** have their number and their reasons, and no amount. Two reasons that only differ in case, accents or spaces are one. Anyone can type a reason, so only the 10 most common are listed, and the rest are added up as *Otros motivos*. *Ver pedidos* lists the orders themselves, 50 at a time: the day, the number, the customer, why and who cancelled it.
+5. **Nothing is stored.** The sales are added up from the orders each time, so an edit or a cancellation, also of a past day, is in them at once.
+6. **Every part adds up to the total,** because all of them come from the same reading of the orders.
+
+**Who sees it.** The question for the restaurant was whether everyone could see the sales in the PIN-free mode. *(Decided 2026-12-31 by the owner of the product)* No: they always need a manager's PIN ([§3.1](#31-pin-free-mode)).
+
+**Left for later:** the reservations, the sales by employee, and comparing a period with the one before. The orders and the reservations already record what those need, so they would also cover the old ones.
+
+**Exporting to Excel or PDF** *(decided 2026-12-31 by the owner of the product: a change of its own, after `sales-metrics`)*. It would use the same periods and the same rule for what counts as a sale. What it has to solve:
+- **Size.** A list of every order of a year is some 50,000 rows at 150 orders a day. The backend writes the file, so the window never loads them, and says *Generando archivo…* meanwhile.
+- **The counter doesn't wait.** The database has one connection, so an order being registered waits while the export reads. It has to read in parts.
+- **Which format for what.** Excel for the list of orders: its limit is about a million rows. PDF only for the summary that *Ventas* shows, because that list would be more than 1,000 pages.
+- **A file has no PIN.** Once it is saved, whoever opens it sees the sales and the names of the customers. Who can make it, what goes in it and where it is saved is decided on purpose.
 
 ### 10.5 Floor plan: planned
 
@@ -675,8 +690,8 @@ Still to ask the restaurant:
 10. **Design project in Claude** *(not an OpenSpec change: it touches no app code)*: a design system with the colours, fonts and spacing of `DESIGN.md`, and every screen in light and dark, with invented data, to try other styles without changing the code. It follows `talonarios` so that it includes the ticket, and comes before the next four so that their screens are drawn there first. What is changed there doesn't reach the app by itself: what is kept comes back through a normal change, which updates `DESIGN.md` first.
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
 12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Built on 2026-12-28, and not shown to the restaurant yet. It went before the next two so that their screens are built once, in the new look.
-13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` doesn't depend on it and can go first.
-14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Waiting loses no data: orders already record what it needs, so it will also cover the old ones. It can count the reservations too.
+13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` didn't depend on it and went first.
+14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Built on 2026-12-31. It covers the orders from before it too. Exporting to Excel or PDF, and counting the reservations, are left for later changes.
 15. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
 16. *(later)* `kitchen-display`.
 

@@ -86,6 +86,10 @@ describe.each([':root', '.dark'])('theme %s', (selector) => {
     ['muted-foreground', 'card'],
     ...SURFACES.map((surface) => ['gold-edge', surface]),
     ['gold-edge', 'bar'],
+    // The bars of a chart, on the background of the chosen one or of a row.
+    ['gold-edge', 'muted'],
+    ['primary', 'muted'],
+    ['primary', 'card'],
     ['switch-on', 'card'],
     ['switch-off', 'card'],
     ['switch-on', 'popover'],

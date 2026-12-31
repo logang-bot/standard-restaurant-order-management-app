@@ -163,13 +163,16 @@ export function SwitchField({
  *  `SwitchField`. */
 export function RadioPills<T extends string | number>({
   legend,
+  legendIsHidden = false,
   options,
   value,
   onChange,
   error,
 }: {
   legend: string
-  options: { value: T; label: string; mark?: ReactNode }[]
+  /** Where what is around says it. Screen readers still have it. */
+  legendIsHidden?: boolean
+  options: { value: T; label: string; mark?: ReactNode; disabled?: boolean }[]
   /** `undefined` until something is chosen. */
   value: T | undefined
   onChange: (value: T) => void
@@ -182,7 +185,7 @@ export function RadioPills<T extends string | number>({
       data-invalid={!!error}
       aria-describedby={error ? `${id}-error` : undefined}
     >
-      <legend className="font-medium">{legend}</legend>
+      <legend className={cn('font-medium', legendIsHidden && 'sr-only')}>{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <label
@@ -191,6 +194,7 @@ export function RadioPills<T extends string | number>({
               PILL,
               'relative holds-key-focus:outline-3 holds-key-focus:outline-offset-2 holds-key-focus:outline-ring',
               option.value === value && PILL_ON,
+              option.disabled && 'pointer-events-none border-border bg-muted bg-none text-muted-foreground',
             )}
           >
             <input
@@ -198,6 +202,7 @@ export function RadioPills<T extends string | number>({
               name={id}
               className="sr-only"
               checked={option.value === value}
+              disabled={option.disabled}
               onChange={() => onChange(option.value)}
             />
             {option.mark}

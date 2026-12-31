@@ -292,7 +292,7 @@ The Manage area SHALL also have the section **Mesas**, between *Categorías* and
 
 #### Scenario: In the navigation
 - **WHEN** a manager opens the Manage area
-- **THEN** its navigation has *Productos*, *Categorías*, *Mesas*, *Empleados*, *Talonarios*, *Copias de seguridad* and *Ajustes*, in that order
+- **THEN** its navigation has *Productos*, *Categorías*, *Mesas*, *Empleados*, *Ventas*, *Talonarios*, *Copias de seguridad* and *Ajustes*, in that order
 
 #### Scenario: Open from Reservas without tables
 - **GIVEN** the restaurant has no tables and *Reservas* is open
@@ -346,3 +346,19 @@ Every dialog of the app SHALL grow out of the control that opened it, and SHALL 
 - **GIVEN** the operating system's reduce-motion setting is on
 - **WHEN** a dialog opens or closes
 - **THEN** it appears or goes away at once
+
+### Requirement: Ventas in the Manage area
+The Manage area SHALL also have the section **Ventas**, between *Empleados* and *Talonarios* in its navigation, under the same rules as the other sections, except for the PIN that `pin-free-mode` asks for. The area SHALL still open on *Productos*.
+
+#### Scenario: Open it
+- **GIVEN** a manager opened the Manage area with their PIN
+- **WHEN** they click *Ventas* in its navigation
+- **THEN** the sales are shown and the navigation shows *Ventas* as selected
+
+#### Scenario: Nothing of it before the PIN
+- **WHEN** a receptionist uses the app, with the PIN-free mode on or off, without a manager entering their PIN
+- **THEN** no screen shows the sales or a sum of them
+
+#### Scenario: Smallest window
+- **WHEN** the window is 800 by 600
+- **THEN** every section of the navigation can be reached, and *Ventas* has no sideways scrolling

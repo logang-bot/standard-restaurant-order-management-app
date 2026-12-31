@@ -1,18 +1,19 @@
 import {
-  ArmchairIcon, ArrowLeftIcon, DatabaseBackupIcon, LayoutGridIcon, ReceiptTextIcon, SettingsIcon, UsersIcon, UtensilsIcon,
+  ArmchairIcon, ArrowLeftIcon, ChartColumnIcon, DatabaseBackupIcon, LayoutGridIcon, ReceiptTextIcon, SettingsIcon, UsersIcon, UtensilsIcon,
   type LucideIcon,
 } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
 import { es } from '@/strings/es'
 
-export type ManageSection = 'items' | 'categories' | 'tables' | 'employees' | 'tickets' | 'backups' | 'settings'
+export type ManageSection = 'items' | 'categories' | 'tables' | 'employees' | 'sales' | 'tickets' | 'backups' | 'settings'
 
 export const SECTIONS: { id: ManageSection; title: string; icon: LucideIcon }[] = [
   { id: 'items', title: es.items.title, icon: UtensilsIcon },
   { id: 'categories', title: es.categories.title, icon: LayoutGridIcon },
   { id: 'tables', title: es.tables.title, icon: ArmchairIcon },
   { id: 'employees', title: es.employees.title, icon: UsersIcon },
+  { id: 'sales', title: es.sales.title, icon: ChartColumnIcon },
   { id: 'tickets', title: es.tickets.title, icon: ReceiptTextIcon },
   { id: 'backups', title: es.backups.title, icon: DatabaseBackupIcon },
   { id: 'settings', title: es.settings.title, icon: SettingsIcon },

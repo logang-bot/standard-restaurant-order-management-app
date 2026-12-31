@@ -2,7 +2,8 @@ import {
   createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { ApiError, Cancelled, type Api } from './api'
+import type { Api } from './api'
+import { useApproval, type Approving } from './approval'
 import { RESTORING, type EventClient } from './events'
 import { watchIdle } from './idle'
 
@@ -38,16 +39,7 @@ export const MANAGE_IDLE_MS = 5 * 60_000
 
 const ACCESS_CHANGED = 'access.changed'
 
-/** An action that waits for a manager's PIN. */
-export interface Approval {
-  /** Sends the action with the PIN. Rejects when the PIN isn't right. When the
-   *  result is called, the pad goes away and the action continues. Without a
-   *  result, something else was wrong and it has already gone. */
-  enter: (pin: string) => Promise<(() => void) | void>
-  cancel: () => void
-}
-
-export interface AccessValue {
+export interface AccessValue extends Approving {
   /** `undefined` until the first load. */
   data: AccessData | undefined
   /** The first load failed, so nobody can be chosen. */
@@ -72,12 +64,9 @@ export interface AccessValue {
   closeManage: () => void
   /** Sets a manager's PIN with the recovery code, and opens Administrar. */
   recover: (code: string, employeeId: number, newPin: string) => Promise<void>
-  /** Runs an action that needs a manager's PIN in the PIN-free mode. Only the
-   *  backend knows whether it does: then the pad asks for it, and `run` is
-   *  called again with it. Rejects with `Cancelled` if the pad is left. */
-  approve: <T>(run: (pin?: string) => Promise<T>) => Promise<T>
-  /** The action the pad is asking for. */
-  approval: Approval | undefined
+  /** Ends what opening Administrar gave in the backend, and leaves it on screen.
+   *  Only for the PIN-free mode, where the rest of it needs no access. */
+  endManageAccess: () => void
   /** Saves an employee. Gives the ID. */
   saveEmployee: (method: 'POST' | 'PATCH', path: string, body: unknown) => Promise<number>
   saveSettings: (settings: Pick<AccessData, 'requirePin' | 'idleLockMinutes'>) => Promise<void>
@@ -100,7 +89,7 @@ export function useLiveAccess(api: Api, client: EventClient, reloadCount: number
   const [manage, setManage] = useState<ManageState>('closed')
   const [appLocked, setAppLocked] = useState(false)
   const [recoveryCode, setRecoveryCode] = useState<string>()
-  const [approval, setApproval] = useState<Approval>()
+  const { approval, approve, askPin } = useApproval()
   const [hidden, setHidden] = useState(false)
   // As in lib/menu.ts: an answer older than the one shown is dropped.
   const sent = useRef(0)
@@ -207,37 +196,6 @@ export function useLiveAccess(api: Api, client: EventClient, reloadCount: number
     )
     managing(recovered.token)
     setRecoveryCode(recovered.recoveryCode)
-  }
-
-  async function approve<T>(run: (pin?: string) => Promise<T>): Promise<T> {
-    try {
-      return await run()
-    } catch (err) {
-      if (!isCode(err, 'pin_required')) throw err
-    }
-    return new Promise<T>((resolve, reject) => {
-      const close = () => setApproval((current) => (current === asked ? undefined : current))
-      const asked: Approval = {
-        async enter(pin) {
-          try {
-            const result = await run(pin)
-            return () => {
-              close()
-              resolve(result)
-            }
-          } catch (err) {
-            if (isCode(err, 'pin_wrong') || isCode(err, 'pin_locked')) throw err
-            close()
-            reject(err)
-          }
-        },
-        cancel() {
-          close()
-          reject(new Cancelled())
-        },
-      }
-      setApproval(asked)
-    })
   }
 
   async function saveEmployee(method: 'POST' | 'PATCH', path: string, body: unknown) {
@@ -356,7 +314,9 @@ export function useLiveAccess(api: Api, client: EventClient, reloadCount: number
     closeManage,
     recover,
     approve,
+    askPin,
     approval,
+    endManageAccess: () => end('manage'),
     saveEmployee,
     saveSettings,
     savePinFree,
@@ -374,5 +334,4 @@ export function useAccess(): AccessValue {
   return value
 }
 
-/** Whether an error is the API's `code`. */
-export const isCode = (err: unknown, code: string) => err instanceof ApiError && err.code === code
+export { isCode } from './api'

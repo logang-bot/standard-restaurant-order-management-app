@@ -450,6 +450,93 @@ export const es = {
       'Primero elija quién está atendiendo: cierre el ticket y pulse «Volver a pedidos».',
   },
 
+  /** *Administrar → Ventas*. */
+  sales: {
+    title: 'Ventas',
+    periods: 'Fechas',
+    period: {
+      today: 'Hoy',
+      yesterday: 'Ayer',
+      this_week: 'Esta semana',
+      this_month: 'Este mes',
+      last_month: 'Mes pasado',
+      range: 'Otras fechas',
+    },
+    from: 'Desde',
+    to: 'Hasta',
+    endOf: (end: string, day: string) => `${end}: ${day}`,
+    days: (from: string, to: string) => `${from} – ${to}`,
+    loading: 'Cargando…',
+    loadFailed: 'No se pudieron cargar las ventas de esas fechas.',
+    none: 'No hay pedidos en estas fechas.',
+
+    figures: 'Resumen',
+    total: 'Total vendido',
+    orders: 'Pedidos',
+    average: 'Promedio por pedido',
+    noAverage: '—',
+    explained:
+      'Suma los pedidos que no se anularon, también los que todavía no se entregaron. La aplicación no registra pagos.',
+    /** `count` is `n` as it is written. */
+    orderCount: (n: number, count: string) => (n === 1 ? '1 pedido' : `${count} pedidos`),
+
+    byDay: 'Por día',
+    byMonth: 'Por mes',
+    byHour: 'Por hora',
+    day: 'Día',
+    month: 'Mes',
+    hour: 'Hora',
+    sold: 'Vendido',
+    hourRange: (from: number, to: number) => `de ${from}:00 a ${to}:00`,
+    asTable: 'Ver como tabla',
+    asChart: 'Ver como gráfico',
+    /** For screen readers: every chart has the same button. */
+    viewOf: (view: string, chart: string) => `${view}: ${chart}`,
+
+    byCategory: 'Por categoría',
+    category: 'Categoría',
+    share: 'Del total',
+    quantity: 'Vendidos',
+    amount: 'Monto',
+    percent: (n: number) => `${n}\u00A0%`,
+    underOnePercent: 'menos de 1\u00A0%',
+
+    service: 'Servicio',
+    dineIn: 'Para aquí',
+    takeaway: 'Para llevar',
+
+    dishes: 'Más vendidos',
+    place: 'Puesto',
+    dish: 'Producto',
+    ordering: 'Orden',
+    byQuantity: 'Por cantidad',
+    byAmount: 'Por monto',
+    seeAll: (n: number) => `Ver todos (${n})`,
+
+    cancelled: 'Anulados',
+    noneCancelled: 'Ningún pedido anulado.',
+    reasons: 'Motivos',
+    otherReasons: 'Otros motivos',
+    seeCancelled: 'Ver pedidos',
+
+    /** The list of *Ver pedidos*. */
+    cancelledList: {
+      title: 'Pedidos anulados',
+      of: (days: string, total: string) => `${days} · ${total}`,
+      order: 'Pedido',
+      customer: 'Cliente y motivo',
+      by: 'Lo anuló',
+      more: 'Ver más',
+      loadFailed: 'No se pudieron cargar los pedidos anulados.',
+      moreFailed: 'No se pudieron cargar los siguientes. Intente de nuevo.',
+    },
+
+    /** In the PIN-free mode, until a manager enters their PIN. */
+    locked: 'Las ventas necesitan el PIN de un encargado.',
+    lockedHint: 'Se verán hasta que salga de esta sección o pasen 5 minutos sin uso.',
+    see: 'Ver ventas',
+  },
+
   employees: {
     title: 'Empleados',
     count: (n: number) => (n === 1 ? '1 empleado' : `${n} empleados`),
@@ -533,7 +620,7 @@ export const es = {
       title: 'Modo sin PIN',
       isOff:
         'Con este modo, Administrar se abre sin PIN. Úselo solo si confía en todas las personas que atienden.',
-      isOn: 'La aplicación se usa sin PIN. Solo algunos cambios, como restaurar una copia, piden el de un encargado. Cuando nadie la usa, la pantalla se oculta, y cualquier tecla o clic la muestra de nuevo.',
+      isOn: 'La aplicación se usa sin PIN. Solo ver las ventas y algunos cambios, como restaurar una copia, piden el de un encargado. Cuando nadie la usa, la pantalla se oculta, y cualquier tecla o clic la muestra de nuevo.',
       on: 'Activado',
       turnOn: 'Usar sin PIN',
       turnOff: 'Volver a pedir PIN',
@@ -550,6 +637,7 @@ export const es = {
       ],
       onStillNeeded: 'Seguirán necesitando el PIN de un encargado:',
       onStillNeededList: [
+        'Ver las ventas',
         'Poner, cambiar o quitar un PIN',
         'Agregar o quitar encargados',
         'Generar un código de recuperación nuevo',

@@ -148,6 +148,20 @@ impl FromRequestParts<AppState> for CurrentUser {
     }
 }
 
+/// A manager who may read the sales. A handler that takes it refuses everyone
+/// else, before anything of the request is read.
+#[derive(Debug)]
+pub struct SalesReader;
+
+impl FromRequestParts<AppState> for SalesReader {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        state.access.require_sales_reader(access_token(&parts.headers, &MANAGE_HEADER)).await?;
+        Ok(Self)
+    }
+}
+
 /// CORS for the allowed origins. Outermost layer, so preflight requests and
 /// error responses carry the headers the window needs to read them.
 pub fn cors_layer(origins: &[&'static str]) -> CorsLayer {

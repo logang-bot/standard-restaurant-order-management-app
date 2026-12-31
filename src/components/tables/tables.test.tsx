@@ -43,7 +43,7 @@ describe('table list', () => {
   it('goes between Categorías and Empleados', async () => {
     await open()
     expect(within(nav()).getAllByRole('button').slice(1).map((b) => b.textContent)).toEqual([
-      'Productos', 'Categorías', 'Mesas', 'Empleados', 'Talonarios', 'Copias de seguridad', 'Ajustes',
+      'Productos', 'Categorías', 'Mesas', 'Empleados', 'Ventas', 'Talonarios', 'Copias de seguridad', 'Ajustes',
     ])
   })
 

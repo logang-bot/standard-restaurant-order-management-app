@@ -47,7 +47,8 @@ const FREE: &[(&str, &str, &str)] = &[
     ("POST", "/api/backups", "{}"),
 ];
 
-/// And these need a manager's PIN each time.
+/// And these need a manager's PIN: the sales once, in the access that reads
+/// them, and the rest each time.
 const NEEDS_PIN: &[(&str, &str, &str)] = &[
     ("POST", EMPLOYEES, r#"{ "name": "Rosa", "role": "manager", "pin": "2222" }"#),
     ("PATCH", "/api/employees/2", r#"{ "pin": "4444" }"#),
@@ -55,6 +56,8 @@ const NEEDS_PIN: &[(&str, &str, &str)] = &[
     ("POST", "/api/access/recovery-code", "{}"),
     ("PUT", "/api/backups/settings", r#"{ "folder": "/tmp", "keepDays": 2 }"#),
     ("POST", "/api/backups/pedidos-2026-12-18_143000.db/restore", "{}"),
+    ("GET", "/api/sales", "{}"),
+    ("GET", "/api/sales/cancelled", "{}"),
 ];
 
 fn management() -> impl Iterator<Item = (&'static str, &'static str)> {

@@ -80,7 +80,7 @@ Every size is in `rem` on a root font size that scales with the window: `clamp(1
 
 The values are in `src/styles/theme.css`. What each one is for:
 
-- **`primary`** is gold for text, lines and the focus ring. It is never a background.
+- **`primary`** is gold for text, lines and the focus ring. It is never a background, except for the chosen bar of a chart.
 - **`bg-gold`** with `gold-foreground` and a `gold-edge` border is what was solid: the main button, *Siguiente*, the count on a tile, the chosen day, the dots of a PIN. The edge is 3.2:1 or more, so that the button is found without its shadow.
 - **`bg-soft`** with a `soft-edge` border is every other button, pill and choice.
 - **`bg-choice`** with a `gold-edge` border is a chosen option: a pill, a choice, the section of Administrar. Only `foreground` and `accent-foreground` go on it. Muted text falls to 2.7:1 there in dark.
@@ -162,7 +162,7 @@ The values are in `src/styles/theme.css`. What each one is for:
   - Finished cards are smaller: no background, shadow or dishes, muted text, and the reason, or how long ago it was delivered, with **⋯** at the right of that line. There it has no border and doesn't make the card taller, but it is still 2.75rem to click. Its only entry is *Ver ticket*. A cancelled one has its name crossed out. In a search they are full size, with their dishes, except the ones undone at registration.
 - **Administrar:** its navigation has an icon for each section, 1.5 thick, and one mark with the look of a chosen option that slides from one to the other.
   - **The title of a page** is on a band with `bg-wash`, 20px radius and 1.5rem inside, in the middle, with how much it holds below. Its main button is below the band, at the right.
-  - The content is in the middle of the space: 48rem wide, 56 for *Talonarios* and 72 for *Productos*. Its parts are cards with a heading of 1.375rem, or only the heading in *Ajustes*.
+  - The content is in the middle of the space: 48rem wide, 56 for *Talonarios* and 72 for *Productos* and *Ventas*. Its parts are cards with a heading of 1.375rem, or only the heading in *Ajustes*.
   - **Tables** have a 20px radius, small caps headings and a line between rows. Each product has the colour of its category next to its name. A row that is being dragged has the soft gold.
   - **An empty list** is a card with a dashed edge, a text of 1.25rem and what to do.
 - **Entry screens** (*¿Quién está atendiendo?*, the first-time setup and the startup error): `bg-entry`, two soft lights of pink and gold on cream, with a glass card on top.
@@ -176,6 +176,22 @@ The values are in `src/styles/theme.css`. What each one is for:
   - ***Imprimir* is a simulation** until there is a printer. A drawn one (`--printer*`) appears above the paper, as wide as it, with a green light that blinks, and the paper comes out of its slot in steps. Like the paper, it has the same colours in light and dark. It is labelled *Impresora (simulación)*, and the text at the end says that no paper came out, with an information icon and in the muted text colour. It isn't a success and never looks like one.
 - **Calendar** (*Talonarios* and *Reservas*): one month in a popover, 2.5rem per day, the week from Monday. The chosen day is gold, today has a gold border, and the days after the last one that can be chosen (today, or a year ahead in *Reservas*) are disabled, in the muted colour. There is 0.25rem between days, so that the chosen one and today don't merge; in short windows only between columns, so that six weeks fit. Its days are one stop for Tab: the arrows move by day and week, and PageUp and PageDown by month.
 - **Talonarios:** *Emitido* has the colours of *Listo*, and *Anulado* its own. The total of a cancelled order is muted and crossed out, because nobody paid it. The check of the numbers is a line in the success text colour, or a box in the warning colours that says which are missing and what to do.
+- **Ventas** *(2026-12-31, change `sales-metrics`)*: from top to bottom, the title with the days in view, the periods, the figures, the charts, the categories with the services and the cancelled orders, and the dishes. Under 1024px everything is in one column.
+  - **Periods:** pills, like any choice. *Otras fechas* adds *Desde* and *Hasta* below, each with the calendar of *Talonarios*.
+  - **Figures:** the total is 1.875rem at 500, and the orders and the average 1.5 at 400, each under a small caps label. They are in Jost: numbers are never in Cormorant Garamond. What the amounts are is beside them, muted, always in view.
+  - **Loading:** after 0.3 seconds of waiting for another period, *Cargando…* with a spinner goes next to the days and the figures fade to 50%. It is the only text that opacity makes lighter, and only until the answer comes. A quicker answer shows nothing.
+  - **Anulados** takes the whole width when nothing was sold. With more than five rows of reasons, the services go below the categories, so that both columns end at a similar height. *Otros motivos* is last and muted.
+  - **Ver pedidos** opens a dialog of 36rem. Only its list scrolls, with *Ver más* at its end, and *Cerrar* stays in view below a line.
+  - **Asking for the PIN,** in the PIN-free mode: a card with the padlock of the PIN pad, why, and *Ver ventas* in gold. There is no figure behind it.
+- **Charts:**
+  - **Two forms.** Upright bars from zero for what goes in time (days, months, hours), and a table whose rows have a bar for what is compared (categories, services, reasons). No pies, and no library.
+  - **One colour,** `gold-edge`, 3:1 or more on a card and on the muted track of a row. Nothing is told apart by colour, so there is no legend. A category has its dot next to its name.
+  - **Upright bars** are 11rem tall at most and 1.5rem wide at most, with 6px corners on top and square at the foot, and 2px between them. Each has an equal part of the width, 9rem at most: a few bars go in the middle. The highest one has a thin line with its amount, which is the only axis.
+  - **The chosen bar** has a muted background as tall as the chart, `primary` as its colour and its label in the text colour. A line of fixed height below the chart says what it has. It starts with the highest one, and nothing floats over the bars.
+  - **Each bar is a button as tall as the chart,** so a low one is as easy to point at. They are one stop for Tab, and the arrows, Home and End move between them.
+  - **Labels** are 0.75rem. Every hour has its own. Days and months have all of them up to 12, a day in two lines, and one in seven from there on.
+  - **Bars of a row** are 0.5rem thick and fully round, below the name, on a muted track. The bar is a share of the total.
+  - ***Ver como tabla*** changes the upright bars for a table with the same rows, 40rem wide at most.
 - **Reservas, the day:** its title has no band, so that the buttons of the day fit next to it and the list has more height.
   - *Nueva reserva* is the only gold button.
   - *Almuerzo* and *Cena* are two headings, each with its hours next to it and its totals, muted, at the right. Below is a table like the one of *Talonarios*, or a card with one muted line when there is nothing.
@@ -199,6 +215,7 @@ The values are in `src/styles/theme.css`. What each one is for:
 - The menu makes room for the order: tiles, categories and the search glide from where they were, in the same 420 ms and with the same easing. Tiles also change size: only their background is stretched on the way, never their text. The same when the order goes away, and never when it is the window that changes.
 - Messages: slide and fade in over 250 ms. The undo bar counts down 8 s after registering or emptying the bar, and 5 s after a status change, of an order or of a reservation. Each of the three has its own message, and they stack with the status change on top. A plain notice goes above them instead of replacing one. A newer status change replaces the one before.
 - Dialogs: grow out of the button that opened them in 360 ms and shrink back into it in 240. Without a button, from 86% in the middle. It is in `ui/dialog.tsx`, so every dialog has it and no screen asks for it. The backdrop fades in over 200 ms and out over 240. When a dialog opens another one in its place, the first one goes away at once.
+- Bars of a chart grow or shrink to their new height in 300 ms when the figures change.
 - Popovers fade in over 200 ms and go away at once.
 - The simulated printer: the ticket comes out in 22 steps over 2.2 s.
 - Switches slide in 320 ms. Hover and press take 150 ms.

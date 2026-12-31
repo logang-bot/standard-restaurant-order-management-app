@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useAccess, type Approval, type Employee } from '@/lib/access'
+import { useAccess, type Employee } from '@/lib/access'
+import type { Approval } from '@/lib/approval'
 import { es } from '@/strings/es'
 import { PinPad, PinRefused } from './PinPad'
 import { RecoverForm } from './RecoverForm'

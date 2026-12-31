@@ -19,7 +19,7 @@ export function Tag({ warning = false, children }: { warning?: boolean; children
 
 interface Heading {
   title: string
-  count?: string
+  count?: ReactNode
   children?: ReactNode
 }
 

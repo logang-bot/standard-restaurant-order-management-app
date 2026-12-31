@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { useConnection } from '@/components/ConnectionProvider'
-import type { Api } from './api'
+import { ApiError, type Api } from './api'
 
 const NOTHING = {}
 
 interface Loaded<T> {
   answer?: { path: string; data: T }
-  /** The path of the last request, if it failed. */
-  failed?: string
+  /** The last request, if it failed. */
+  failed?: { path: string; code: string }
 }
 
 /** Loads `path` and loads it again on some events. While another path loads,
  *  the answer of the one before stays. `data` is `undefined` until the first
  *  load. `failed` is only for what has nothing in view: otherwise it stays, and
  *  the header shows the problem. Without a path there is nothing, and the next
- *  one starts from nothing. `reload` ends when its answer is shown, or when there
- *  is none. */
+ *  one starts from nothing. `refusal` is the code of the last request if it was
+ *  refused, also while an answer stays in view. `waiting` is while the answer in
+ *  view isn't the one that is wanted. `reload` ends when its answer is shown, or
+ *  when there is none. */
 export function useAnswer<T>(path: string | undefined, reloadOn: readonly string[]) {
   const { api } = useConnection()
   const [requests] = useState(() => new Requests())
@@ -42,9 +44,11 @@ async function ask<T>({ api, requests, setLoaded }: Asking<T>, path = '') {
   if (!path) return
   await api.get<T>(path).then(
     (data) => requests.accepts(path, request) && setLoaded({ answer: { path, data } }),
-    () => requests.isLast(request) && setLoaded(({ answer }) => ({ answer, failed: path })),
+    (err) => requests.isLast(request) && setLoaded(({ answer }) => ({ answer, failed: { path, code: codeOf(err) } })),
   )
 }
+
+const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : 'unknown')
 
 /** Decides which answers are shown. As in lib/menu.ts, one that is older than
  *  the one shown is dropped, and so is one that isn't wanted any more. */
@@ -73,7 +77,9 @@ const viewOf = <T>({ answer, failed }: Loaded<T>, path = '') => ({
   data: answer?.data,
   /** The one that `data` is the answer of. */
   shown: answer?.path,
-  failed: failed === path && answer?.path !== path,
+  failed: failed?.path === path && answer?.path !== path,
+  refusal: failed?.path === path ? failed.code : undefined,
+  waiting: path !== '' && answer?.path !== path && failed?.path !== path,
 })
 
 /** Calls `load` at first, after a reconnection and on some events. */

@@ -3,6 +3,7 @@ import { BackupsScreen } from '@/components/backups/BackupsScreen'
 import { CategoriesScreen } from '@/components/menu/CategoriesScreen'
 import { ItemsScreen } from '@/components/menu/ItemsScreen'
 import { EmployeesScreen } from '@/components/employees/EmployeesScreen'
+import { SalesScreen } from '@/components/sales/SalesScreen'
 import { SettingsScreen } from '@/components/settings/SettingsScreen'
 import { TablesScreen } from '@/components/tables/TablesScreen'
 import { TicketsScreen } from '@/components/tickets/TicketsScreen'
@@ -31,6 +32,7 @@ export function ManageArea({
     categories: <CategoriesScreen />,
     tables: <TablesScreen />,
     employees: <EmployeesScreen />,
+    sales: <SalesScreen inView={section === 'sales'} />,
     tickets: <TicketsScreen />,
     backups: <BackupsScreen restore={restore} />,
     settings: <SettingsScreen />,

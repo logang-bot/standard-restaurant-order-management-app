@@ -64,7 +64,7 @@ describe('Talonarios', () => {
   it('comes after Empleados in Administrar', async () => {
     await open()
     expect(within(nav()).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Volver a pedidos', 'Productos', 'Categorías', 'Mesas', 'Empleados', 'Talonarios', 'Copias de seguridad', 'Ajustes',
+      'Volver a pedidos', 'Productos', 'Categorías', 'Mesas', 'Empleados', 'Ventas', 'Talonarios', 'Copias de seguridad', 'Ajustes',
     ])
   })
 

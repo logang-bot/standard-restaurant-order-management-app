@@ -7,6 +7,7 @@ import type { Hours, ReservationStatus } from '@/lib/reservations'
 import type { TicketOptions } from '@/lib/restaurant'
 import { searchKey } from '@/lib/text'
 import { FakeReservations, type SentReservation } from './fakeReservations'
+import { FakeSales } from './fakeSalesBackend'
 import { fakeTicket, fakeTicketDay } from './fakeTickets'
 
 /** Dates without a year in the UI, whenever the tests run. */
@@ -189,7 +190,8 @@ interface Call {
   method: string
   path: string
   body: unknown
-  /** What is searched, or the day that is asked for. */
+  /** What is searched, the day that is asked for, or all that is asked of the
+   *  sales. */
   text?: string
 }
 
@@ -236,6 +238,7 @@ export class FakeBackend {
   private readonly keys = new Map<string, number>()
   restaurant = { name: 'Pensión Doña Rosa' as string | null, hasData: true }
   readonly reservations = new FakeReservations()
+  readonly sales = new FakeSales()
   ticketOptions: TicketOptions = { header: '', footer: '', paperMm: 80 }
   readonly calls: Call[] = []
   /** The headers of each call, in the same order. */
@@ -270,11 +273,16 @@ export class FakeBackend {
     this.answer('POST', '/api/manage', (body) => {
       const { pin } = body as { pin?: string }
       const free = !this.access.hasManager || (this.access.pinFree && pin === undefined)
-      return (!free && this.refusePin(pin)) || json(200, { token: `manage-${++this.tokens}` })
+      const refused = !free && this.refusePin(pin)
+      if (refused) return refused
+      const token = `manage-${++this.tokens}`
+      this.sales.openedBy(token, pin)
+      return json(200, { token })
     })
     this.answer('PUT', '/api/access/pin-free', (body, headers) => {
       const { on, hideAfterMinutes } = body as { on: boolean; hideAfterMinutes: number }
       const changes = on !== this.access.pinFree
+      if (changes) this.sales.openedBy(undefined)
       const refused = changes && this.refusePin(headers['X-Manager-Pin'])
       if (refused) return refused
       const requirePin = this.access.requirePin && !on
@@ -282,7 +290,12 @@ export class FakeBackend {
       const token = changes && !on ? { token: `manage-${++this.tokens}` } : {}
       return json(200, { access: this.access, ...token })
     })
-    this.answer('DELETE', '/api/manage', () => new Response(null, { status: 204 }))
+    this.answer('DELETE', '/api/manage', () => {
+      this.sales.openedBy(undefined)
+      return new Response(null, { status: 204 })
+    })
+    this.answer('GET', '/api/sales', (_body, headers, query) => this.sales.read(query, { headers, access: this.access }))
+    this.answer('GET', '/api/sales/cancelled', (_body, headers, query) => this.sales.readCancelled(query, { headers, access: this.access }))
     this.answer('POST', '/api/orders', (body, headers) => this.register(body as NewOrder, headers))
     this.answer('PUT', '/api/orders/settings', (body) => {
       this.orders = { ...this.orders, ...(body as Partial<OrderList>) }
@@ -294,7 +307,8 @@ export class FakeBackend {
       const method = init.method ?? 'GET'
       const { pathname: path, searchParams } = new URL(url)
       const body = init.body ? (JSON.parse(String(init.body)) as unknown) : undefined
-      const text = searchParams.get('text') ?? searchParams.get('day') ?? undefined
+      const query = path.startsWith('/api/sales') ? searchParams.toString() : undefined
+      const text = query ?? searchParams.get('text') ?? searchParams.get('day') ?? undefined
       this.calls.push({ method, path, body, text })
       const headers = (init.headers ?? {}) as Headers
       this.headers.push(headers)

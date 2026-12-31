@@ -20,6 +20,9 @@ export class ApiError extends Error {
  *  say about it. */
 export class Cancelled extends Error {}
 
+/** Whether an error is the API's `code`. */
+export const isCode = (err: unknown, code: string) => err instanceof ApiError && err.code === code
+
 /** Spanish text for an error code; a generic text for unknown codes. */
 export function errorMessage(code: string): string {
   return es.errors[code] ?? es.genericError

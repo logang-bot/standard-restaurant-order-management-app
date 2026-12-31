@@ -283,6 +283,7 @@ describe('Modo sin PIN', () => {
       'Agregar, desactivar o reactivar empleados de recepción, y cambiar nombres',
     ])
     expect(listed('Seguirán necesitando el PIN de un encargado:')).toEqual([
+      'Ver las ventas',
       'Poner, cambiar o quitar un PIN',
       'Agregar o quitar encargados',
       'Generar un código de recuperación nuevo',
@@ -313,7 +314,7 @@ describe('Modo sin PIN', () => {
     expect(screen.getByText(/^Con este modo, Administrar se abre sin PIN\./)).toBeInTheDocument()
     await turnOn()
     expect(screen.getByText('Activado')).toBeInTheDocument()
-    expect(screen.getByText(/Solo algunos cambios, .* piden el de un encargado\./)).toBeInTheDocument()
+    expect(screen.getByText(/Solo ver las ventas y algunos cambios, .* piden el de un encargado\./)).toBeInTheDocument()
   })
 
   it('has its own button before the minutes, which are a separate setting', async () => {
