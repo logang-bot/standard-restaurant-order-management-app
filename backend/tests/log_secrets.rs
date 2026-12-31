@@ -1,31 +1,12 @@
 //! local-api / logging: requests are logged, but never the access token.
 
+mod common;
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::sync::{Arc, Mutex};
 
 use backend::{Config, start};
-use tracing_subscriber::fmt::MakeWriter;
-
-#[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Captured {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> MakeWriter<'a> for Captured {
-    type Writer = Captured;
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
+use common::captured::{Captured, has_word};
 
 fn raw_request(addr: std::net::SocketAddr, request: &str) -> String {
     let mut stream = TcpStream::connect(addr).unwrap();
@@ -37,14 +18,7 @@ fn raw_request(addr: std::net::SocketAddr, request: &str) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn token_never_appears_in_logs() {
-    let captured = Captured::default();
-    tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_ansi(false)
-        // Their digits could look like a PIN.
-        .without_time()
-        .with_writer(captured.clone())
-        .init();
+    let captured = Captured::everything();
 
     let tmp = tempfile::tempdir().unwrap();
     let running = start(Config::new(tmp.path())).await.unwrap();
@@ -69,7 +43,7 @@ async fn token_never_appears_in_logs() {
 
     let secrets = use_every_secret(addr, running.token.clone()).await;
 
-    let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    let log = captured.text();
     assert!(log.contains("/api/health"), "requests are logged:\n{log}");
     assert!(log.contains("/api/events"), "requests are logged:\n{log}");
     assert!(!log.contains(&running.token), "token leaked into the log:\n{log}");
@@ -78,15 +52,6 @@ async fn token_never_appears_in_logs() {
     for secret in secrets {
         assert!(!has_word(&log, &secret), "{secret} leaked into the log:\n{log}");
     }
-}
-
-/// Whether `word` is in `text`, not counting it inside a longer number, such
-/// as a port.
-fn has_word(text: &str, word: &str) -> bool {
-    text.match_indices(word).any(|(start, _)| {
-        let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
-        !digit(text[..start].chars().next_back()) && !digit(text[start + word.len()..].chars().next())
-    })
 }
 
 /// Of the customers of [`use_reservations`]. None of it can be in the log.

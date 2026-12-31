@@ -12,6 +12,7 @@ interface Asking {
 type Answer = Response | Promise<Response>
 
 const PAGE = 50
+const EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /** What the backend would answer about the sales. It adds nothing up: a test says
  *  what each period has. */
@@ -35,6 +36,15 @@ export class FakeSales {
 
   readCancelled(query: string, asking: Asking): Answer {
     return this.refused(asking) ?? this.answer(query) ?? json(200, this.page(new URLSearchParams(query)))
+  }
+
+  /** As if it had been written where it was asked. */
+  export(path: string, asking: Asking): Answer {
+    return this.refused(asking) ?? json(201, { file: path.split(/[/\\]/).at(-1) })
+  }
+
+  download(asking: Asking): Answer {
+    return this.refused(asking) ?? new Response('PK', { headers: { 'Content-Type': EXCEL } })
   }
 
   /** As in the backend, only while the PIN-free mode is on: every test opens

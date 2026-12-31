@@ -58,6 +58,8 @@ const NEEDS_PIN: &[(&str, &str, &str)] = &[
     ("POST", "/api/backups/pedidos-2026-12-18_143000.db/restore", "{}"),
     ("GET", "/api/sales", "{}"),
     ("GET", "/api/sales/cancelled", "{}"),
+    ("POST", "/api/sales/export", "{}"),
+    ("POST", "/api/sales/export/download", "{}"),
 ];
 
 fn management() -> impl Iterator<Item = (&'static str, &'static str)> {

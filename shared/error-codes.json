@@ -8,6 +8,7 @@
     "manager_needs_pin", "employee_not_found", "session_required", "order_duplicate",
     "order_key_used", "order_item_unavailable", "order_total_changed", "order_not_editable",
     "order_changed", "order_status_changed", "order_undo_expired", "order_not_found", "ticket_pdf_failed",
+    "sales_export_failed",
     "table_name_taken", "table_has_reservations", "table_not_found",
     "reservation_table_unavailable", "reservation_outside_hours", "hours_leave_reservations_out",
     "reservation_key_used", "reservation_not_editable", "reservation_changed", "reservation_status_changed",

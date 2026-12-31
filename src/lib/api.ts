@@ -51,7 +51,7 @@ export interface Api {
     managerPin?: string,
   ): Promise<T>
   /** A file that the backend makes, and records that it did. */
-  download(path: string): Promise<Blob>
+  download(path: string, body?: unknown): Promise<Blob>
   /** What later requests carry. The `api` object stays the same, so a new user
    *  doesn't make every view load its data again. */
   setAccess(kind: AccessKind, token: string | undefined): void
@@ -115,7 +115,7 @@ export function createApi(
   return {
     get: (path) => request({ method: 'GET', path }),
     send: (method, path, body, managerPin) => request({ method, path, body, managerPin }),
-    download: async (path) => (await answerUnlessRefused({ method: 'POST', path })).blob(),
+    download: async (path, body) => (await answerUnlessRefused({ method: 'POST', path, body })).blob(),
     setAccess: (kind, value) => {
       if (value === undefined) access.delete(kind)
       else access.set(kind, value)

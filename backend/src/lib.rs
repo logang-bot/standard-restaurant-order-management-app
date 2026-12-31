@@ -16,6 +16,7 @@ pub mod orders;
 pub mod placing;
 pub mod reservations;
 pub mod sales;
+pub mod saved_file;
 pub mod secrets;
 pub mod settings;
 pub mod startup;

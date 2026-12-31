@@ -1,7 +1,8 @@
-import { CircleCheckIcon, FileDownIcon, InfoIcon, LoaderCircleIcon, PrinterIcon, TriangleAlertIcon } from 'lucide-react'
+import { FileDownIcon, InfoIcon, LoaderCircleIcon, PrinterIcon, TriangleAlertIcon } from 'lucide-react'
 import { useRef } from 'react'
 import { LoadFailed } from '@/components/manage/parts'
 import { StatusBadge } from '@/components/orders/StatusBadge'
+import { SaveFile } from '@/components/SaveFile'
 import { Button, READABLE_DISABLED } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { orderLabel, type Order } from '@/lib/orders'
@@ -87,7 +88,15 @@ export function TicketDialog({
                 {text.noName}
               </p>
             )}
-            {!failed && <SavePdf {...pdf} />}
+            {!failed && (
+              <SaveFile
+                saving={pdf}
+                icon={FileDownIcon}
+                texts={{ make: text.pdf, making: text.pdfSaving }}
+                buttonClassName="w-full"
+                onSave={pdf.savePdf}
+              />
+            )}
             {!failed && <Print stage={stage} onPrint={printFromTheTop} />}
             <Button variant="outline" className={READABLE_DISABLED} disabled={pdf.busy} onClick={onClose}>
               {es.common.close}
@@ -96,33 +105,6 @@ export function TicketDialog({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** Its button isn't disabled while it is busy, or it would lose the focus. What
- *  happened is said here: the app's messages are under the dialog's backdrop. */
-function SavePdf({ busy, writingFile, outcome, savePdf }: ReturnType<typeof useSavePdf>) {
-  return (
-    <div>
-      <Button className="w-full" aria-busy={busy} onClick={() => void savePdf()}>
-        {writingFile ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" /> : <FileDownIcon aria-hidden="true" />}
-        {writingFile ? es.tickets.pdfSaving : es.tickets.pdf}
-      </Button>
-      <div role="status">
-        {outcome?.saved && (
-          <p className="mt-2 flex gap-2 font-medium text-success-text">
-            <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            <span className="min-w-0 wrap-anywhere">{outcome.text}</span>
-          </p>
-        )}
-      </div>
-      {outcome && !outcome.saved && (
-        <p role="alert" className="mt-2 flex gap-2 font-medium text-destructive-text">
-          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{outcome.text}</span>
-        </p>
-      )}
-    </div>
   )
 }
 

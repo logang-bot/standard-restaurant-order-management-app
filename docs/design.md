@@ -35,7 +35,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-decided)
 - A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
-- An **export of the sales** to Excel or PDF *(added 2026-12-31, planned for later)*. See [§10.7](#107-export-to-excel-or-pdf-planned)
+- An **export of the sales** to Excel *(added 2026-12-31)*. See [§10.7](#107-export-to-excel-decided)
 - A **redesign of the whole app**, with a more elegant look *(added 2026-12-28)*. See [§10.6](#106-redesign)
 
 **Out of scope for now**
@@ -64,7 +64,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
   - *(Builder call)* After 5 wrong PINs in a row, that name is locked for 30 seconds.
 - **Manage always needs a manager PIN,** whatever the setting and even if a manager is the current user, so the area can't be left open by accident. The one exception is the PIN-free mode ([§3.1](#31-pin-free-mode)).
   - **It also locks after 5 minutes without use (decided 2026-12-25),** with PIN login on or off. The PIN pad covers it, and what was half-typed is still there after the PIN. There is no lock, and no PIN is asked for, until the first manager exists.
-- **Only a manager can read the sales (decided 2026-12-31).** They are for the owner, to see how the business is going. The backend refuses them without manager access, and in the PIN-free mode without a manager's PIN ([§3.1](#31-pin-free-mode)). Everything else can be read by anyone who has the app open, also the total of each order. Any active manager's PIN is accepted: the app doesn't know who the owner is.
+- **Only a manager can read the sales (decided 2026-12-31).** They are for the owner, to see how the business is going. The backend refuses them without manager access, and in the PIN-free mode without a manager's PIN ([§3.1](#31-pin-free-mode)). Everything else can be read by anyone who has the app open, also the total of each order. Any active manager's PIN is accepted: the app doesn't know who the owner is. **Exporting them to a file** *(decided 2026-12-31)* needs the same as reading them, and no other PIN ([§10.7](#107-export-to-excel-decided)).
 
 ### 3.1 PIN-free mode
 *(Proposed 2026-12-25, decided 2026-12-26 in `pin-free-mode`.)* A manager can turn on a mode where everyone can use the whole app, Manage included, without a PIN. It is off by default. It is for a restaurant that trusts everyone at the counter and finds the PIN a nuisance. It is part of the restaurant's data, so restoring a backup brings back the mode it had.
@@ -85,7 +85,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 
 Each PIN is for one action: the next one asks again. *Olvidé mi PIN* is in that same pad.
 
-**Seeing the sales also needs a manager PIN** *(decided 2026-12-31)*, but that one isn't for one action. It lasts while someone reads them: until they leave *Ventas*, close Manage, or don't use the app for 5 minutes. It allows nothing else, and the rest of Manage stays open without it. Turning the mode on ends an access from before, so a PIN that was entered to open Manage doesn't open the sales afterwards.
+**Seeing the sales also needs a manager PIN** *(decided 2026-12-31)*, but that one isn't for one action. It lasts while someone reads them: until they leave *Ventas*, close Manage, or don't use the app for 5 minutes. It also allows exporting them, and nothing else, and the rest of Manage stays open without it. Turning the mode on ends an access from before, so a PIN that was entered to open Manage doesn't open the sales afterwards.
 
 **Turning it on or off** is done in Manage → Settings. Both ways, a dialog first explains what will change, and then asks for a manager PIN. The text for turning it on:
 
@@ -338,7 +338,7 @@ Validated with a clickable prototype: [`docs/prototype/order-entry.html`](protot
 - **Tables:** create, rename, change the seats, reorder, hide and show. Reservations need at least one, so *Reservas* offers to open this section while there is none.
 - **Reordering** categories, items and tables is done by dragging a handle, and also works with the keyboard. It saves on drop.
 - **Employees:** add, rename, set role, set/reset PINs, deactivate.
-- **Sales** (*Ventas*): what was sold in a day or in any range of dates, and the cancelled orders with their reasons. It opens on today, keeps itself current, and nothing in it can be changed. Closing the area takes it back to today. In the PIN-free mode it is the only section that asks for a PIN (§3.1). What it shows and how it is added up are in [§10.4](#104-sales-metrics-decided).
+- **Sales** (*Ventas*): what was sold in a day or in any range of dates, and the cancelled orders with their reasons. It opens on today, keeps itself current, and nothing in it can be changed. Closing the area takes it back to today. In the PIN-free mode it is the only section that asks for a PIN (§3.1). What it shows and how it is added up are in [§10.4](#104-sales-metrics-decided). *Exportar a Excel* makes a file with the days in view ([§10.7](#107-export-to-excel-decided)). Its button says *Generando archivo…* until the file is complete, and below it stays how the last one ended.
 - **Backups:** see [§6](#6-data-safety).
 - **Settings:**
   - Restaurant name and business day start.
@@ -557,7 +557,7 @@ Atendido por: Ana
   - A firewall rule.
   - A PIN or pairing for the kitchen device.
   - Keep the laptop from sleeping.
-  - PDFs of tickets: another device downloads them. The route that takes a path writes on the laptop's own disk, so it must stay for the desktop app only.
+  - PDFs of tickets and the export of the sales: another device downloads them. The two routes that take a path write on the laptop's own disk, so they must stay for the desktop app only.
   - Handle two devices changing the same order. The backend already rejects invalid status moves, so the second one simply gets "already moved" and refreshes.
 
 ## 10. Open questions
@@ -621,7 +621,7 @@ The rules that came out of this are in §4, **Reservation**. Hours by day of the
 
 **Left for later:** the reservations, the sales by employee, and comparing a period with the one before. The orders and the reservations already record what those need, so they would also cover the old ones.
 
-**Exporting to Excel or PDF** is a change of its own ([§10.7](#107-export-to-excel-or-pdf-planned)).
+**Exporting to Excel** is a change of its own ([§10.7](#107-export-to-excel-decided)).
 
 ### 10.5 Floor plan: planned
 
@@ -669,20 +669,26 @@ The rules in the backend are as they were.
 Still to ask the restaurant:
 1. **Whether they like it.** *(Decided 2026-12-28)* The owner of the product had it built before showing it, because it is the first design that the restaurant will see: Nítido was chosen on 2026-12-25 without them. If they don't like it, the order area that appears can stay with other colours.
 
-### 10.7 Export to Excel or PDF: planned
+### 10.7 Export to Excel: decided
 
-*(Added 2026-12-31. The owner of the product decided to leave it out of `sales-metrics` and to do it later, as a change of its own, `sales-export`.)* The client may want the sales, or the orders themselves, in a file. It would use the periods of *Ventas* and the same rule for what counts as a sale ([§10.4](#104-sales-metrics-decided)), and it would also cover the orders from before it.
+*(Added 2026-12-31. The owner of the product decided to leave it out of `sales-metrics` and to do it as a change of its own, `sales-export`, which was decided the same day.)* The client may want the sales in a file, to keep them or to work with them outside the app. *Ventas* has a button, *Exportar a Excel*, that makes one with the days in view. It uses the periods of *Ventas* and the same rule for what counts as a sale ([§10.4](#104-sales-metrics-decided)), and it also covers the orders from before it.
 
-**What it has to solve**
-- **Size.** A list of every order of a year is some 50,000 rows at 150 orders a day. The backend writes the file, so the window never loads them, and says *Generando archivo…* meanwhile.
-- **The counter doesn't wait.** The database has one connection, so an order being registered waits while the export reads. It has to read in parts.
-- **Which format for what.** Excel for the list of orders: its limit is about a million rows. PDF only for the summary that *Ventas* shows, because that list would be more than 1,000 pages.
-- **A file has no PIN.** Once it is saved, whoever opens it sees the sales and the names of the customers. Who can make it, what goes in it and where it is saved is decided on purpose.
+**What goes in the file**
+- **Two sheets.** *Resumen* has everything that *Ventas* shows, with every dish. *Pedidos* has one row for each order: the day, the number, the time, the service, the status, the total and who registered it.
+- **Cancelled orders** are in *Pedidos* too, with their reason and without a total, so that its totals add up to the one of *Resumen*.
+- **No customer names and no dishes of each order.** A file has no PIN: once it is saved, whoever opens it sees what it has. The day and the number are enough to find an order in *Talonarios*. The dishes would triple the rows, and the summary has their totals. A reason to cancel is written as someone typed it, so it could have a name.
+- **Real numbers and dates,** so that Excel can add them up, sort them and filter them. The separators of the amounts are those of the computer that opens the file.
+- **What the amounts are,** as on the screen: order totals of what wasn't cancelled, and not money received.
 
-**To decide before the proposal**
-1. **What goes in the file:** the summary, the list of orders, or both.
-2. **Who can make it,** and whether it asks for a manager's PIN each time.
-3. **Where it is saved,** and whether making one is recorded.
+**Who can make it:** whoever can read the sales at that moment, without another PIN. The same sales are already in view, and they lock after 5 minutes without use ([§3.1](#31-pin-free-mode)).
+
+**Where it goes:** the system's dialog asks each time, as with the PDF of a ticket. In a browser it is downloaded.
+
+**Whether it is recorded:** each file leaves a line in the app's log, with the manager whose PIN opened the sales, the time and the days. Not in the database, so it is gone after the two weeks that the log is kept. The owner of the product knows.
+
+**The counter doesn't wait.** The plan was to read the orders in parts. They are read at once instead: an order edited between two parts would make the sheets disagree, and a year takes about 0.2 seconds, little more than *Ventas* itself. The file is made and written afterwards, without the database, so a slow USB stick keeps no order waiting. Meanwhile the button says *Generando archivo…*.
+
+**There is no PDF.** The plan had one of the summary. The owner of the product left it for later, as a change of its own if the client asks for it.
 
 ## 11. Mapping to OpenSpec
 
@@ -704,7 +710,7 @@ Still to ask the restaurant:
 12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Built on 2026-12-28, and not shown to the restaurant yet. It went before the next two so that their screens are built once, in the new look.
 13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` didn't depend on it and went first.
 14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Built on 2026-12-31. It covers the orders from before it too. Counting the reservations is left for a later change.
-15. `sales-export`: the sales or the orders in an Excel or PDF file (§10.7). Planned on 2026-12-31 and not started. It needs the periods and the rules of `sales-metrics`.
+15. `sales-export`: the sales and the orders in an Excel file (§10.7). Built on 2026-12-31, with the periods and the rules of `sales-metrics`. A PDF of the summary is left for later.
 16. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
 17. *(later)* `kitchen-display`.
 

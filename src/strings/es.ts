@@ -78,6 +78,8 @@ export const es = {
     order_not_found: 'Ese pedido ya no existe.',
     ticket_pdf_failed:
       'No se pudo guardar el PDF. Compruebe que la carpeta exista y que el archivo no esté abierto en otro programa.',
+    sales_export_failed:
+      'No se pudo guardar el archivo. Compruebe que la carpeta exista y que el archivo no esté abierto en otro programa.',
     table_name_taken: 'Ya hay otra mesa con ese nombre.',
     table_has_reservations: 'La mesa tiene reservas. Primero cambie de mesa esas reservas.',
     table_not_found: 'Esa mesa ya no existe.',
@@ -437,8 +439,9 @@ export const es = {
     pdfFiles: 'PDF',
     choosePlace: 'Guardar el ticket como PDF',
     fileName: (businessDay: string, number: number) => `talonario-${businessDay}-N${number}.pdf`,
-    pdfSaved: (file: string) => `PDF guardado: ${file}`,
-    pdfDownloaded: (file: string) => `PDF descargado: ${file}`,
+    /** Before the name of the file. */
+    pdfSaved: 'PDF guardado:',
+    pdfDownloaded: 'PDF descargado:',
 
     /** There is no printer yet, and nobody should wait for a paper. */
     print: 'Imprimir',
@@ -475,6 +478,18 @@ export const es = {
     orders: 'Pedidos',
     average: 'Promedio por pedido',
     noAverage: '—',
+    /** *Exportar a Excel*. What the file says comes from the backend. */
+    file: {
+      make: 'Exportar a Excel',
+      making: 'Generando archivo…',
+      choosePlace: 'Guardar las ventas en Excel',
+      kind: 'Excel',
+      name: (from: string, to: string) => `ventas-${from === to ? from : `${from}-a-${to}`}.xlsx`,
+      /** Before the name of the file. */
+      saved: 'Archivo guardado:',
+      downloaded: 'Archivo descargado:',
+    },
+
     explained:
       'Suma los pedidos que no se anularon, también los que todavía no se entregaron. La aplicación no registra pagos.',
     /** `count` is `n` as it is written. */

@@ -59,6 +59,9 @@ export interface Sales extends Days, Amount {
   cancelled: Cancelled
 }
 
+/** Also when all of them were cancelled. */
+export const hasOrders = ({ orders, cancelled }: Sales) => orders + cancelled.orders > 0
+
 const RELOAD_ON = ['orders.changed', 'menu.changed', 'business_day.changed']
 
 export const salesPath = (choice: Choice) =>

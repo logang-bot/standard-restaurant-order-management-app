@@ -1,7 +1,7 @@
 import { EmptyState } from '@/components/manage/parts'
 import { CategoryDot } from '@/components/menu/parts'
 import { formatMoney } from '@/lib/money'
-import type { Sales } from '@/lib/sales'
+import { hasOrders, type Sales } from '@/lib/sales'
 import { formatCount, hourBars, shareText, timelineBars } from '@/lib/salesText'
 import { es } from '@/strings/es'
 import { BarTable } from './BarTable'
@@ -15,7 +15,7 @@ const text = es.sales
 
 /** The sales of the days in view. */
 export function SalesReport({ sales, onRefused }: { sales: Sales; onRefused: () => void }) {
-  if (sales.orders + sales.cancelled.orders === 0) {
+  if (!hasOrders(sales)) {
     return <EmptyState title={sales.from === sales.today ? es.orders.today.empty : text.none} />
   }
   const cancelled = <CancelledCard cancelled={sales.cancelled} days={sales} onRefused={onRefused} />

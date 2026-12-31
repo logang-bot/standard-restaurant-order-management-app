@@ -296,6 +296,10 @@ export class FakeBackend {
     })
     this.answer('GET', '/api/sales', (_body, headers, query) => this.sales.read(query, { headers, access: this.access }))
     this.answer('GET', '/api/sales/cancelled', (_body, headers, query) => this.sales.readCancelled(query, { headers, access: this.access }))
+    this.answer('POST', '/api/sales/export', (body, headers) =>
+      this.sales.export((body as { path: string }).path, { headers, access: this.access }),
+    )
+    this.answer('POST', '/api/sales/export/download', (_body, headers) => this.sales.download({ headers, access: this.access }))
     this.answer('POST', '/api/orders', (body, headers) => this.register(body as NewOrder, headers))
     this.answer('PUT', '/api/orders/settings', (body) => {
       this.orders = { ...this.orders, ...(body as Partial<OrderList>) }

@@ -299,35 +299,19 @@ impl Access {
     /// manager access, or the PIN-free mode is in effect. Returns whose PIN
     /// opened it.
     pub async fn require_manager(&self, token: Option<&str>) -> Result<Option<i64>> {
-        let opened_by = match (token, &self.sessions().manage) {
-            (Some(token), Some(access)) if same(token, &access.token) => Some(access.opened_by),
-            _ => None,
-        };
-        match opened_by {
-            Some(OpenedBy::Setup) => return Ok(None),
-            Some(OpenedBy::Manager(id))
-                if self.active(id).await?.is_some_and(|employee| employee.role == Role::Manager) =>
-            {
-                return Ok(Some(id));
-            }
-            _ => {}
-        }
-        if self.inner.db.call(|conn| employees::pin_free(conn)).await? {
-            Ok(None)
-        } else {
-            Err(AccessError::ManageLocked)
-        }
+        Ok(self.manager_with(token).await?.map(|manager| manager.id))
     }
 
     /// The same for the sales, which nobody reads without a PIN: in the
     /// PIN-free mode it fails with [`AccessError::PinRequired`] unless a
-    /// manager's opened the access.
-    pub async fn require_sales_reader(&self, token: Option<&str>) -> Result<()> {
-        let opened_by = self.require_manager(token).await?;
-        if opened_by.is_none() && self.inner.db.call(|conn| employees::pin_free(conn)).await? {
+    /// manager's opened the access. Returns that manager, or nobody for an
+    /// access from before there was one.
+    pub async fn require_sales_reader(&self, token: Option<&str>) -> Result<Option<Employee>> {
+        let manager = self.manager_with(token).await?;
+        if manager.is_none() && self.inner.db.call(|conn| employees::pin_free(conn)).await? {
             return Err(AccessError::PinRequired);
         }
-        Ok(())
+        Ok(manager)
     }
 
     /// Who may dismiss the restored-data notice: a manager who is the current
@@ -539,6 +523,30 @@ impl Access {
         })
         .await?;
         Ok(Recovered { token: self.start_managing(OpenedBy::Manager(id)), recovery_code })
+    }
+
+    /// The manager whose PIN opened the access, or `None` if it needed none.
+    async fn manager_with(&self, token: Option<&str>) -> Result<Option<Employee>> {
+        let opened_by = self.opened_by(token);
+        if let Some(OpenedBy::Setup) = opened_by {
+            return Ok(None);
+        }
+        if let Some(OpenedBy::Manager(id)) = opened_by && let Some(manager) = self.active_manager(id).await? {
+            return Ok(Some(manager));
+        }
+        let pin_free = self.inner.db.call(|conn| employees::pin_free(conn)).await?;
+        pin_free.then_some(None).ok_or(AccessError::ManageLocked)
+    }
+
+    /// How the access that `token` carries was opened, if it is the current one.
+    fn opened_by(&self, token: Option<&str>) -> Option<OpenedBy> {
+        let sessions = self.sessions();
+        let access = sessions.manage.as_ref().zip(token).filter(|(access, token)| same(token, &access.token));
+        access.map(|(access, _)| access.opened_by)
+    }
+
+    async fn active_manager(&self, id: i64) -> Result<Option<Employee>> {
+        Ok(self.active(id).await?.filter(|employee| employee.role == Role::Manager))
     }
 
     fn start_managing(&self, opened_by: OpenedBy) -> String {

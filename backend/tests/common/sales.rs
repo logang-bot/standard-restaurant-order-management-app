@@ -3,6 +3,7 @@
 use backend::db::{self, MIGRATIONS};
 use backend::menu::{self, ItemChanges, NewCategory, NewItem};
 use backend::orders::{self, NewLine, NewOrder, Order, OrderEdit, Service};
+use backend::sales::export::{self, Contents};
 use backend::sales::period::Period;
 use backend::sales::{Report, report};
 use rusqlite::Connection;
@@ -92,6 +93,12 @@ impl Shop {
 
     pub fn day(&self, day: &str) -> Report {
         self.report(day, day)
+    }
+
+    /// What a file with those days would have, if it were made now.
+    pub fn contents(&self, from: &str, to: &str) -> Contents {
+        let period = Period { from: from.parse().unwrap(), to: to.parse().unwrap() };
+        export::read(&self.conn, self.time.clock().moment(), period).unwrap()
     }
 
     /// Two orders in a row are never taken for a duplicate.

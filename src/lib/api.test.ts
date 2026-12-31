@@ -50,6 +50,17 @@ describe('createApi', () => {
     },
   )
 
+  it.each([
+    ['without a body', undefined, undefined, undefined],
+    ['with one', { from: '2026-12-01' }, '{"from":"2026-12-01"}', 'application/json'],
+  ])('downloads a file %s', async (_, body, sent, type) => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response('PK', { headers: { 'Content-Type': 'application/zip' } }))
+    const file = await createApi('http://x', 't', fetchFn).download('/api/file', body)
+    expect([file.type, file.size]).toEqual(['application/zip', 2])
+    const [url, { method, body: found, headers }] = fetchFn.mock.calls[0]!
+    expect([url, method, found, headers['Content-Type']]).toEqual(['http://x/api/file', 'POST', sent, type])
+  })
+
   it('says nothing about any other refusal', async () => {
     const fetchFn = vi.fn().mockImplementation(async () =>
       jsonResponse(403, { error: { code: 'pin_wrong', message: 'x' } }),

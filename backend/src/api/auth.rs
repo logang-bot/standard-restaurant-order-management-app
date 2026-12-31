@@ -148,17 +148,17 @@ impl FromRequestParts<AppState> for CurrentUser {
     }
 }
 
-/// A manager who may read the sales. A handler that takes it refuses everyone
-/// else, before anything of the request is read.
+/// The manager who reads the sales, or nobody before there is one. A handler
+/// that takes it refuses everyone else, before anything of the request is read.
 #[derive(Debug)]
-pub struct SalesReader;
+pub struct SalesReader(pub Option<Employee>);
 
 impl FromRequestParts<AppState> for SalesReader {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        state.access.require_sales_reader(access_token(&parts.headers, &MANAGE_HEADER)).await?;
-        Ok(Self)
+        let token = access_token(&parts.headers, &MANAGE_HEADER);
+        Ok(Self(state.access.require_sales_reader(token).await?))
     }
 }
 

@@ -2,7 +2,6 @@
 //! fits the paper, its PDF, and the check that a day has every number.
 
 pub mod control;
-pub mod file;
 pub mod format;
 mod labels;
 pub mod layout;

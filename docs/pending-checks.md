@@ -2,7 +2,7 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-31 (`sales-metrics`).
+Last updated: 2026-12-31 (`sales-export`).
 
 ## Before you start
 
@@ -493,3 +493,33 @@ Left open on purpose. Each one belongs in the proposal of the change it names.
 - [ ] **The rest of *Ajustes***: business day start (from the next business day), with the change that needs it.
 
 Questions for the restaurant are in [`design.md` §10](design.md#10-open-questions).
+
+## 18. *Exportar a Excel* on Windows, in Excel and with a screen reader
+
+*`sales-export` task 6.5. On Linux all of it was checked on 2026-12-31 in the packaged app, with invented orders: today, a month and other dates compared figure by figure with *Ventas*, the rows of a day with *Talonarios*, 50,000 orders while another window registered some, only the keyboard, light and dark, 1366×768 and 800×600. Reduced motion was checked in the same web engine, outside the packaged app. The file was opened in LibreOffice and never in Excel.*
+
+Windows, with some orders in the app, in *Administrar → Ventas*:
+
+- [ ] *Exportar a Excel* opens Windows' save dialog, with the days in the suggested name. If it says *Archivo descargado: …* instead, the app doesn't recognise its own window: tell whoever maintains it.
+- [ ] After saving, it says *Archivo guardado: …* below the button, and the file is in that folder.
+- [ ] Write a name without `.xlsx`: the file has it anyway.
+- [ ] Take a USB stick out while its folder is chosen in the dialog, and accept: it says that the file couldn't be saved, and the button works again.
+
+Excel in Spanish:
+
+- [ ] The file opens without offering to repair it, and without a warning other than *Vista protegida*, if it shows that one.
+- [ ] The amounts say *Bs 1.234,50*, with the dot and the comma of the computer, and the days *20/12/2026*.
+- [ ] In *Pedidos*, select several totals: Excel says how much they add up to. The sum of the column is the *Total vendido* of *Resumen*.
+- [ ] In *Pedidos*, scroll down: the headings stay. Filter by *Anulado*, and sort by total.
+- [ ] In *Resumen*, a category that sold very little says *menos de 1 %*, and no column says *####*.
+- [ ] **Save over a file that is open in Excel:** export again with the same name, and accept replacing it. It says that the file couldn't be saved and to check that it isn't open in another program. The open file is as it was. Close it, and exporting works.
+
+The restaurant's laptop:
+
+- [ ] A year in *Otras fechas*: *Generando archivo…* lasts a few seconds at most. It took 0.7 seconds on the development laptop. Meanwhile, registering an order in another window doesn't feel slow.
+- [ ] The same to a slow USB stick: it takes longer, and orders are still registered at once.
+
+A screen reader (Narrator or NVDA on Windows):
+
+- [ ] It reads *Archivo guardado: …* by itself when the file is complete, and also the error when it fails.
+- [ ] While the file is made, it says that the button is busy or *Generando archivo…*.

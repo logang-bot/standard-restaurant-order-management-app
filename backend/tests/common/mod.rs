@@ -1,10 +1,13 @@
 //! Helpers shared by the integration tests.
 #![allow(dead_code)]
 
+pub mod captured;
 pub mod counter;
 pub mod desk;
 pub mod reservations;
 pub mod sales;
+pub mod summary;
+pub mod xlsx;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

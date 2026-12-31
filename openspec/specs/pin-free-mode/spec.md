@@ -324,7 +324,7 @@ After the mode or its minutes change, the backend SHALL publish an `access.chang
 - **THEN** no event is published
 
 ### Requirement: The sales stay protected
-While the mode is on, the backend SHALL need an active manager's PIN to read the sales, also the list of cancelled orders. Without it, the request SHALL be refused with `pin_required` and the answer SHALL have no amounts. The dialog that turns the mode on SHALL list the sales with what still needs a manager's PIN, and *Ajustes* SHALL say it while the mode is on.
+While the mode is on, the backend SHALL need an active manager's PIN to read the sales, also the list of cancelled orders, and to export them. Without it, the request SHALL be refused with `pin_required` and the answer SHALL have no amounts. The dialog that turns the mode on SHALL list the sales with what still needs a manager's PIN, and *Ajustes* SHALL say it while the mode is on.
 
 #### Scenario: Without the PIN
 - **GIVEN** the mode is on and Administrar was opened without a PIN
@@ -354,6 +354,16 @@ While the mode is on, the backend SHALL need an active manager's PIN to read the
 - **GIVEN** the mode is off and Administrar was opened with a PIN
 - **WHEN** the manager opens *Ventas*
 - **THEN** the sales are shown and no other PIN is asked for
+
+#### Scenario: Export without the PIN
+- **GIVEN** the mode is on and Administrar was opened without a PIN
+- **WHEN** a request exports the sales
+- **THEN** it is refused with `pin_required`, and there is no file
+
+#### Scenario: Export after the PIN
+- **GIVEN** the mode is on, and a manager entered their PIN to see the sales
+- **WHEN** they export them
+- **THEN** the file is made without asking for the PIN again
 
 ### Requirement: Ventas asks for the PIN
 While the mode is on, *Ventas* SHALL open without any figure, say that the sales need a manager's PIN, and have a button that asks for it with the pad used to open Administrar. Once it is right, the sales SHALL be shown without another click. The other sections SHALL go on without a PIN.

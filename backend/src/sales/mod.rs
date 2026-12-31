@@ -4,6 +4,7 @@
 pub mod cancelled;
 pub mod cancelled_orders;
 pub mod dishes;
+pub mod export;
 pub mod period;
 pub mod timeline;
 pub mod totals;

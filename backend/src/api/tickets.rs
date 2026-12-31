@@ -3,28 +3,24 @@
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::{HeaderName, StatusCode, header};
+use axum::http::StatusCode;
 use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::AppState;
 use super::auth::CurrentUser;
 use super::error::{ApiError, ApiJson, ApiPath, ApiQuery};
+use super::files::{Download, SavedFile, not_saved, on_blocking_thread};
 use crate::orders::{self, PdfSaved};
+use crate::saved_file;
 use crate::tickets::control::{self, Day};
-use crate::tickets::{self, Document, file, pdf};
+use crate::tickets::{self, Document, pdf};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
     /// Where the user chose to save it.
     path: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct SavedFile {
-    /// Its name, which can have an ending that wasn't typed.
-    file: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,10 +54,10 @@ pub async fn download_pdf(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     ApiPath(order): ApiPath<i64>,
-) -> Result<([(HeaderName, &'static str); 1], Vec<u8>), ApiError> {
-    let file = pdf::render(&read(&state, order).await?);
+) -> Result<Download, ApiError> {
+    let bytes = pdf::render(&read(&state, order).await?);
     record(&state, PdfSaved { order, employee: user.id }).await?;
-    Ok(([(header::CONTENT_TYPE, "application/pdf")], file))
+    Ok(Download { content_type: "application/pdf", bytes })
 }
 
 /// `GET /api/tickets?day=`. Without a day, the current one.
@@ -78,8 +74,8 @@ async fn read(state: &AppState, order: i64) -> Result<Document, ApiError> {
 }
 
 async fn write(path: String, document: Document) -> Result<String, ApiError> {
-    let written = tokio::task::spawn_blocking(move || file::save(&path, &pdf::render(&document)));
-    Ok(written.await.map_err(|err| ApiError::Internal(err.to_string()))??)
+    let written = on_blocking_thread(move || saved_file::save(&path, ".pdf", &pdf::render(&document))).await?;
+    written.map_err(|err| not_saved(err, "ticket_pdf_failed"))
 }
 
 async fn record(state: &AppState, saved: PdfSaved) -> Result<(), ApiError> {
