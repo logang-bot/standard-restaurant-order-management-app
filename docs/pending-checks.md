@@ -2,7 +2,7 @@
 
 Checks that need a person, another computer or a push, collected from every change. Tick an item here when it passes, and also tick the task it names. If one fails, write what happened under it.
 
-Last updated: 2026-12-29.
+Last updated: 2026-12-31.
 
 ## Before you start
 
@@ -295,13 +295,15 @@ In the installed app on Windows, updated from a version without reservations:
 - [ ] The menu, the orders and the employees are as they were. *Reservas* says that tables are needed first, and *Agregar mesas* asks for the PIN and opens *Mesas*.
 - [ ] Create three tables, and reorder them by dragging and with the keyboard (Space, the arrows, Space).
 - [ ] *Nueva reserva*: type *20*, *2030* and *20.30* in *Hora*. The box below says the day, the time and *Cena* each time, and Windows shows no list of old values under the field.
+- [ ] Click the clock in *Hora* and choose *20:00*: the list closes, and the box below says the day, the time and *Cena*. It is the same look and the same place as the calendar's *(since `reservation-time-picker`, as the other checks of the list of times)*.
+- [ ] Open the list with Enter, move with the four arrows, choose with Enter, and leave it with Esc: only the list closes, and the form stays with what was typed.
 - [ ] In the form, open the calendar with Enter, go to another day with the arrows, change month with PageDown, choose with Enter, and leave it with Esc: only the calendar closes, and the form stays with what was typed.
 - [ ] Type a name with `ñ` and with an accent, and find that reservation by a part of it without the accent. Find it also by a part of its phone number, with and without spaces.
 - [ ] Double-click *Reservar*: there is one reservation. Double-click *Llegó*: it says *Llegó*, and no order starts.
 - [ ] *Llegó*, *No vino* and *Cancelar reserva*, each with its *Deshacer*: the bar shrinks for 5 seconds.
 - [ ] *Horario* of a day with a dinner reserved: turn *Cena* off, read how many are left out, and *Guardar igual*. The reservation says *Fuera de horario*, and *Volver al horario habitual* takes it away.
 - [ ] *Administrar* → *Ajustes*: turn off the *Cena* that has a reservation and double-click *Guardar*. The question about the ones left out stays open.
-- [ ] At 125% and at 150% scale on a 1366×768 screen: the header with *Copias de seguridad sin configurar* in view, a day with ten reservations, the form with its tables, and the calendar in the form. Every button can be reached and nothing scrolls sideways.
+- [ ] At 125% and at 150% scale on a 1366×768 screen: the header with *Copias de seguridad sin configurar* in view, a day with ten reservations, the form with its tables, and the calendar and the list of times in the form. Every button can be reached and nothing scrolls sideways.
 - [ ] Leave *Reservas* open on today past 04:00: it shows the new day.
 
 On a touch screen, with any system:
@@ -309,12 +311,13 @@ On a touch screen, with any system:
 - [ ] Scroll the list with a finger that starts on *Llegó* and on **⋯**: nothing is marked and no menu opens.
 - [ ] Tap *Llegó* on two reservations, one right after the other: both are marked. The app ignores the second click of a double click when it lands on another button.
 - [ ] In the form, the on-screen keyboard doesn't cover the field that is being typed in, and the tables and *Reservar* can be reached by scrolling.
-- [ ] Choose and take away several tables with the finger, and choose a day in the calendar.
+- [ ] Choose and take away several tables with the finger, and choose a day in the calendar and a time in the list.
 
 With a screen reader (Narrator, or Orca on Linux):
 
 - [ ] The button in the header says *Reservas: 3 por llegar hoy*. While its screen is open, it is said as the current page.
 - [ ] After typing the time it reads the whole date, the time and the shift by itself, and not again with each letter of the other fields.
+- [ ] The list of times says *Almuerzo* or *Cena* when it goes into each one, and which time is chosen.
 - [ ] Each table is read with its name, its seats and whether it is chosen. When another window takes the chosen one, it says so by itself.
 - [ ] *Llegó*, *Empezar pedido* and **⋯** say which reservation they are for. A change of status is said once, without the seconds.
 - [ ] The error of a time outside the hours is read with its field.

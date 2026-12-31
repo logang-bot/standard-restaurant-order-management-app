@@ -7,6 +7,7 @@ import { formatDay, formatDayInFull } from '@/lib/dates'
 import { SHIFTS, type ReservationDay } from '@/lib/reservations'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
+import { TimePicker } from './TimePicker'
 import type { ReservationFormState } from './useReservationForm'
 
 const DAY_ERROR = 'reservation-day-error'
@@ -28,6 +29,12 @@ export function WhenFields({ form }: { form: ReservationFormState }) {
   const dayError = isOver ? text.dayOver : isClosed ? text.dayClosed : undefined
   const isOutside = !!day && !isClosed && !!when.time && !when.shift
   const timeError = isOutside ? text.outside(when.time!, hoursText(day)) : fields.errors.time
+
+  function setTime(typed: string) {
+    dispatch({ type: 'typed', field: 'time', text: typed })
+    fields.clearError('time')
+  }
+
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-4">
@@ -48,21 +55,26 @@ export function WhenFields({ form }: { form: ReservationFormState }) {
         </div>
         <div className="space-y-2">
           <Label htmlFor="reservation-time">{es.reservations.time}</Label>
-          <Input
-            id="reservation-time"
-            autoComplete="off"
-            maxLength={5}
-            placeholder={text.timePlaceholder}
-            className="tabular-nums"
-            aria-invalid={!!timeError}
-            aria-describedby={timeError && TIME_ERROR}
-            value={state.time}
-            onChange={(event) => {
-              dispatch({ type: 'typed', field: 'time', text: event.target.value })
-              fields.clearError('time')
-            }}
-            onBlur={() => dispatch({ type: 'timeLeft' })}
-          />
+          <div className="relative">
+            <Input
+              id="reservation-time"
+              autoComplete="off"
+              maxLength={5}
+              placeholder={text.timePlaceholder}
+              className="pr-11 tabular-nums"
+              aria-invalid={!!timeError}
+              aria-describedby={timeError && TIME_ERROR}
+              value={state.time}
+              onChange={(event) => setTime(event.target.value)}
+              onBlur={() => dispatch({ type: 'timeLeft' })}
+            />
+            <TimePicker
+              day={day}
+              time={when.time}
+              className="absolute inset-y-0 right-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+              onPick={setTime}
+            />
+          </div>
         </div>
       </div>
       {dayError && <FieldError id={DAY_ERROR}>{dayError}</FieldError>}

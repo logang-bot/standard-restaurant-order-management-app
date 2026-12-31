@@ -447,6 +447,7 @@ Atendido por: Ana
 - **One day at a time,** today when it opens. Buttons go to the day before, the day after and today, and a calendar goes up to 365 days ahead. The heading adds up the reservations and the people, and says how many don't have a number of people.
 - **Lunch and dinner are two groups,** each with its hours and its totals. Cancelled ones and those who didn't come stay in their place, muted, and don't count.
 - **Taking one** follows the phone call: name, phone, day and time, people, tables, note.
+  - The day is chosen in a calendar. The time is typed, or chosen from a list *(added 2026-12-31 in `reservation-time-picker`)*: every half hour when that day takes reservations, for lunch and for dinner. The system's own time field was rejected: it has no list on Linux, it asks for a. m. and p. m., and it doesn't know the hours of the day.
   - The day of the week, the date, the time and the shift are written in full, to read them back to the customer.
   - Only tables without a reservation for that lunch or dinner are offered, once there is a valid time. One is suggested: the smallest where everyone fits. Larger groups take several, and the form says how many seats are missing without stopping anything.
   - If another window takes a table meanwhile, it is no longer chosen and the form says which one it was.
@@ -686,3 +687,5 @@ Still to ask the restaurant:
 *(Changed 2026-12-28)* `floor-plan` is new, after `reservations`. `ui-redesign` is new too, between the two.
 
 *(Added 2026-12-29)* `ticket-and-motion-fixes` isn't in the list: it brought back what the demo had and the app didn't (§5.6 and §8).
+
+*(Added 2026-12-31)* `reservation-time-picker` isn't in it either: a list to choose the time of a reservation, asked for after using the form (§5.7).

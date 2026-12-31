@@ -187,6 +187,7 @@ The values are in `src/styles/theme.css`. What each one is for:
   - The tables are chips with the name and the seats, 2.5rem high. A chosen one looks like any other choice of the app. Below them, one line says whether everyone fits, in the success or the warning text colour.
   - A table that was taken, or a shift without any, is a box in the warning colours above the chips. The errors that stop the form are at their field, in the danger text colour.
   - Its calendar opens at the side of the button, where it can use the whole height of a small window.
+  - The time is a field with a clock at its right end, which opens the **list of times** in the same popover as the calendar. *Almuerzo* and *Cena* are side by side under small caps headings, with an hour and its half in each row, 4rem by 2.5 each. The chosen one is gold, like the chosen day. It is one stop for Tab: left and right move by half an hour, and up and down by an hour. In a narrow window it opens over the field, and what is read back stays in view.
 - **Hours of lunch and dinner,** the same for one day and in *Ajustes*: a switch with the name of the shift, and below it two short fields, *Desde* and *Hasta*. While it is off, a muted line takes the place of the fields.
 
 ## Motion

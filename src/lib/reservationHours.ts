@@ -15,6 +15,15 @@ export function includesTime({ open, starts, ends }: ShiftHours, time: string, d
 export const shiftAt = (time: string, hours: Hours, dayStart: string): Shift | undefined =>
   SHIFTS.find((shift) => includesTime(hours[shift], time, dayStart))
 
+const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
+
+/** The hours and half hours of the clock within a shift, in the order of the
+ *  business day. */
+export const timesIn = (hours: ShiftHours, dayStart: string): string[] =>
+  HALF_HOURS.filter((time) => includesTime(hours, time, dayStart)).sort(
+    (one, other) => minuteOf(one, dayStart) - minuteOf(other, dayStart),
+  )
+
 /** What was typed as hours, before anyone checked it. */
 export interface TypedHours {
   typed: Hours

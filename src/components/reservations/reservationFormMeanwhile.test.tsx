@@ -24,7 +24,7 @@ afterEach(() => {
 
 const error = () => inForm().queryAllByRole('alert').at(-1)?.textContent
 const buttons = () =>
-  within(field('Nota').form!).getAllByRole('button').map((b) => b.textContent).filter((text) => !/^(lun|mar)/.test(text!))
+  within(field('Nota').form!).getAllByRole('button').map((b) => b.textContent).filter((text) => text && !/^(lun|mar)/.test(text))
 const carla = { name: 'Carla', phone: '70712345', time: '20', people: '6' }
 
 describe('changing a reservation', () => {

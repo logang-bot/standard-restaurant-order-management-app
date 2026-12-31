@@ -1,11 +1,11 @@
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { Popover } from 'radix-ui'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { addDays, addMonths, partsOf, weeksOf } from '@/lib/calendar'
 import { formatShortDate, localDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { es } from '@/strings/es'
+import { PICKED, PickerPopover, reachedIn } from './PickerPopover'
 
 /** Where each key goes from a day. */
 const KEYS: Record<string, (day: string) => string> = {
@@ -37,53 +37,35 @@ export function DayPicker({
   last: string
   /** How the button says the day. */
   label?: string
-  /** Where the calendar opens. Beside the button it can use the whole height of
-   *  the window, which a button in the middle of a small one needs. */
   side?: 'right'
   onPick: (day: string) => void
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
+    <PickerPopover
+      open={open}
+      trigger={
         <Button type="button" variant="outline" aria-label={es.dates.chooseDay(label)} className={className} {...props}>
           <CalendarIcon aria-hidden="true" />
           {label}
         </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side={side}
-          align="end"
-          sideOffset={8}
-          collisionPadding={8}
-          aria-label={es.dates.calendar}
-          className="z-50 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg duration-200 outline-none animate-in fade-in-0 short:p-2"
-          onOpenAutoFocus={focusDay}
-        >
-          <Calendar
-            day={day}
-            today={today}
-            last={last}
-            onPick={(picked) => {
-              setOpen(false)
-              onPick(picked)
-            }}
-          />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      }
+      label={es.dates.calendar}
+      side={side}
+      onOpenChange={setOpen}
+    >
+      <Calendar
+        day={day}
+        today={today}
+        last={last}
+        onPick={(picked) => {
+          setOpen(false)
+          onPick(picked)
+        }}
+      />
+    </PickerPopover>
   )
 }
-
-/** Takes the focus to the day that is chosen. Not before the popover asks for it:
- *  a dialog that the picker is in would take it back. */
-function focusDay(event: Event) {
-  event.preventDefault()
-  reachedIn(event.target as HTMLElement)?.focus()
-}
-
-const reachedIn = (calendar: HTMLElement | null) => calendar?.querySelector<HTMLElement>('[tabindex="0"]')
 
 /** One month. Its days are a single stop for Tab: the arrows move by day and by
  *  week, and PageUp and PageDown by month. A key takes the focus to the day it
@@ -155,7 +137,7 @@ function Calendar({ day, today, last, onPick }: { day: string; today: string; la
                       className={cn(
                         'tabular-nums disabled:text-muted-foreground not-aria-busy:disabled:opacity-100',
                         date === today && 'border border-primary',
-                        date === day && 'border border-gold-edge bg-gold text-gold-foreground hover:bg-gold hover:text-gold-foreground',
+                        date === day && PICKED,
                       )}
                       onClick={() => onPick(date)}
                     >

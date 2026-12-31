@@ -726,6 +726,8 @@ export const es = {
       phonePlaceholder: 'Ej.: 70712345',
       phoneMissing: 'Escriba el teléfono, con al menos 7 números.',
       timePlaceholder: 'Ej.: 20:00',
+      chooseTime: 'Elegir la hora',
+      timeList: 'Lista de horas',
       dayClosed: 'Ese día no se toman reservas. Elija otro día.',
       dayOver: 'Ese día ya terminó. Elija otro día.',
       outside: (time: string, hours: string) => `A las ${time} no se toman reservas. Ese día hay ${hours}.`,

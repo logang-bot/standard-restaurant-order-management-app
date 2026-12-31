@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hours } from '@/test/fakeReservations'
-import { checkHours, shiftAt } from './reservationHours'
+import { checkHours, shiftAt, timesIn } from './reservationHours'
 import type { Hours } from './reservations'
 
 const DAY_START = '04:00'
@@ -30,6 +30,26 @@ describe('shiftAt', () => {
 
   it('is nothing in a shift that is off', () => {
     expect(shiftAt('20:00', hours({ dinner: null }), DAY_START)).toBeUndefined()
+  })
+})
+
+describe('timesIn', () => {
+  const lunch = (starts: string, ends: string) => timesIn(hours({ lunch: [starts, ends] }).lunch, DAY_START)
+
+  it('has every half hour of a shift, without its end', () => {
+    expect(lunch('11:00', '13:00')).toEqual(['11:00', '11:30', '12:00', '12:30'])
+  })
+
+  it('goes by the clock when the shift starts between two half hours', () => {
+    expect(lunch('11:15', '12:45')).toEqual(['11:30', '12:00', '12:30'])
+  })
+
+  it('has the times after midnight at the end of a late dinner', () => {
+    expect(timesIn(hours({ dinner: ['22:30', '01:00'] }).dinner, DAY_START)).toEqual(['22:30', '23:00', '23:30', '00:00', '00:30'])
+  })
+
+  it('has none in a shift that is off', () => {
+    expect(timesIn(hours({ dinner: null }).dinner, DAY_START)).toEqual([])
   })
 })
 
