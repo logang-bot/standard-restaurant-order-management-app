@@ -35,6 +35,7 @@ The restaurant also named **managing "talonarios"** as a key requirement: pre-nu
 - **Reservations** made by phone, for lunch or dinner, and the tables they hold *(asked for by the client, added 2026-12-27)*. See [§5.7](#57-reservations)
 - **Sales metrics** for today or any range of dates *(asked for by the client, added 2026-12-27)*. See [§10.4](#104-sales-metrics-decided)
 - A **floor plan** to choose the tables of a reservation, as an option next to the list *(idea added 2026-12-28, planned for later)*. See [§10.5](#105-floor-plan-planned)
+- An **export of the sales** to Excel or PDF *(added 2026-12-31, planned for later)*. See [§10.7](#107-export-to-excel-or-pdf-planned)
 - A **redesign of the whole app**, with a more elegant look *(added 2026-12-28)*. See [§10.6](#106-redesign)
 
 **Out of scope for now**
@@ -620,11 +621,7 @@ The rules that came out of this are in §4, **Reservation**. Hours by day of the
 
 **Left for later:** the reservations, the sales by employee, and comparing a period with the one before. The orders and the reservations already record what those need, so they would also cover the old ones.
 
-**Exporting to Excel or PDF** *(decided 2026-12-31 by the owner of the product: a change of its own, after `sales-metrics`)*. It would use the same periods and the same rule for what counts as a sale. What it has to solve:
-- **Size.** A list of every order of a year is some 50,000 rows at 150 orders a day. The backend writes the file, so the window never loads them, and says *Generando archivo…* meanwhile.
-- **The counter doesn't wait.** The database has one connection, so an order being registered waits while the export reads. It has to read in parts.
-- **Which format for what.** Excel for the list of orders: its limit is about a million rows. PDF only for the summary that *Ventas* shows, because that list would be more than 1,000 pages.
-- **A file has no PIN.** Once it is saved, whoever opens it sees the sales and the names of the customers. Who can make it, what goes in it and where it is saved is decided on purpose.
+**Exporting to Excel or PDF** is a change of its own ([§10.7](#107-export-to-excel-or-pdf-planned)).
 
 ### 10.5 Floor plan: planned
 
@@ -672,6 +669,21 @@ The rules in the backend are as they were.
 Still to ask the restaurant:
 1. **Whether they like it.** *(Decided 2026-12-28)* The owner of the product had it built before showing it, because it is the first design that the restaurant will see: Nítido was chosen on 2026-12-25 without them. If they don't like it, the order area that appears can stay with other colours.
 
+### 10.7 Export to Excel or PDF: planned
+
+*(Added 2026-12-31. The owner of the product decided to leave it out of `sales-metrics` and to do it later, as a change of its own, `sales-export`.)* The client may want the sales, or the orders themselves, in a file. It would use the periods of *Ventas* and the same rule for what counts as a sale ([§10.4](#104-sales-metrics-decided)), and it would also cover the orders from before it.
+
+**What it has to solve**
+- **Size.** A list of every order of a year is some 50,000 rows at 150 orders a day. The backend writes the file, so the window never loads them, and says *Generando archivo…* meanwhile.
+- **The counter doesn't wait.** The database has one connection, so an order being registered waits while the export reads. It has to read in parts.
+- **Which format for what.** Excel for the list of orders: its limit is about a million rows. PDF only for the summary that *Ventas* shows, because that list would be more than 1,000 pages.
+- **A file has no PIN.** Once it is saved, whoever opens it sees the sales and the names of the customers. Who can make it, what goes in it and where it is saved is decided on purpose.
+
+**To decide before the proposal**
+1. **What goes in the file:** the summary, the list of orders, or both.
+2. **Who can make it,** and whether it asks for a manager's PIN each time.
+3. **Where it is saved,** and whether making one is recorded.
+
 ## 11. Mapping to OpenSpec
 
 **Project context** (shared by every proposal): §2 Scope, §3 Users and roles, §7 Architecture, §8 UX principles.
@@ -691,15 +703,18 @@ Still to ask the restaurant:
 11. `reservations`: the reservations made by phone (§5.7), the restaurant's tables, and the hours of lunch and dinner. The restaurant answered its questions on 2026-12-28 (§10.3).
 12. `ui-redesign`: a more elegant look for the whole app, and an order area that appears with the first dish (§10.6). Built on 2026-12-28, and not shown to the restaurant yet. It went before the next two so that their screens are built once, in the new look.
 13. `floor-plan`: a plan of the restaurant to choose the tables of a reservation, as an option next to the list (§10.5). Planned on 2026-12-28 and not started. It needs the tables of `reservations`. There is no hurry: `sales-metrics` didn't depend on it and went first.
-14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Built on 2026-12-31. It covers the orders from before it too. Exporting to Excel or PDF, and counting the reservations, are left for later changes.
-15. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
-16. *(later)* `kitchen-display`.
+14. `sales-metrics`: the sales report and other metrics, by range of dates (§10.4). Built on 2026-12-31. It covers the orders from before it too. Counting the reservations is left for a later change.
+15. `sales-export`: the sales or the orders in an Excel or PDF file (§10.7). Planned on 2026-12-31 and not started. It needs the periods and the rules of `sales-metrics`.
+16. *(follow-up, once the printer is available)* `ticket-printing`: automatic printing, COPIA/MODIFICADO/ANULADO, the print queue, printer settings, ESC/POS. It can move up as soon as the printer arrives, any time after `talonarios`.
+17. *(later)* `kitchen-display`.
 
 *(Changed 2026-12-25)* `visual-theme` and `first-time-setup` were split out of `menu-catalog`. `employees-and-access` adds the 5-minute lock of Manage and the new recovery code, and shows the backup warning to everyone.
 
 *(Changed 2026-12-27)* `talonarios` and `ticket-printing` had a separate block and are now in the list. The design project, `reservations` and `sales-metrics` are new.
 
 *(Changed 2026-12-28)* `floor-plan` is new, after `reservations`. `ui-redesign` is new too, between the two.
+
+*(Added 2026-12-31)* `sales-export` is new, after `sales-metrics`.
 
 *(Added 2026-12-29)* `ticket-and-motion-fixes` isn't in the list: it brought back what the demo had and the app didn't (§5.6 and §8).
 
